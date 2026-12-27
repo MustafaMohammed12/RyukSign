@@ -49,5 +49,4 @@ workflows:
           # main only, so stray pushes don't burn the free credits.
           filters:
             branches:
-              only: 
-             [main, staging-v5.1-20261227]
+              only:  [main, staging-v5.1-20261227]
