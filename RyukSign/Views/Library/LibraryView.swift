@@ -502,7 +502,7 @@ struct LibraryView: View {
                 Image(systemName: "arrow.down.circle.fill")
                     .font(.title3)
                     .foregroundStyle(.orange)
-                Text(_updatesCount == 1
+                Text(verbatim: _updatesCount == 1
                      ? .localized("Update Available")
                      : .localized("%lld Updates", arguments: _updatesCount))
                     .font(.subheadline.weight(.semibold))
@@ -574,7 +574,7 @@ struct LibraryView: View {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "arrow.up.arrow.down")
-                Text(.localized("Sorted by %@", arguments: _sortLabel))
+                Text(verbatim: .localized("Sorted by %@", arguments: _sortLabel))
                     .lineLimit(1)
                 Image(systemName: "chevron.down").font(.caption2)
                 Spacer()
