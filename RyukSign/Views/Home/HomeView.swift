@@ -3207,8 +3207,9 @@ private struct _HeroIcon: View {
 						_letter
 					}
 				}
-				.processors([.resize(width: 396)])
 				.onFailure { _ in _iconFailed = true }
+
+				.processors([.resize(width: 396)])
 			} else {
 				_letter
 			}
@@ -3348,8 +3349,9 @@ private struct _Top10Poster: View {
 						_letter
 					}
 				}
-				.processors([.resize(width: 252)])
 				.onFailure { _ in _iconFailed = true }
+
+				.processors([.resize(width: 252)])
 				.frame(width: 84, height: 84)
 				.clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
 				.overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
@@ -3375,7 +3377,7 @@ private struct _Top10Poster: View {
 private extension View {
 	@ViewBuilder
 	func wasmScrollTouchTracking(_ setTouching: @escaping (Bool) -> Void) -> some View {
-		if #available(iOS 17.0, *) {
+		if #available(iOS 18.0, *) {
 			onScrollPhaseChange { _, phase in
 				setTouching(phase.isScrolling)
 			}
