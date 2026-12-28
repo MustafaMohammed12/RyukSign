@@ -166,11 +166,11 @@ struct TelegramFilesView: View {
 	}
 	private func _openDeepLinkedChat() {
 		guard _deepLinkedChat == nil, let initialChatID,
-	}
 		      let chat = model.chats.first(where: { $0.id == initialChatID })
 		else { return }
 		_deepLinkedChat = chat
 	}
+	
 
 	@ViewBuilder
 	private func channelRow(_ chat: TelegramChatSummary, index: Int) -> some View {
