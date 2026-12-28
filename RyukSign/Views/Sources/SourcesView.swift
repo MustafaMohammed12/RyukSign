@@ -835,7 +835,7 @@ struct TelegramChannelsShelf: View {
 		if let chat, let onOpenChannel {
 			Button { onOpenChannel(chat) } label: { label() }
 		} else if chat == nil, let onSeeAll {
-			Button { onSeeAll() } label: { label() 		} else {
+			Button { onSeeAll() } label: { label() 		}}  else {
 			NavigationLink {
 				if let chat {
 					TelegramChatFilesView(chat: chat)
