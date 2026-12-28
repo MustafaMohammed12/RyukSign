@@ -833,18 +833,16 @@ struct TelegramChannelsShelf: View {
 		@ViewBuilder label: () -> Label
 	) -> some View {
 		if let chat, let onOpenChannel {
-			Button { onOpenChannel(chat) } label: label
+			Button { onOpenChannel(chat) } label: { label() }
 		} else if chat == nil, let onSeeAll {
-			Button { onSeeAll() } label: label
-		} else {
+			Button { onSeeAll() } label: { label() 		} else {
 			NavigationLink {
 				if let chat {
 					TelegramChatFilesView(chat: chat)
 				} else {
 					TelegramFilesView()
 				}
-			} label: label
-		}
+			} label: { label() }		}
 	}
 
 	private var _pinnedIds: [Int64] {
