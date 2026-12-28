@@ -909,7 +909,7 @@ struct HomeView: View {
 				HStack(spacing: 16) {
 					_certificateRing(cert: cert, days: days, status: status)
 					VStack(alignment: .leading, spacing: 3) {
-						Text(.localized("Certificate").uppercased())
+						Text(verbatim: .localized("Certificate").uppercased())
 							.font(.caption2.weight(.bold))
 							.foregroundStyle(status.color)
 							.kerning(1.1)
@@ -1293,10 +1293,10 @@ struct HomeView: View {
 						content(index)
 							.frame(width: pageWidth, height: _heroHeight)
 							.scrollTransition(.interactive, axis: .horizontal) { view, phase in
-								let amount = _reduceMotion ? 0 : abs(phase.value)
+								let amount: Double = _reduceMotion ? 0.0 : Double(abs(phase.value))
 								view
-									.opacity(1 - amount * 0.3)
-									.scaleEffect(1 - amount * 0.045)
+									.opacity(1.0 - amount * 0.3)
+									.scaleEffect(CGFloat(1.0 - amount * 0.045))
 									.offset(x: phase.value * (_reduceMotion ? 0 : -30))
 							}
 							.id(id)
