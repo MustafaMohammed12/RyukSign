@@ -328,7 +328,7 @@ extension LibraryCellView {
 	
 	/// One compact clear-glass pill (App Store proportions:
 	/// 32pt tall, capsule ends) for every trailing action.
-	private func _pill(_ title: String, color: Color = .accentColor,
+	private func _pill(_ title: String, color: Color = .wasmAction,
 					   systemImage: String? = nil,
 					   action: @escaping () -> Void) -> some View {
 		Button {
