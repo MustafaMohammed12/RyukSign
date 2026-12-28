@@ -1286,7 +1286,7 @@ struct HomeView: View {
 		ids: [String], pageWidth: CGFloat,
 		@ViewBuilder content: @escaping (Int) -> Content
 	) -> some View {
-		if #available(iOS 17.0, *) {
+		if #available(iOS 18.0, *) {
 			ScrollView(.horizontal, showsIndicators: false) {
 				LazyHStack(spacing: 0) {
 					ForEach(Array(ids.enumerated()), id: \.element) { index, id in
@@ -2346,7 +2346,7 @@ struct HomeView: View {
 						startPoint: .top, endPoint: .bottom)
 				}
 				VStack(alignment: .leading, spacing: 3) {
-					Text(.localized("Category").uppercased())
+					Text(verbatim: .localized("Category").uppercased())
 						.font(.caption2.weight(.bold))
 						.foregroundStyle(.white.opacity(0.75))
 						.lineLimit(1)
@@ -3284,7 +3284,7 @@ private struct _Top10Poster: View {
 					}
 				}
 				.processors([.resize(width: 360)])
-				.onFailure { _ in _failed.insert(url.absoluteString) }
+				// failure handled via state.error in the content closure
 				.transition(.opacity)
 			} else {
 				_fallback
