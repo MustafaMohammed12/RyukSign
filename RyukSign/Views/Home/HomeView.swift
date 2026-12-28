@@ -804,7 +804,7 @@ struct HomeView: View {
 				HStack(spacing: 16) {
 					_certificateRing(cert: cert, days: days, status: status)
 					VStack(alignment: .leading, spacing: 3) {
-						Text(.localized("Certificate").uppercased())
+						Text(verbatim: String.localized("Certificate").uppercased())
 							.font(.caption2.weight(.bold))
 							.foregroundStyle(status.color)
 							.kerning(1.1)
@@ -2822,7 +2822,7 @@ private struct _HeroIcon: View {
 					}
 				}
 				.processors([.resize(width: 396)])
-				.onFailure { _ in _iconFailed = true }
+				
 			} else {
 				_letter
 			}
@@ -2897,7 +2897,7 @@ private struct _Top10Poster: View {
 					}
 				}
 				.processors([.resize(width: 360)])
-				.onFailure { _ in _failed.insert(url.absoluteString) }
+				
 				.transition(.opacity)
 			} else {
 				_fallback
@@ -2963,7 +2963,6 @@ private struct _Top10Poster: View {
 					}
 				}
 				.processors([.resize(width: 252)])
-				.onFailure { _ in _iconFailed = true }
 				.frame(width: 84, height: 84)
 				.clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
 				.overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
