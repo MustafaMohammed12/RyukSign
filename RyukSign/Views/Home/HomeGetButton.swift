@@ -90,7 +90,7 @@ struct HomeGetButton: View {
 		return Group {
 			if let download {
 				DownloadProgressButton(download: download)
-					.frame(minWidth: 82, minHeight: 40)
+					.frame(minWidth: 72, minHeight: 34)
 					.wasmGlassButton()
 			} else if let update, !_checker.isAutomatic(update) {
 				// Several sources offer it and no rule picks one:
@@ -130,11 +130,20 @@ struct HomeGetButton: View {
 	}
 
 	private func _pill(_ title: String) -> some View {
+		// App Store pill proportions. The old 22pt side padding
+		// on a subheadline label made GET ~97pt wide and UPDATE
+		// ~110pt — a third of a row, squeezing the name/chips
+		// column until rows overflowed the screen edge. Hero
+		// (onImage) keeps a slightly larger target.
 		Text(title)
-			.font(.system(.subheadline, design: .rounded).weight(.bold))
+			.font(.system(style == .onImage ? .subheadline : .footnote,
+						  design: .rounded).weight(.bold))
+			.lineLimit(1)
+			.fixedSize(horizontal: true, vertical: false)
 			.foregroundStyle(style == .onImage ? Color.white : Color.primary)
-			.padding(.horizontal, 22)
-			.frame(minWidth: 82, minHeight: 44)
+			.padding(.horizontal, style == .onImage ? 20 : 14)
+			.frame(minWidth: style == .onImage ? 88 : 72,
+				   minHeight: style == .onImage ? 42 : 34)
 			.wasmGlassButton()
 	}
 
