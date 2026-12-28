@@ -159,13 +159,14 @@ struct TelegramFilesView: View {
 			if connected { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { showAccount = false } }
 		}
 		.onChange(of: model.chats) { _ in _openDeepLinkedChat() }
-		.navigationDestination(item: $_deepLinkedChat) { chat in
+		.navigationDestination(isPresented: Binding(get: { _deepLinkedChat != nil }, set: { if !$0 { _deepLinkedChat = nil } })) { if let chat = _deepLinkedChat {
 			TelegramChatFilesView(chat: chat)
 		}
 	}
-
+	}
 	private func _openDeepLinkedChat() {
 		guard _deepLinkedChat == nil, let initialChatID,
+	}
 		      let chat = model.chats.first(where: { $0.id == initialChatID })
 		else { return }
 		_deepLinkedChat = chat
