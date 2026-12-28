@@ -3207,7 +3207,7 @@ private struct _HeroIcon: View {
 						_letter
 					}
 				}
-				.onFailure { _ in _iconFailed = true }
+				// failure handled via state.error in the content closure
 
 				.processors([.resize(width: 396)])
 			} else {
@@ -3349,7 +3349,7 @@ private struct _Top10Poster: View {
 						_letter
 					}
 				}
-				.onFailure { _ in _iconFailed = true }
+				// failure handled via state.error in the content closure
 
 				.processors([.resize(width: 252)])
 				.frame(width: 84, height: 84)
