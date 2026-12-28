@@ -124,7 +124,7 @@ struct WasmRootEnvironment: ViewModifier {
 		content
 			.environment(\.locale, _language.locale)
 			.environment(\.layoutDirection, _language.layoutDirection)
-			.fontDesign(_font.design)
+			.appFontDesign(_font.design)
 			.font(_font.font())
 			.id(_languageRaw + "|" + _fontRaw)
 	}
@@ -135,3 +135,25 @@ extension View {
 		modifier(WasmRootEnvironment())
 	}
 }
+
+
+extension View {
+    @ViewBuilder
+    func appFontDesign(_ design: Font.Design) -> some View {
+        if #available(iOS 16.1, *) {
+            self.fontDesign(design)
+		} else {
+            self
+		}
+	}
+}
+
+
+
+
+
+
+
+
+
+
