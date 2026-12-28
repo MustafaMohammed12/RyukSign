@@ -18,6 +18,16 @@ import NimbleExtensions
 // MARK: - Odysseus midnight theme (adapted, GPL-3.0; see README credits)
 /// Pure black page, very dark navy cards, hairline borders — the
 /// Odysseus Discover look, adapted to iOS 16 and WasmSign features.
+/// Install / OPEN / GET / UPDATE label colour: pure black on
+/// light pages, pure white on dark pages (Color.primary is
+/// exactly that pair), so the clear-glass pill always sits
+/// harmoniously on the page behind it in either mode. Over
+/// hero artwork the pill stays white — the hero scrim is
+/// dark in both modes.
+extension Color {
+    static let wasmAction = Color.primary
+}
+
 enum WasmHomeTheme {
     static let midnight = Color(UIColor { $0.userInterfaceStyle == .dark ? .black : UIColor(red:0.949,green:0.957,blue:0.973,alpha:1) })
     static let navy = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(red:0.024,green:0.039,blue:0.078,alpha:1) : .white })
@@ -140,7 +150,7 @@ struct HomeGetButton: View {
 						  design: .rounded).weight(.bold))
 			.lineLimit(1)
 			.fixedSize(horizontal: true, vertical: false)
-			.foregroundStyle(style == .onImage ? Color.white : Color.primary)
+			.foregroundStyle(style == .onImage ? Color.white : Color.wasmAction)
 			.padding(.horizontal, style == .onImage ? 20 : 14)
 			.frame(minWidth: style == .onImage ? 88 : 72,
 				   minHeight: style == .onImage ? 42 : 34)
@@ -268,8 +278,9 @@ extension View {
 /// `interactive: false` is for static containers (selection bars,
 /// chip groups, info pills): clear glass that must not react to
 /// touches meant for the real buttons inside it. `emphasized`
-/// adds an accent ring — with clear glass and no tint fill, ring
-/// + accent text is the only visible selected/prominent state.
+/// adds a monochrome ring (black in light mode, white in
+/// dark) — with clear glass and no tint fill, ring + adaptive
+/// black/white text is the selected/prominent state.
 struct WasmGlassButton: ViewModifier {
 	var corner: CGFloat = 16
 	var interactive: Bool = true
@@ -281,6 +292,11 @@ struct WasmGlassButton: ViewModifier {
 			content
 				.glassEffect(interactive ? Glass.clear.interactive() : Glass.clear,
 							 in: .rect(cornerRadius: corner))
+				// Adaptive hairline: black edge on light pages,
+				// white edge on dark — clear glass alone can
+				// vanish into a same-tone page.
+				.overlay(RoundedRectangle(cornerRadius: corner, style: .continuous)
+					.strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.7))
 				.overlay(_ring)
 				.contentShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
 		} else { _material(content) }
@@ -293,7 +309,7 @@ struct WasmGlassButton: ViewModifier {
 	private var _ring: some View {
 		if emphasized {
 			RoundedRectangle(cornerRadius: corner, style: .continuous)
-				.strokeBorder(Color.accentColor, lineWidth: 1.5)
+				.strokeBorder(Color.wasmAction.opacity(0.55), lineWidth: 1.5)
 		}
 	}
 
