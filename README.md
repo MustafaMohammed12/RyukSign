@@ -6,16 +6,29 @@
 <strong>Version 5.7</strong> — personal fork of <a href="https://github.com/faroukbmiled/RyukSign">RyukSign by faroukbmiled</a>.</p>
 
 <p align="center">
-  <a href="https://github.com/MustafaMohammed12/RyukSign/releases"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/MustafaMohammed12/RyukSign?include_prereleases"></a>
-  <a href="https://github.com/MustafaMohammed12/RyukSign/blob/main/LICENSE"><img alt="GitHub License" src="https://img.shields.io/github/license/MustafaMohammed12/RyukSign?color=%23C96FAD"></a>
+  <a href="https://github.com/MustafaMohammed12/WasmSign/releases"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/MustafaMohammed12/WasmSign?include_prereleases"></a>
+  <a href="https://github.com/MustafaMohammed12/WasmSign/blob/main/LICENSE"><img alt="GitHub License" src="https://img.shields.io/github/license/MustafaMohammed12/WasmSign?color=%23C96FAD"></a>
 </p>
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/images/Image-dark.png"><source media="(prefers-color-scheme: light)" srcset=".github/images/Image-light.png"><img alt="WasmSign icons" src=".github/images/Image-light.png"></picture></p>
 
-WasmSign keeps every upstream RyukSign feature and adds its own layer on top: an
-App Store-style Home, IPAs from your own Telegram account, GitHub repositories as
-sources, self-updates from this repo's releases, and one-tap re-signing of many
-apps onto a new certificate after a revoke.
+## ✨ Why WasmSign?
+
+**Everything RyukSign does — plus a whole layer built on top.**
+
+| | Only in WasmSign |
+|---|---|
+| 🏠 **App Store Home** | A living front page: a rotating full-bleed hero that melts into the background, Top 10 most-downloaded posters, categories, updates and certificate health — instant from cache, even offline. |
+| ✈️ **Telegram IPAs** | Browse your own channels and groups for `.ipa`/`.dylib`/`.deb`, pin what matters, download and import — your session never leaves your device. |
+| 🐙 **GitHub as a source** | Paste `owner/repo` and its Releases become installable apps. |
+| 🔄 **Self-update** | New WasmSign versions sign and install themselves from inside the app — no computer, no re-sideloading. |
+| 🛟 **Revoke rescue** | Certificate revoked? Move many apps to a new certificate in one tap, with the same settings, tweaks and options remembered per app. |
+| 🔔 **Smart notifications** | App updates, new source releases, Telegram files and certificate expiry — each one deep-links straight to what it is about. |
+| 🪟 **Clear Liquid Glass** | Real clear-glass buttons, an Apple-style Settings with SF Symbols, alternate icons, custom backgrounds and fonts. |
+| 🇪🇬 **Egyptian Arabic** | Full Arabic UI in Egyptian dialect with automatic RTL, one tap away. |
+
+No tracking, no analytics, no premium upsells — just your certificate, your
+sources and your mark.
 
 ## What's in this fork
 
@@ -77,7 +90,7 @@ Plus everything from Feather: on-device signing with a `.p12` and `.mobileprovis
 
 ## Download
 
-Get the latest unsigned `.ipa` from [Releases](https://github.com/MustafaMohammed12/RyukSign/releases)
+Get the latest unsigned `WasmSign.ipa` from [Releases](https://github.com/MustafaMohammed12/WasmSign/releases)
 and sign it with your own certificate. Needs iOS 16 or later. Every push to
 `main` is built by GitHub Actions and published there automatically.
 
@@ -94,8 +107,8 @@ Apps are signed on device with Zsign using your certificate pair, then installed
 Requires Xcode 26.6 or later (the version CI builds with).
 
 ```bash
-git clone --recursive https://github.com/MustafaMohammed12/RyukSign.git
-cd RyukSign
+git clone --recursive https://github.com/MustafaMohammed12/WasmSign.git
+cd WasmSign
 open RyukSign.xcworkspace
 ```
 
