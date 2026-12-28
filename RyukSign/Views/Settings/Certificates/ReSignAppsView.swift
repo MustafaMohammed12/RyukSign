@@ -173,7 +173,7 @@ struct ReSignAppsView: View {
 		if !_mismatchedApps.isEmpty {
 			NBSection(.localized("Different Team")) {
 				Label(
-					.localized("%lld selected apps are installed under a different team. iOS refuses to install over them with this certificate, and their data can't be moved automatically.", arguments: _mismatchedApps.count),
+					String.localized("%lld selected apps are installed under a different team. iOS refuses to install over them with this certificate, and their data can't be moved automatically.", arguments: _mismatchedApps.count),
 					systemImage: "exclamationmark.triangle.fill"
 				)
 				.font(.footnote)
