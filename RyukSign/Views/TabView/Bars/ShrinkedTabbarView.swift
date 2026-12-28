@@ -151,7 +151,7 @@ struct ShrinkedTabbarView: View {
 }
 
 /// Glass on iOS 26, material before that, matching the floating tab.
-private struct ShrinkedSurface<S: Shape>: ViewModifier {
+private struct ShrinkedSurface<S: InsettableShape>: ViewModifier {
 	let shape: S
 
 	func body(content: Content) -> some View {
@@ -170,6 +170,6 @@ private struct ShrinkedSurface<S: Shape>: ViewModifier {
 		content
 			.background(.regularMaterial, in: shape)
 			.overlay(shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
-			.shadow(color: .black.opacity(0.16), radius: 10, y: 4)
+			.shadow(color: Color.black.opacity(0.16), radius: 10, y: 4)
 	}
 }
