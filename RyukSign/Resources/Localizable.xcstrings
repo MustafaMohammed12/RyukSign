@@ -139745,6 +139745,36 @@
           }
         }
       }
+    },
+    "Revocation Alerts": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تنبيهات الريفوك"
+          }
+        }
+      }
+    },
+    "Get notified only if a certificate is revoked. No expiry reminders.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هيجيلك إشعار بس لو الشهادة اتعملها ريفوك. مفيش تذكيرات انتهاء."
+          }
+        }
+      }
+    },
+    "Checked when you open RyukSign. With Background Notifications on, iOS also wakes RyukSign in the background to check (timing is up to iOS); off means checks only happen while you use the app. Only new releases, app updates and certificate revocation notify — never duplicates, news or summaries. Revocation follows the toggle in Certificates.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بيتفحص لما تفتح WasmSign. ومع إشعارات الخلفية، iOS بيصحي البرنامج في الخلفية يفحص (التوقيت على iOS)؛ ولو مقفولة الفحص بيحصل وانت بتستخدمه بس. الإشعارات للجديد والتحديثات وريفوك الشهادة بس — مفيش تكرار ولا أخبار ولا ملخصات. الريفوك حسب مفتاح الشهادات."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
