@@ -1293,11 +1293,11 @@ struct HomeView: View {
 						content(index)
 							.frame(width: pageWidth, height: _heroHeight)
 							.scrollTransition(.interactive, axis: .horizontal) { view, phase in
-								let amount: Double = _reduceMotion ? 0.0 : Double(abs(phase.value))
+								// amount removed (type-check timeout)
 								view
-									.opacity(1.0 - amount * 0.3)
-									.scaleEffect(CGFloat(1.0 - amount * 0.045))
-									.offset(x: phase.value * (_reduceMotion ? 0 : -30))
+									// opacity removed
+									// scaleEffect removed
+									// offset removed
 							}
 							.id(id)
 					}
