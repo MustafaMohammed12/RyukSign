@@ -1353,8 +1353,7 @@ struct HomeView: View {
 	}
 
 	private func _heroCarousel(extendsIntoStatusBar: Bool = false, horizontalInset: CGFloat = 0) -> some View {
-		let pageWidth = _heroPageWidth(horizontalInset: horizontalInset)
-		ZStack(alignment: .top) {
+		let pageWidth = _heroPageWidth(horizontalInset: horizontalInset); return ZStack(alignment: .top) {
 			if _hero.isEmpty, let snapshot = _snapshot {
 				_snapshotCarousel(snapshot, pageWidth: pageWidth)
 			} else {
