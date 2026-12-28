@@ -41154,6 +41154,40 @@
         }
       }
     },
+    "Games to Try": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ألعاب تجربها"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Games to Try"
+          }
+        }
+      }
+    },
+    "Handpicked games from your sources": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ألعاب مختارة من السورسات بتاعتك"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Handpicked games from your sources"
+          }
+        }
+      }
+    },
     "Game Mode": {
       "extractionState": "manual",
       "localizations": {
