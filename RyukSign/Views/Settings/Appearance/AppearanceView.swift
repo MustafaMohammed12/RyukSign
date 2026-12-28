@@ -306,7 +306,7 @@ struct AppearanceView: View {
 			Spacer()
 			Text(.localized("OPEN"))
 				.font(.headline.bold())
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(Color.wasmAction)
 				.lineLimit(1)
 				.padding(.horizontal, 14)
 				.frame(minHeight: 38)
