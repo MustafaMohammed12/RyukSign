@@ -2731,7 +2731,7 @@ private struct _HeroIcon: View {
 					}
 				}
 				.processors([.resize(width: 396)])
-				.onFailure { _ in _iconFailed = true }
+				
 			} else {
 				_letter
 			}
@@ -2815,7 +2815,7 @@ private struct _Top10Poster: View {
 						}
 					}
 					.processors([.resize(width: 300)])
-					.onFailure { _ in _iconFailed = true }
+					
 				} else {
 					_letter
 				}
