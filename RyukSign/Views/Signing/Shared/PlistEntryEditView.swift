@@ -160,7 +160,7 @@ struct PlistEntryEditView: View {
 				}
 			} footer: {
 				if _kind == .stringList {
-					Text(.localized("One value per line"))
+					Text(verbatim: .localized("One value per line"))
 				}
 			}
 		}
@@ -212,7 +212,7 @@ extension PlistEntryEditView {
 			TextEditor(text: $_listValue)
 				.frame(minHeight: 120)
 		case .dictionary, .array:
-			Text(.localized("Open this entry after saving to edit its items"))
+			Text(verbatim: .localized("Open this entry after saving to edit its items"))
 				.foregroundStyle(.secondary)
 		}
 	}

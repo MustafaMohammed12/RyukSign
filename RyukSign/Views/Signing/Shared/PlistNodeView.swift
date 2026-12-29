@@ -54,7 +54,7 @@ struct PlistNodeView: View {
 				}
 			} footer: {
 				if _isEmpty {
-					Text(.localized("No items"))
+					Text(verbatim: .localized("No items"))
 				}
 			}
 		}

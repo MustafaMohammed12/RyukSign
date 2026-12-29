@@ -63,7 +63,7 @@ struct SigningFrameworksView: View {
 					_filteredFrameworks.isEmpty,
 					_filteredPlugins.isEmpty
 				{
-					Text(.localized("No Frameworks or PlugIns Found."))
+					Text(verbatim: .localized("No Frameworks or PlugIns Found."))
 						.font(.wasm(.footnote))
 						.foregroundColor(.disabled())
 				}
@@ -73,7 +73,7 @@ struct SigningFrameworksView: View {
 		.searchable(
 			text: $_query,
 			placement: .navigationBarDrawer(displayMode: .automatic),
-			prompt: Text(.localized("Search Frameworks"))
+			prompt: Text(verbatim: .localized("Search Frameworks"))
 		)
 		.onAppear(perform: _listFrameworksAndPlugins)
 	}

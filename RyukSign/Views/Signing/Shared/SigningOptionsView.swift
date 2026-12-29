@@ -26,7 +26,7 @@ struct SigningOptionsView: View {
 					values: Options.PPQProtection.allCases
 				)
 			} footer: {
-				Text(.localized("Feather appends a random string to the app's bundle identifier. Ryuk also rewrites the identifier (ryuk prefix, keyword replacement) before appending it. Both help prevent your Apple ID from being flagged by Apple, so only disable this when using a signing service."))
+				Text(verbatim: .localized("Feather appends a random string to the app's bundle identifier. Ryuk also rewrites the identifier (ryuk prefix, keyword replacement) before appending it. Both help prevent your Apple ID from being flagged by Apple, so only disable this when using a signing service."))
 			}
 		}
 
@@ -78,8 +78,8 @@ struct SigningOptionsView: View {
 			}
 		} footer: {
 			VStack(alignment: .leading, spacing: 6) {
-				Text(.localized("Protects against the bad_query, worse_query and hotd0g exploits. The guard keeps App Groups working but turns off Add to Siri, and an app built to get around it still can. Removing App Groups fully blocks worse_query, but breaks widgets and extensions that share data."))
-				Text(.localized("Scan Before Signing checks every binary for code these exploits use, including code built to get around the guard."))
+				Text(verbatim: .localized("Protects against the bad_query, worse_query and hotd0g exploits. The guard keeps App Groups working but turns off Add to Siri, and an app built to get around it still can. Removing App Groups fully blocks worse_query, but breaks widgets and extensions that share data."))
+				Text(verbatim: .localized("Scan Before Signing checks every binary for code these exploits use, including code built to get around the guard."))
 			}
 		}
 
@@ -138,7 +138,7 @@ struct SigningOptionsView: View {
 					temporaryValue: temporaryOptions?.replaceExistingTweaks
 				)
 			} footer: {
-				Text(.localized("Replace Existing Tweaks swaps a dylib from an earlier sign for the new one with the same name, instead of adding a numbered copy. Leave it off if the app ships its own library with that name."))
+				Text(verbatim: .localized("Replace Existing Tweaks swaps a dylib from an earlier sign for the new one with the same name, instead of adding a numbered copy. Leave it off if the app ships its own library with that name."))
 			}
 		}
 
@@ -185,7 +185,7 @@ struct SigningOptionsView: View {
 				temporaryValue: temporaryOptions?.fixFilePicker
 			)
 		} footer: {
-			Text(.localized("Injects a small fix for apps whose file picker does nothing when you choose a file. Picked files are copied into the app's own folder first, so it can read them without the sandbox permissions it's missing."))
+			Text(verbatim: .localized("Injects a small fix for apps whose file picker does nothing when you choose a file. Picked files are copied into the app's own folder first, so it can read them without the sandbox permissions it's missing."))
 		}
 		
 		NBSection(.localized("Removal")) {
@@ -211,7 +211,7 @@ struct SigningOptionsView: View {
 				temporaryValue: temporaryOptions?.removeProvisioning
 			)
 		} footer: {
-			Text(.localized("Extensions are widgets, share sheets, rich notifications and Watch apps.") + "\n\n" + .localized("Removing the provisioning file will exclude the mobileprovision file from being embedded inside of the application when signing, to help prevent any detection."))
+			Text(verbatim: .localized("Extensions are widgets, share sheets, rich notifications and Watch apps.") + "\n\n" + .localized("Removing the provisioning file will exclude the mobileprovision file from being embedded inside of the application when signing, to help prevent any detection."))
 		}
 		
 		
@@ -224,10 +224,10 @@ struct SigningOptionsView: View {
 				)
 			} footer: {
 				VStack(alignment: .leading, spacing: 6) {
-					Text(.localized("Signs every downloaded or imported app the moment it lands, using these options and your selected certificate, then removes the unsigned copy. Install After Signing applies here too."))
+					Text(verbatim: .localized("Signs every downloaded or imported app the moment it lands, using these options and your selected certificate, then removes the unsigned copy. Install After Signing applies here too."))
 
 					if _autoSign, !AutoSignManager.canSign {
-						Text(.localized("No certificate is selected. Import one in Settings, otherwise auto sign will fail."))
+						Text(verbatim: .localized("No certificate is selected. Import one in Settings, otherwise auto sign will fail."))
 							.foregroundStyle(.orange)
 					}
 				}
@@ -286,8 +286,8 @@ struct SigningOptionsView: View {
 			)
 		} footer: {
 			VStack(alignment: .leading, spacing: 6) {
-				Text(.localized("This option force converts apps to try to use the new liquid glass redesign iOS 26 introduced, this may not work for all applications due to differing frameworks."))
-				Text(.localized("iPhone Duo Support marks apps as built for iOS 27.1 so the unfolded iPhone Duo shows them full screen instead of in a phone-sized column. It also turns on Liquid Glass unless Disable Liquid Glass is on."))
+				Text(verbatim: .localized("This option force converts apps to try to use the new liquid glass redesign iOS 26 introduced, this may not work for all applications due to differing frameworks."))
+				Text(verbatim: .localized("iPhone Duo Support marks apps as built for iOS 27.1 so the unfolded iPhone Duo shows them full screen instead of in a phone-sized column. It also turns on Liquid Glass unless Disable Liquid Glass is on."))
 			}
 		}
 	}

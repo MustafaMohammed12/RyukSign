@@ -26,7 +26,7 @@ struct SigningAlternativeIconView: View {
 			Section {
 				if let icons = _icons {
 					if icons.isEmpty {
-						Text(.localized("No Icons Found."))
+						Text(verbatim: .localized("No Icons Found."))
 							.font(.wasm(.footnote))
 							.foregroundColor(.disabled())
 					} else {
@@ -55,7 +55,7 @@ struct SigningAlternativeIconView: View {
 							_AppIconStrip(app: other, onPick: _pick)
 						}
 						if library.isEmpty {
-							Text(.localized("No Icons Found."))
+							Text(verbatim: .localized("No Icons Found."))
 								.font(.wasm(.footnote))
 								.foregroundColor(.disabled())
 						}

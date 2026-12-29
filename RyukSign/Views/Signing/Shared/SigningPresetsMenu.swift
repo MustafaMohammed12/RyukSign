@@ -63,7 +63,7 @@ struct SigningPresetsMenu: View {
 			}
 			Button(.localized("Cancel"), role: .cancel) {}
 		} message: {
-			Text(.localized("Saves every signing setting, including tweaks."))
+			Text(verbatim: .localized("Saves every signing setting, including tweaks."))
 		}
 	}
 }

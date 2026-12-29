@@ -45,7 +45,7 @@ struct SigningDylibView: View {
 		.searchable(
 			text: $_query,
 			placement: .navigationBarDrawer(displayMode: .automatic),
-			prompt: Text(.localized("Search Dylibs"))
+			prompt: Text(verbatim: .localized("Search Dylibs"))
 		)
 		.onAppear(perform: _loadDylibs)
 	}
