@@ -16,9 +16,9 @@ struct TunnelAdvancedView: View {
 	private var _isValid: Bool { BuiltInTunnel.isValidAddress(_address) }
 
 	var body: some View {
-		NBList(.localized("Advanced")) {
+		NBList(String.localized("Advanced")) {
 			Section {
-				LabeledContent(.localized("Device Address")) {
+				LabeledContent(String.localized("Device Address")) {
 					TextField(HeartbeatManager.defaultIPAddress, text: $_address)
 						.keyboardType(.numbersAndPunctuation)
 						.multilineTextAlignment(.trailing)

@@ -58,7 +58,7 @@ struct TunnelView: View {
 						Image(systemName: "antenna.radiowaves.left.and.right")
 					}
 				}
-				.settingsAnchor(.localized("Use Server on Mobile Data"))
+				.settingsAnchor(String.localized("Use Server on Mobile Data"))
 			} footer: {
 				if _connection != .direct {
 					Text(verbatim: .localized("iOS only allows IDevice installs on Wi-Fi."))
@@ -93,7 +93,7 @@ struct TunnelView: View {
 					Image(systemName: "point.3.connected.trianglepath.dotted")
 				}
 			}
-			.settingsAnchor(.localized("Connect With"))
+			.settingsAnchor(String.localized("Connect With"))
 		} footer: {
 			if _connection == .direct {
 				Text(verbatim: .localized("Works on Wi-Fi or Personal Hotspot."))
@@ -118,7 +118,7 @@ struct TunnelView: View {
 				}
 			}
 			if !_isPaired {
-				RowButton(.localized("Pairing File Guide"), systemImage: "questionmark.circle") {
+				RowButton(String.localized("Pairing File Guide"), systemImage: "questionmark.circle") {
 					UIApplication.open("https://github.com/claration/Impactor#pairing-file")
 				}
 			}
@@ -133,7 +133,7 @@ struct TunnelView: View {
 	private var _builtInSection: some View {
 		Section {
 			_statusRow
-			Picker(.localized("Disconnect When Idle"), systemImage: "timer", selection: $_idleTimeout) {
+			Picker(String.localized("Disconnect When Idle"), systemImage: "timer", selection: $_idleTimeout) {
 				ForEach(BuiltInTunnel.idleTimeouts, id: \.self) { timeout in
 					Text(_idleTitle(timeout)).tag(timeout)
 				}
@@ -144,7 +144,7 @@ struct TunnelView: View {
 
 	private var _localDevVPNSection: some View {
 		Section {
-			Toggle(.localized("Auto-Connect LocalDevVPN"), systemImage: "network", isOn: $_autoConnectVPN)
+			Toggle(String.localized("Auto-Connect LocalDevVPN"), systemImage: "network", isOn: $_autoConnectVPN)
 			LocalDevVPNRows()
 		} footer: {
 			Text(LoopbackVPN.isAppInstalled

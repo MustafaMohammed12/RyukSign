@@ -23,7 +23,7 @@ struct OnDevicePairingSection: View {
 				}
 				_cancelButton
 			case .pin(let pin):
-				LabeledContent(.localized("PIN")) {
+				LabeledContent(String.localized("PIN")) {
 					Text(pin)
 						.font(.wasm(.title2).monospaced().weight(.semibold))
 						.textSelection(.enabled)
@@ -61,7 +61,7 @@ struct OnDevicePairingSection: View {
 				}
 			}
 		}
-		.confirmationDialog(.localized("Reset Pairing"), isPresented: $_isResetPresenting, titleVisibility: .visible) {
+		.confirmationDialog(String.localized("Reset Pairing"), isPresented: $_isResetPresenting, titleVisibility: .visible) {
 			Button(String.localized("Reset"), role: .destructive) {
 				_pairing.reset()
 				hasPairingFile = false
