@@ -11,7 +11,6 @@ import NimbleViews
 struct DownloadsSettingsView: View {
 	@AppStorage(DownloadDisplay.key) private var _display = DownloadDisplay.floating
 	@AppStorage(DownloadBubble.sizeKey) private var _size = DownloadBubble.defaultSize
-	@AppStorage(DownloadMenuColor.key) private var _menuColor = DownloadMenuColor.darkGrey
 	@AppStorage("Feather.dynamicOverlaySize") private var _fitsMenu = true
 	@AppStorage("Feather.backgroundDownloadHeaderStartState") private var _headerState = ConditionalDownloadHeaderView.HeaderState.collapsed
 	@AppStorage("Feather.showDownloadHeaderInSourcesTab") private var _showsHeaderInSources = true
@@ -24,7 +23,7 @@ struct DownloadsSettingsView: View {
 	var body: some View {
 		NBList(.localized("Downloads")) {
 			Section {
-				DownloadDisplayPreview(prefs: _tabs, display: _display, size: _size, headerState: _headerState, menuColor: _menuColor, fitsMenu: _fitsMenu, showsHeaderInSources: _showsHeaderInSources)
+				DownloadDisplayPreview(prefs: _tabs, display: _display, size: _size, headerState: _headerState, fitsMenu: _fitsMenu, showsHeaderInSources: _showsHeaderInSources)
 			}
 
 			Section {
@@ -101,15 +100,19 @@ struct DownloadsSettingsView: View {
 		}
 		.settingsAnchor(.localized("Icon Size"))
 
-		Picker(selection: $_menuColor) {
-			ForEach(DownloadMenuColor.allCases, id: \.self) { Text($0.title).tag($0) }
-		} label: {
-			Label(.localized("Menu Color"), systemImage: "paintbrush")
+		// The menu is clear glass now, like the install
+		// card — no opaque menu colour to pick anymore.
+		Toggle(isOn: $_fitsMenu) {
+			Label {
+				HStack(spacing: 8) {
+					Text(.localized("Fit Menu to Downloads"))
+					NewTag(setting: "downloads.glassSheet")
+				}
+			} icon: {
+				Image(systemName: "arrow.up.and.down")
+			}
 		}
-		.settingsAnchor(.localized("Menu Color"))
-
-		Toggle(.localized("Fit Menu to Downloads"), systemImage: "arrow.up.and.down", isOn: $_fitsMenu)
-			.settingsAnchor(.localized("Fit Menu to Downloads"))
+		.settingsAnchor(.localized("Fit Menu to Downloads"))
 	}
 
 	@ViewBuilder
@@ -135,7 +138,6 @@ private struct DownloadDisplayPreview: View {
 	let display: DownloadDisplay
 	let size: CGFloat
 	let headerState: ConditionalDownloadHeaderView.HeaderState
-	let menuColor: DownloadMenuColor
 	let fitsMenu: Bool
 	let showsHeaderInSources: Bool
 
@@ -178,13 +180,13 @@ private struct DownloadDisplayPreview: View {
 		.animation(.smooth, value: display)
 		.animation(.smooth, value: headerState)
 		.animation(.smooth, value: size)
-		.animation(.smooth, value: menuColor)
 		.animation(.smooth, value: fitsMenu)
 		.animation(.smooth, value: showsHeaderInSources)
 	}
 
-	/// Live mock of the floating menu: colour + fit-to-downloads
-	/// height change the moment their settings change.
+	/// Live mock of the floating menu: the same clear-glass
+	/// surface the real sheet uses, and the fit-to-downloads
+	/// height changes the moment its setting changes.
 	private var _menuMock: some View {
 		VStack(alignment: .leading, spacing: 6) {
 			Capsule().frame(width: 86, height: 8)
@@ -194,10 +196,10 @@ private struct DownloadDisplayPreview: View {
 				Capsule().frame(width: 52, height: 8).opacity(0.2)
 			}
 		}
-		.foregroundStyle(.white.opacity(0.85))
+		.foregroundStyle(.primary.opacity(0.85))
 		.padding(12)
-		.background(menuColor.dark, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-		.overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.primary.opacity(0.12)) }
+		.wasmGlassSurface(corner: 16)
+		.shadow(color: .black.opacity(0.18), radius: 12, y: 6)
 	}
 
 	@ViewBuilder
