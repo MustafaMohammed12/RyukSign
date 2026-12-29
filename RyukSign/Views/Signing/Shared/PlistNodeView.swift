@@ -60,7 +60,7 @@ struct PlistNodeView: View {
 		}
 		.toolbar {
 			NBToolbarMenu(
-				.localized("Add"),
+				String.localized("Add"),
 				systemImage: "plus",
 				style: .icon,
 				placement: .topBarTrailing

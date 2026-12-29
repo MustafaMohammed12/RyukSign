@@ -167,7 +167,7 @@ struct PlistEntryEditView: View {
 		.dismissableKeyboard()
 		.toolbar {
 			NBToolbarButton(
-				.localized("Save"),
+				String.localized("Save"),
 				style: .text,
 				placement: .confirmationAction,
 				isDisabled: keyEditing && _key.isEmpty

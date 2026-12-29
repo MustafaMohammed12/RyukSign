@@ -20,7 +20,7 @@ struct SigningOptionsView: View {
 		if (temporaryOptions == nil) {
 			NBSection(String.localized("Protection")) {
 				Self.picker(
-					.localized("PPQ Protection"),
+					String.localized("PPQ Protection"),
 					systemImage: "shield",
 					selection: $options.ppqProtection,
 					values: Options.PPQProtection.allCases
@@ -32,7 +32,7 @@ struct SigningOptionsView: View {
 
 		NBSection(String.localized("Entitlements")) {
 			_toggle(
-				.localized("Merge Entitlements"),
+				String.localized("Merge Entitlements"),
 				systemImage: "doc.badge.plus",
 				isOn: $options.mergeEntitlements,
 				temporaryValue: temporaryOptions?.mergeEntitlements
@@ -40,7 +40,7 @@ struct SigningOptionsView: View {
 			.disabled(options.appEntitlementsFile != nil)
 
 			_toggle(
-				.localized("Keychain Isolation"),
+				String.localized("Keychain Isolation"),
 				systemImage: "key",
 				isOn: $options.keychainIsolation,
 				temporaryValue: temporaryOptions?.keychainIsolation
@@ -51,21 +51,21 @@ struct SigningOptionsView: View {
 
 		NBSection(String.localized("Sandbox Escape")) {
 			_toggle(
-				.localized("Block Sandbox Escape"),
+				String.localized("Block Sandbox Escape"),
 				systemImage: "lock.shield",
 				isOn: $options.blockSandboxEscape,
 				temporaryValue: temporaryOptions?.blockSandboxEscape
 			)
 
 			_toggle(
-				.localized("Remove App Groups"),
+				String.localized("Remove App Groups"),
 				systemImage: "square.stack.3d.up.slash",
 				isOn: $options.removeAppGroups,
 				temporaryValue: temporaryOptions?.removeAppGroups
 			)
 
 			_toggle(
-				.localized("Scan Before Signing"),
+				String.localized("Scan Before Signing"),
 				systemImage: "magnifyingglass",
 				isOn: $options.escapeScan,
 				temporaryValue: temporaryOptions?.escapeScan
@@ -85,14 +85,14 @@ struct SigningOptionsView: View {
 
 		NBSection(String.localized("General")) {
 			Self.picker(
-				.localized("Appearance"),
+				String.localized("Appearance"),
 				systemImage: "paintpalette",
 				selection: $options.appAppearance,
 				values: Options.AppAppearance.allCases
 			)
 			
 			Self.picker(
-				.localized("Minimum Requirement"),
+				String.localized("Minimum Requirement"),
 				systemImage: "ruler",
 				selection: $options.minimumAppRequirement,
 				values: Options.MinimumAppRequirement.allCases
@@ -101,7 +101,7 @@ struct SigningOptionsView: View {
 		
 		Section {
 			Self.picker(
-				.localized("Signing Type"),
+				String.localized("Signing Type"),
 				systemImage: "signature",
 				selection: $options.signingOption,
 				values: Options.SigningOption.allCases
@@ -111,28 +111,28 @@ struct SigningOptionsView: View {
 		if (temporaryOptions == nil) {
 			NBSection(String.localized("Tweaks")) {
 				Self.picker(
-					.localized("Injection Path"),
+					String.localized("Injection Path"),
 					systemImage: "doc.badge.gearshape",
 					selection: $options.injectPath,
 					values: Options.InjectPath.allCases
 				)
 
 				Self.picker(
-					.localized("Injection Folder"),
+					String.localized("Injection Folder"),
 					systemImage: "folder.badge.gearshape",
 					selection: $options.injectFolder,
 					values: Options.InjectFolder.allCases
 				)
 
 				_toggle(
-					.localized("Inject into Extensions"),
+					String.localized("Inject into Extensions"),
 					systemImage: "syringe",
 					isOn: $options.injectIntoExtensions,
 					temporaryValue: temporaryOptions?.injectIntoExtensions
 				)
 
 				_toggle(
-					.localized("Replace Existing Tweaks"),
+					String.localized("Replace Existing Tweaks"),
 					systemImage: "arrow.triangle.2.circlepath",
 					isOn: $options.replaceExistingTweaks,
 					temporaryValue: temporaryOptions?.replaceExistingTweaks
@@ -144,42 +144,42 @@ struct SigningOptionsView: View {
 
 		NBSection(String.localized("App Features")) {
 			_toggle(
-				.localized("File Sharing"),
+				String.localized("File Sharing"),
 				systemImage: "folder.badge.person.crop",
 				isOn: $options.fileSharing,
 				temporaryValue: temporaryOptions?.fileSharing
 			)
 			
 			_toggle(
-				.localized("iTunes File Sharing"),
+				String.localized("iTunes File Sharing"),
 				systemImage: "music.note.list",
 				isOn: $options.itunesFileSharing,
 				temporaryValue: temporaryOptions?.itunesFileSharing
 			)
 			
 			_toggle(
-				.localized("Pro Motion"),
+				String.localized("Pro Motion"),
 				systemImage: "speedometer",
 				isOn: $options.proMotion,
 				temporaryValue: temporaryOptions?.proMotion
 			)
 			
 			_toggle(
-				.localized("Game Mode"),
+				String.localized("Game Mode"),
 				systemImage: "gamecontroller",
 				isOn: $options.gameMode,
 				temporaryValue: temporaryOptions?.gameMode
 			)
 			
 			_toggle(
-				.localized("iPad Fullscreen"),
+				String.localized("iPad Fullscreen"),
 				systemImage: "ipad.landscape",
 				isOn: $options.ipadFullscreen,
 				temporaryValue: temporaryOptions?.ipadFullscreen
 			)
 
 			_toggle(
-				.localized("Fix File Picker"),
+				String.localized("Fix File Picker"),
 				systemImage: "doc.viewfinder",
 				isOn: $options.fixFilePicker,
 				temporaryValue: temporaryOptions?.fixFilePicker
@@ -190,14 +190,14 @@ struct SigningOptionsView: View {
 		
 		NBSection(String.localized("Removal")) {
 			_toggle(
-				.localized("Remove URL Scheme"),
+				String.localized("Remove URL Scheme"),
 				systemImage: "ellipsis.curlybraces",
 				isOn: $options.removeURLScheme,
 				temporaryValue: temporaryOptions?.removeURLScheme
 			)
 			
 			_toggle(
-				.localized("Remove Extensions"),
+				String.localized("Remove Extensions"),
 				systemImage: "puzzlepiece.extension",
 				isOn: $options.removeExtensions,
 				temporaryValue: temporaryOptions?.removeExtensions,
@@ -205,7 +205,7 @@ struct SigningOptionsView: View {
 			)
 
 			_toggle(
-				.localized("Remove Provisioning"),
+				String.localized("Remove Provisioning"),
 				systemImage: "doc.badge.gearshape",
 				isOn: $options.removeProvisioning,
 				temporaryValue: temporaryOptions?.removeProvisioning
@@ -218,7 +218,7 @@ struct SigningOptionsView: View {
 		if (temporaryOptions == nil) {
 			NBSection(String.localized("Pre Signing")) {
 				_toggle(
-					.localized("Auto Sign"),
+					String.localized("Auto Sign"),
 					systemImage: "wand.and.rays",
 					isOn: $_autoSign
 				)
@@ -236,7 +236,7 @@ struct SigningOptionsView: View {
 
 		NBSection(String.localized("Post Signing")) {
 			_toggle(
-				.localized("Install After Signing"),
+				String.localized("Install After Signing"),
 				systemImage: "arrow.down.circle",
 				isOn: $options.post_installAppAfterSigned,
 				temporaryValue: temporaryOptions?.post_installAppAfterSigned
@@ -248,7 +248,7 @@ struct SigningOptionsView: View {
 				}
 			} else {
 				_toggle(
-					.localized("Delete After Signing"),
+					String.localized("Delete After Signing"),
 					systemImage: "trash",
 					isOn: $options.post_deleteAppAfterSigned,
 					temporaryValue: temporaryOptions?.post_deleteAppAfterSigned
@@ -258,28 +258,28 @@ struct SigningOptionsView: View {
 		
 		NBSection(String.localized("Experiments")) {
 			_toggle(
-				.localized("Replace Substrate with ElleKit"),
+				String.localized("Replace Substrate with ElleKit"),
 				systemImage: "pencil",
 				isOn: $options.experiment_replaceSubstrateWithEllekit,
 				temporaryValue: temporaryOptions?.experiment_replaceSubstrateWithEllekit
 			)
 			
 			_toggle(
-				.localized("Disable Liquid Glass"),
+				String.localized("Disable Liquid Glass"),
 				systemImage: "18.circle",
 				isOn: $options.experiment_disableLiquidGlass,
 				temporaryValue: temporaryOptions?.experiment_disableLiquidGlass
 			).disabled(options.experiment_supportLiquidGlass)
 			
 			_toggle(
-				.localized("Enable Liquid Glass"),
+				String.localized("Enable Liquid Glass"),
 				systemImage: "26.circle",
 				isOn: $options.experiment_supportLiquidGlass,
 				temporaryValue: temporaryOptions?.experiment_supportLiquidGlass
 			).disabled(options.experiment_disableLiquidGlass)
 
 			_toggle(
-				.localized("Enable iPhone Duo Support"),
+				String.localized("Enable iPhone Duo Support"),
 				systemImage: "rectangle.split.2x1",
 				isOn: $options.experiment_supportIPhoneDuo,
 				temporaryValue: temporaryOptions?.experiment_supportIPhoneDuo
@@ -313,7 +313,7 @@ struct SigningOptionsView: View {
 	private var _entitlementsFooter: String {
 		var lines = [
 			String.localized("Merge Entitlements keeps the app's own keychain groups and fills your profile's wildcards with its bundle identifier."),
-			.localized("Keychain Isolation gives each app its own keychain group so sideloaded apps can't read each other's entries.")
+			String.localized("Keychain Isolation gives each app its own keychain group so sideloaded apps can't read each other's entries.")
 		]
 		if options.appEntitlementsFile != nil {
 			lines.append(String.localized("Merging is off while a custom entitlements file is selected."))
