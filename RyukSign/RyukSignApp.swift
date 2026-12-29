@@ -49,6 +49,9 @@ struct RyukSignApp: App {
         // Before anything writes defaults or builds UI: English on first
         // launch, existing users keep their language.
         AppLanguage.prepareAtLaunch()
+        // Navigation/tab chrome follows the chosen font from
+        // the first frame, not only after Settings is opened.
+        AppFont.applyToUIKitChrome()
         // First frame must match the splash: named color resolves
         // light/dark with the window's trait collection, so no
         // white flash between launch screen and Home in dark mode.
@@ -221,6 +224,9 @@ struct RyukSignApp: App {
             }
             .sheet(item: $selfUpdate.prompted) { release in
                 SelfUpdateSheet(release: release).wasmRootEnvironment()
+            }
+            .sheet(item: $selfUpdate.postUpdate) { info in
+                PostUpdateSheet(info: info).wasmRootEnvironment()
             }
             .sheet(item: $tabSelection.presentedTab) { $0.sheetPage.wasmRootEnvironment() }
         }
