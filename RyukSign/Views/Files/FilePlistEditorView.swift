@@ -40,7 +40,7 @@ struct FilePlistEditorView: View {
 					EditorCancelButton(isDirty: _isDirty)
 				}
 				ToolbarItem(placement: .confirmationAction) {
-					Button(.localized("Save")) { _save() }
+					Button(String.localized("Save")) { _save() }
 						.fontWeight(.semibold)
 						.disabled(!_isDirty)
 				}

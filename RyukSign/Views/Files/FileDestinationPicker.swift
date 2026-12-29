@@ -57,7 +57,7 @@ private struct _Folder: View {
 		.navigationTitle(title)
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
-			ToolbarItem(placement: .cancellationAction) { Button(.localized("Cancel"), action: onCancel) }
+			ToolbarItem(placement: .cancellationAction) { Button(String.localized("Cancel"), action: onCancel) }
 			ToolbarItem(placement: .bottomBar) {
 				Button(transfer.copying ? .localized("Copy Here") : .localized("Move Here")) {
 					onPick(url)

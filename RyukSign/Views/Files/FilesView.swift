@@ -100,7 +100,7 @@ private extension FilesView {
 			} else {
 				TextField(.localized("Name"), text: _promptText)
 			}
-			Button(.localized("Cancel"), role: .cancel) {}
+			Button(String.localized("Cancel"), role: .cancel) {}
 			Button(prompt.confirmTitle) { _model.submit(_model.prompt ?? prompt) }
 		} message: { prompt in
 			if let message = prompt.message { Text(message) }
@@ -186,10 +186,10 @@ private extension FilesView {
 		.swipeActions(edge: .trailing) {
 			if !_isEditing {
 				if !entry.isProtected {
-					Button(.localized("Delete"), systemImage: "trash", role: Confirmation.deleteFiles.swipeRole()) { _model.delete([entry]) }
+					Button(String.localized("Delete"), systemImage: "trash", role: Confirmation.deleteFiles.swipeRole()) { _model.delete([entry]) }
 						.tint(.red)
 				}
-				Button(.localized("Share"), systemImage: "square.and.arrow.up") { _model.share([entry]) }
+				Button(String.localized("Share"), systemImage: "square.and.arrow.up") { _model.share([entry]) }
 					.tint(.accentColor)
 			}
 		}
@@ -280,19 +280,19 @@ private extension FilesView {
 				}
 			}
 			ToolbarItem(placement: .topBarTrailing) {
-				Button(.localized("Done"), action: _endEditing)
+				Button(String.localized("Done"), action: _endEditing)
 					.fontWeight(.semibold)
 			}
 		} else {
 			ToolbarItem(placement: .topBarLeading) {
-				Button(.localized("Select")) { _isEditing = true }
+				Button(String.localized("Select")) { _isEditing = true }
 					.disabled(_all.isEmpty)
 			}
 			ToolbarItem(placement: .topBarTrailing) {
 				Menu {
 					Picker(.localized("View"), selection: $_isGrid.animation()) {
-						Label(.localized("List"), systemImage: "list.bullet").tag(false)
-						Label(.localized("Grid"), systemImage: "square.grid.2x2").tag(true)
+						Label(String.localized("List"), systemImage: "list.bullet").tag(false)
+						Label(String.localized("Grid"), systemImage: "square.grid.2x2").tag(true)
 					}
 					.pickerStyle(.inline)
 					Picker(.localized("Sort By"), selection: $_sortRaw) {
@@ -307,9 +307,9 @@ private extension FilesView {
 			}
 			ToolbarItem(placement: .topBarTrailing) {
 				Menu {
-					Button(.localized("Import from Files"), systemImage: "square.and.arrow.down") { _model.importFiles() }
-					Button(.localized("New Folder"), systemImage: "folder.badge.plus") { _model.newFolder() }
-					Button(.localized("New Text File"), systemImage: "doc.badge.plus") { _model.newTextFile() }
+					Button(String.localized("Import from Files"), systemImage: "square.and.arrow.down") { _model.importFiles() }
+					Button(String.localized("New Folder"), systemImage: "folder.badge.plus") { _model.newFolder() }
+					Button(String.localized("New Text File"), systemImage: "doc.badge.plus") { _model.newTextFile() }
 				} label: {
 					Image(systemName: "plus")
 						.accessibilityLabel(String.localized("Add"))

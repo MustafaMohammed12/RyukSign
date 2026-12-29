@@ -51,8 +51,8 @@ struct FileHexEditorView: View {
 				TextField("00 11 22", text: $_editText)
 					.textInputAutocapitalization(.characters)
 					.autocorrectionDisabled()
-				Button(.localized("Cancel"), role: .cancel) {}
-				Button(.localized("Apply")) { _applyEdit() }
+				Button(String.localized("Cancel"), role: .cancel) {}
+				Button(String.localized("Apply")) { _applyEdit() }
 			} message: {
 				Text(verbatim: _editingRow.map { HexRow.label($0 * _width) } ?? "")
 			}
@@ -60,8 +60,8 @@ struct FileHexEditorView: View {
 				TextField("0x1F40", text: $_jumpText)
 					.textInputAutocapitalization(.never)
 					.autocorrectionDisabled()
-				Button(.localized("Cancel"), role: .cancel) {}
-				Button(.localized("Go")) { _jump() }
+				Button(String.localized("Cancel"), role: .cancel) {}
+				Button(String.localized("Go")) { _jump() }
 			}
 		}
 		.interactiveDismissDisabled(_document.isDirty)
@@ -77,11 +77,11 @@ struct FileHexEditorView: View {
 		}
 		ToolbarItem(placement: .topBarTrailing) {
 			Menu {
-				Button(.localized("Go to Offset"), systemImage: "arrow.down.to.line") {
+				Button(String.localized("Go to Offset"), systemImage: "arrow.down.to.line") {
 					_jumpText = ""
 					_isJumping = true
 				}
-				Button(.localized("Revert Changes"), systemImage: "arrow.uturn.backward", role: .destructive) {
+				Button(String.localized("Revert Changes"), systemImage: "arrow.uturn.backward", role: .destructive) {
 					_document.revert()
 				}
 				.disabled(!_document.isDirty)
@@ -92,7 +92,7 @@ struct FileHexEditorView: View {
 			.disabled(_document.data == nil)
 		}
 		ToolbarItem(placement: .confirmationAction) {
-			Button(.localized("Save")) { _save() }
+			Button(String.localized("Save")) { _save() }
 				.fontWeight(.semibold)
 				.disabled(!_document.isDirty)
 		}
@@ -117,7 +117,7 @@ struct FileHexEditorView: View {
 			if let row = _document.selection {
 				HStack(alignment: .center, spacing: 12) {
 					_inspector(at: row * _width)
-					Button(.localized("Edit")) { _beginEdit(row) }
+					Button(String.localized("Edit")) { _beginEdit(row) }
 						.buttonStyle(.wasmGlass(corner: 14))
 				}
 			}
@@ -314,9 +314,9 @@ private struct HexRow: View {
 		.contentShape(Rectangle())
 		.onTapGesture { document.selection = document.selection == row ? nil : row }
 		.contextMenu {
-			Button(.localized("Edit Bytes"), systemImage: "pencil") { onEdit(row) }
-			Button(.localized("Copy Hex"), systemImage: "doc.on.doc") { UIPasteboard.general.string = bytes.hexString }
-			Button(.localized("Copy Offset"), systemImage: "number") { UIPasteboard.general.string = "0x" + Self.label(_start) }
+			Button(String.localized("Edit Bytes"), systemImage: "pencil") { onEdit(row) }
+			Button(String.localized("Copy Hex"), systemImage: "doc.on.doc") { UIPasteboard.general.string = bytes.hexString }
+			Button(String.localized("Copy Offset"), systemImage: "number") { UIPasteboard.general.string = "0x" + Self.label(_start) }
 		}
 	}
 
