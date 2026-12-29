@@ -33,7 +33,7 @@ struct AboutView: View {
 
 	// MARK: Body
 	var body: some View {
-		NBList(.localized("About")) {
+		NBList(String.localized("About")) {
 			Section {
 				VStack {
 					FRAppIconView(size: 72)
@@ -54,20 +54,20 @@ struct AboutView: View {
 			.frame(maxWidth: .infinity)
 			.listRowBackground(EmptyView())
 
-			NBSection(.localized("Credits")) {
+			NBSection(String.localized("Credits")) {
 				ForEach(_credits, id: \.github) { credit in
 					_credit(name: credit.name, desc: credit.desc, github: credit.github)
 				}
 			}
 
-			NBSection(.localized("Source & License")) {
-				RowButton(.localized("Source Code"), systemImage: "chevron.left.forwardslash.chevron.right") {
+			NBSection(String.localized("Source & License")) {
+				RowButton(String.localized("Source Code"), systemImage: "chevron.left.forwardslash.chevron.right") {
 					UIApplication.open(_sourceURL)
 				}
-				RowButton(.localized("License (GPL-3.0)"), systemImage: "doc.text") {
+				RowButton(String.localized("License (GPL-3.0)"), systemImage: "doc.text") {
 					UIApplication.open(_licenseURL)
 				}
-				RowButton(.localized("Based on Feather"), systemImage: "arrow.triangle.branch") {
+				RowButton(String.localized("Based on Feather"), systemImage: "arrow.triangle.branch") {
 					UIApplication.open(_upstreamURL)
 				}
 			} footer: {
