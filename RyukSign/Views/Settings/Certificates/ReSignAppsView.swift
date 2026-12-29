@@ -85,7 +85,7 @@ struct ReSignAppsView: View {
 			_appsSection
 			_startSection
 		}
-		.navigationTitle(.localized("Re-sign Apps"))
+		.navigationTitle(String.localized("Re-sign Apps"))
 		.overlay {
 			if _signedApps.isEmpty {
 				NBContentUnavailable(
@@ -111,7 +111,7 @@ struct ReSignAppsView: View {
 			}
 		}
 		.alert(.localized("Re-sign Apps"), isPresented: $_showConfirmation) {
-			Button(.localized("Cancel"), role: .cancel) {}
+			Button(String.localized("Cancel"), role: .cancel) {}
 			Button(_installsAfterSigning ? .localized("Re-sign & Install") : .localized("Re-sign")) {
 				_start()
 			}
@@ -133,11 +133,11 @@ struct ReSignAppsView: View {
 				}
 
 				if cert.revoked {
-					Label(.localized("This certificate is revoked. Apps signed with it will not open."), systemImage: "xmark.octagon.fill")
+					Label(String.localized("This certificate is revoked. Apps signed with it will not open."), systemImage: "xmark.octagon.fill")
 						.font(.wasm(.footnote))
 						.foregroundStyle(.red)
 				} else if let expiration = cert.expiration, expiration < Date() {
-					Label(.localized("This certificate has expired. Apps signed with it will not open."), systemImage: "xmark.octagon.fill")
+					Label(String.localized("This certificate has expired. Apps signed with it will not open."), systemImage: "xmark.octagon.fill")
 						.font(.wasm(.footnote))
 						.foregroundStyle(.red)
 				}
@@ -145,7 +145,7 @@ struct ReSignAppsView: View {
 				Button {
 					_isAddingCertificate = true
 				} label: {
-					Label(.localized("Add Certificate"), systemImage: "plus.circle")
+					Label(String.localized("Add Certificate"), systemImage: "plus.circle")
 				}
 			}
 		} footer: {
@@ -205,17 +205,17 @@ struct ReSignAppsView: View {
 			secondary: .localized("%lld of %lld selected", arguments: _selectedApps.count, _signedApps.count)
 		) {
 			HStack {
-				Button(.localized("Select All")) {
+				Button(String.localized("Select All")) {
 					_selected = Set(_signedApps.compactMap(\.uuid))
 				}
 				Spacer()
 				if !_strandedApps.isEmpty {
-					Button(.localized("Revoked or Expired")) {
+					Button(String.localized("Revoked or Expired")) {
 						_selected = Set(_strandedApps.compactMap(\.uuid))
 					}
 					Spacer()
 				}
-				Button(.localized("Clear")) {
+				Button(String.localized("Clear")) {
 					_selected = []
 				}
 				.disabled(_selected.isEmpty)

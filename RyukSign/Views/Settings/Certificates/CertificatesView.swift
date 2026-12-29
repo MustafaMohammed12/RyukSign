@@ -76,7 +76,7 @@ struct CertificatesView: View {
 				}
 			}
 		}
-		.navigationTitle(.localized("Certificates"))
+		.navigationTitle(String.localized("Certificates"))
 		.if(_isSearchable && !_isReordering) {
 			$0.searchable(text: $_searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: Text(verbatim: .localized("Search certificates")))
 		}
@@ -137,8 +137,8 @@ struct CertificatesView: View {
 		}
 		.alert(.localized("Change Nickname"), isPresented: $_isRenamingPresenting, presenting: _certToRename) { cert in
 			TextField(.localized("Nickname"), text: $_newNickname)
-			Button(.localized("Cancel"), role: .cancel) { }
-			Button(.localized("OK")) {
+			Button(String.localized("Cancel"), role: .cancel) { }
+			Button(String.localized("OK")) {
 				cert.nickname = _newNickname.isEmpty ? nil : _newNickname
 				Storage.shared.saveContext()
 				CertificateReminders.reschedule()
@@ -255,7 +255,7 @@ extension CertificatesView {
 	@ViewBuilder
 	private func _moveToTopButton(for cert: CertificatePair) -> some View {
 		if let index = _certificates.firstIndex(of: cert), index > 0 {
-			Button(.localized("Move to Top"), systemImage: "arrow.up.to.line") {
+			Button(String.localized("Move to Top"), systemImage: "arrow.up.to.line") {
 				withAnimation(.snappy) { _move(from: IndexSet(integer: index), to: 0) }
 			}
 		}
@@ -263,7 +263,7 @@ extension CertificatesView {
 
 	@ViewBuilder
 	private func _actions(for cert: CertificatePair) -> some View {
-		Button(.localized("Delete"), systemImage: "trash", role: .destructive) {
+		Button(String.localized("Delete"), systemImage: "trash", role: .destructive) {
 			Confirmation.deleteCertificates.ask(
 				.localized("Delete Certificate"),
 				message: cert.nickname ?? Storage.shared.getProvisionFileDecoded(for: cert)?.Name ?? ""
@@ -275,18 +275,18 @@ extension CertificatesView {
 	
 	@ViewBuilder
 	private func _contextActions(for cert: CertificatePair) -> some View {
-		Button(.localized("Get Info"), systemImage: "info.circle") {
+		Button(String.localized("Get Info"), systemImage: "info.circle") {
 			Presentation.afterDismiss { _isSelectedInfoPresenting = cert }
 		}
-		Button(.localized("Check Certificate Health"), systemImage: "stethoscope") {
+		Button(String.localized("Check Certificate Health"), systemImage: "stethoscope") {
 			Presentation.afterDismiss { _healthCert = cert }
 		}
-		Button(.localized("Change Nickname"), systemImage: "pencil") {
+		Button(String.localized("Change Nickname"), systemImage: "pencil") {
 			_newNickname = cert.nickname ?? ""
 			_certToRename = cert
 			Presentation.afterDismiss { _isRenamingPresenting = true }
 		}
-		Button(.localized("Export Certificate"), systemImage: "square.and.arrow.up") {
+		Button(String.localized("Export Certificate"), systemImage: "square.and.arrow.up") {
 			if let zip = CertificateExporter.makeZip(for: cert) {
 				UIActivityViewController.show(activityItems: [zip])
 			} else {
@@ -294,7 +294,7 @@ extension CertificatesView {
 			}
 		}
 		Divider()
-		Button(.localized("Check Revokage"), systemImage: "person.text.rectangle") {
+		Button(String.localized("Check Revokage"), systemImage: "person.text.rectangle") {
 			Storage.shared.revokagedCertificate(for: cert)
 		}
 	}
