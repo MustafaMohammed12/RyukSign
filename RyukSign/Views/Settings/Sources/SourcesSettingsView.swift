@@ -9,7 +9,6 @@ import SwiftUI
 import NimbleViews
 
 struct SourcesSettingsView: View {
-	@AppStorage(SourceCache.enabledKey) private var _cacheEnabled = true
 	@AppStorage(SourceCache.refreshKey) private var _refresh = SourceCache.Refresh.halfHour.rawValue
 
 	@AppStorage("Feather.storeCellAppearance") private var _storeCellAppearance = 0
@@ -94,22 +93,18 @@ struct SourcesSettingsView: View {
 			}
 
 			NBSection(.localized("Cache")) {
-				Toggle(isOn: $_cacheEnabled) {
-					HStack(spacing: 8) {
-						Text(.localized("Keep Sources Offline"))
-						NewTag(setting: "sources.cache")
-					}
-				}
-					.settingsAnchor(.localized("Keep Sources Offline"))
-
-				if _cacheEnabled {
+				// Sources are tied directly to the cache and
+				// catalogs are never wiped automatically —
+				// only the explicit Clear Cache below does.
+				HStack(spacing: 8) {
 					Picker(.localized("Refresh"), selection: $_refresh) {
 						ForEach(SourceCache.Refresh.allCases, id: \.rawValue) { option in
 							Text(option.title).tag(option.rawValue)
 						}
 					}
-					.settingsAnchor(.localized("Refresh"))
+					NewTag(setting: "sources.directCache")
 				}
+				.settingsAnchor(.localized("Refresh"))
 
 				Button(role: .destructive) {
 					SourceCache.clear()
@@ -127,8 +122,7 @@ struct SourcesSettingsView: View {
 				Text(.localized("Sources open instantly from the last copy and refresh in the background."))
 			}
 		}
-		.task(id: _cacheEnabled) {
-			if !_cacheEnabled { SourceCache.clear() }
+		.task {
 			_cacheSize = await Task.detached { SourceCache.size() }.value
 		}
 	}
