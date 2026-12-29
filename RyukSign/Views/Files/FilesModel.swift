@@ -194,8 +194,8 @@ final class FilesModel: ObservableObject {
 		) {
 			let trash = Trash(deletable.map(\.url))
 			let message: String = deletable.count == 1
-				? .localized("Deleted %@", arguments: deletable[0].name)
-				: .localized("Deleted %lld items", arguments: deletable.count)
+				? String.localized("Deleted %@", arguments: deletable[0].name)
+				: String.localized("Deleted %lld items", arguments: deletable.count)
 			Toast.undo(message, restore: {
 				trash.restore()
 				Task { await self.reload() }

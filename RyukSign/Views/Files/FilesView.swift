@@ -265,8 +265,8 @@ private extension FilesView {
 	var _summary: some View {
 		if !_all.isEmpty {
 			Text(verbatim: _all.allSatisfy(\.isMeasured)
-				? .localized("%lld items · %@", arguments: _all.count, _all.reduce(0) { $0 + $1.size }.formattedFileSize)
-				: .localized("%lld items", arguments: _all.count))
+				? String.localized("%lld items · %@", arguments: _all.count, _all.reduce(0) { $0 + $1.size }.formattedFileSize)
+				: String.localized("%lld items", arguments: _all.count))
 		}
 	}
 
