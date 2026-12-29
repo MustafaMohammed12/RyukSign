@@ -40,11 +40,11 @@ struct BatchProgressView: View {
 			}
 			.toolbar {
 				if runner.isFinished || runner.isCancelled {
-					NBToolbarButton(.localized("Done"), style: .text, placement: .topBarTrailing) {
+					NBToolbarButton(String.localized("Done"), style: .text, placement: .topBarTrailing) {
 						dismiss()
 					}
 				} else {
-					NBToolbarButton(.localized("Cancel"), style: .text, placement: .topBarLeading) {
+					NBToolbarButton(String.localized("Cancel"), style: .text, placement: .topBarLeading) {
 						runner.cancel()
 					}
 				}
@@ -148,8 +148,8 @@ struct BatchProgressView: View {
 			return .localized("%lld of %lld", arguments: runner.succeeded, runner.items.count)
 		}
 		var parts = [String.localized("%lld succeeded", arguments: runner.succeeded)]
-		if runner.failed > 0 { parts.append(.localized("%lld failed", arguments: runner.failed)) }
-		if runner.held > 0 { parts.append(.localized("%lld held for review", arguments: runner.held)) }
+		if runner.failed > 0 { parts.append(String.localized("%lld failed", arguments: runner.failed)) }
+		if runner.held > 0 { parts.append(String.localized("%lld held for review", arguments: runner.held)) }
 		return parts.joined(separator: ", ")
 	}
 

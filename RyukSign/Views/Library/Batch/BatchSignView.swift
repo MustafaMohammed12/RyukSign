@@ -70,7 +70,7 @@ struct BatchSignView: View {
 						.listRowSeparator(.hidden)
 				}
 
-				NBSection(.localized("Signing")) {
+				NBSection(String.localized("Signing")) {
 					if let cert = _selectedCert() {
 						NavigationLink {
 							CertificatesView(selectedCert: $_selectedCertificate)
@@ -92,7 +92,7 @@ struct BatchSignView: View {
 						.presentationDetents([.medium])
 				}
 
-				NBSection(.localized("Advanced")) {
+				NBSection(String.localized("Advanced")) {
 					NavigationLink {
 						Form { SigningOptionsView(
 							options: $_options,
@@ -107,8 +107,8 @@ struct BatchSignView: View {
 				}
 
 				if _offersPassthrough {
-					NBSection(.localized("Already Signed")) {
-						Picker(.localized("Already Signed"), selection: $_resignsSigned) {
+					NBSection(String.localized("Already Signed")) {
+						Picker(String.localized("Already Signed"), selection: $_resignsSigned) {
 							Text(mode.installs ? .localized("Install Only") : .localized("Skip")).tag(false)
 							Text(verbatim: .localized("Sign Again")).tag(true)
 						}
@@ -120,7 +120,7 @@ struct BatchSignView: View {
 					}
 				}
 
-				NBSection(.localized("Apps"), secondary: apps.count.description) {
+				NBSection(String.localized("Apps"), secondary: apps.count.description) {
 					ForEach(apps, id: \.uuid) { app in
 						_appRow(for: app)
 					}
