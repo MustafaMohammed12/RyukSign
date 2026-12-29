@@ -25,7 +25,7 @@ struct AutoCleanupView: View {
 			NBSection(.localized("After Signing")) {
 				Toggle(.localized("Delete Imported Copy"), isOn: $_optionsManager.options.post_deleteAppAfterSigned)
 			} footer: {
-				Text(.localized("Keeps only the signed app. Auto Sign always does this."))
+				Text(verbatim: .localized("Keeps only the signed app. Auto Sign always does this."))
 			}
 
 			NBSection(.localized("After Installing")) {
@@ -33,13 +33,13 @@ struct AutoCleanupView: View {
 					ForEach(InstallCleanup.SignedApp.allCases, id: \.self) { Text($0.title).tag($0) }
 				} label: {
 					HStack(spacing: 8) {
-						Text(.localized("Signed App"))
+						Text(verbatim: .localized("Signed App"))
 						NewTag(setting: "offload")
 					}
 				}
 				Toggle(.localized("Clear Cache"), isOn: $_clearCacheAfterInstall)
 			} footer: {
-				Text(.localized("Offload frees the files but keeps the app in your Library with its updates and days left. Cache is icons and web data."))
+				Text(verbatim: .localized("Offload frees the files but keeps the app in your Library with its updates and days left. Cache is icons and web data."))
 			}
 
 			NBSection(.localized("Other Versions")) {
@@ -55,7 +55,7 @@ struct AutoCleanupView: View {
 					}
 				}
 			} footer: {
-				Text(.localized("Deletes other copies of the app you install from your Library. Only older versions unless you choose more."))
+				Text(verbatim: .localized("Deletes other copies of the app you install from your Library. Only older versions unless you choose more."))
 			}
 		}
 		.animation(.default, value: _otherVersions)
@@ -72,7 +72,7 @@ struct VersionMatchView: View {
 			Section {
 				ForEach(InstallCleanup.VersionMatch.allCases) { VersionMatchRow(match: $0) }
 			} footer: {
-				Text(.localized("Older versions are deleted by default. Same and Newer are optional. Compared with the version you just installed."))
+				Text(verbatim: .localized("Older versions are deleted by default. Same and Newer are optional. Compared with the version you just installed."))
 			}
 		}
 	}

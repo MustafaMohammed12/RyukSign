@@ -140,7 +140,7 @@ private extension StorageView {
 			NavigationLink(destination: AutoCleanupView()) {
 				Label {
 					HStack(spacing: 8) {
-						Text(.localized("Automatic Cleanup"))
+						Text(verbatim: .localized("Automatic Cleanup"))
 						NewTag(.storage)
 					}
 				} icon: {
@@ -149,7 +149,7 @@ private extension StorageView {
 			}
 			.settingsAnchor(.localized("Automatic Cleanup"))
 		} footer: {
-			Text(.localized("Signing keeps the imported copy too, so an app you signed is stored twice. Delete the import if you won't sign it again."))
+			Text(verbatim: .localized("Signing keeps the imported copy too, so an app you signed is stored twice. Delete the import if you won't sign it again."))
 		}
 	}
 
@@ -222,7 +222,7 @@ struct StorageUsageBar: View {
 					.font(.wasm(size: 30, weight: .semibold))
 					.contentTransition(.numericText())
 					.redacted(reason: report == nil ? .placeholder : [])
-				Text(.localized("used by WasmSign"))
+				Text(verbatim: .localized("used by WasmSign"))
 					.font(.wasm(.subheadline))
 					.foregroundStyle(.secondary)
 			}
