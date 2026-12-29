@@ -141,7 +141,7 @@ struct SourceAppsDetailView: View {
 							.font(.wasm(.title))
 							.fontWeight(.bold)
 							.foregroundColor(.primary)
-						Text(app.currentDescription ?? .localized("An awesome application"))
+						Text(verbatim: app.currentDescription ?? String.localized("An awesome application"))
 							.font(.wasm(.subheadline))
 							.foregroundColor(.secondary)
 
@@ -286,7 +286,7 @@ struct SourceAppsDetailView: View {
 							VStack(alignment: .leading, spacing: 4) {
 								_stars(rating)
 								if let count = _metadata.ratingCount {
-									Text(String.localized("%@ Ratings", arguments: Self._compactCount(count)))
+									Text(verbatim: String.localized("%@ Ratings", arguments: Self._compactCount(count)))
 										.font(.wasm(.subheadline))
 										.foregroundStyle(.secondary)
 								}
@@ -338,7 +338,7 @@ struct SourceAppsDetailView: View {
 
 						_infoRow(
 							title: .localized("Minimum iOS"),
-							value: _minimumOSVersion.map { "iOS \($0)" } ?? .localized("Not specified")
+							value: _minimumOSVersion.map { "iOS \($0)" } ?? String.localized("Not specified")
 						)
 
 						_compatibilityRow
@@ -391,7 +391,7 @@ struct SourceAppsDetailView: View {
 				}
 
 				if !_moreFromSourceDeduped.isEmpty {
-					NBSection(String.localized("More from %@", arguments: source.name ?? .localized("this source"))) {
+					NBSection(String.localized("More from %@", arguments: source.name ?? String.localized("this source"))) {
 						_relatedRow(_moreFromSourceDeduped.map { RelatedApp(source: source, app: $0) })
 					}
 					Divider()
@@ -836,11 +836,11 @@ extension SourceAppsDetailView {
 						.frame(width: 40, height: 44)
 						.contentShape(Rectangle())
 				}
-				.accessibilityLabel(_collections.isFavorite(app, in: source) ? .localized("Unfavorite") : .localized("Favorite"))
+				.accessibilityLabel(_collections.isFavorite(app, in: source) ? String.localized("Unfavorite") : String.localized("Favorite"))
 				Button {
 					let sharedString = """
 					\(app.currentName) - \(app.currentVersion ?? "0")
-					\(app.currentDescription ?? .localized("An awesome application"))
+					\(app.currentDescription ?? String.localized("An awesome application"))
 					---
 					\(source.website?.absoluteString ?? source.name ?? "")
 					"""
@@ -935,7 +935,7 @@ extension SourceAppsDetailView {
 				}
 				if let rating = _metadata.rating {
 					_stripCell(
-						header: _metadata.ratingCount.map { String.localized("%@ Ratings", arguments: Self._compactCount($0)) } ?? .localized("Ratings"),
+						header: _metadata.ratingCount.map { String.localized("%@ Ratings", arguments: Self._compactCount($0)) } ?? String.localized("Ratings"),
 						value: String(format: "%.1f", rating),
 						footer: nil, stars: rating)
 				}
