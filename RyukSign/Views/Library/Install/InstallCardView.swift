@@ -66,7 +66,7 @@ private struct InstallStatusView: View {
 				Button(action: onCancel) {
 					Image(systemName: "xmark.circle.fill")
 						.accessibilityLabel(String.localized("Cancel"))
-						.font(.title3)
+						.font(.wasm(.title3))
 						.symbolRenderingMode(.hierarchical)
 						.foregroundStyle(.secondary)
 						.contentShape(Circle())
@@ -100,7 +100,7 @@ private struct InstallStatusView: View {
 				Button(.localized("Details")) {
 					_isShowingError = true
 				}
-				.font(.subheadline.weight(.semibold))
+				.font(.wasm(.subheadline).weight(.semibold))
 				.padding()
 				.compatTransition()
 				.alert(.localized("Install Failed"), isPresented: $_isShowingError) {
@@ -138,7 +138,7 @@ private struct InstallStatusView: View {
 			}
 
 			Text(String.localized("%lld queued", arguments: upcoming.count))
-				.font(.caption.weight(.medium))
+				.font(.wasm(.caption).weight(.medium))
 				.foregroundStyle(.secondary)
 		}
 		.padding()
