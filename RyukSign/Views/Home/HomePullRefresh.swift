@@ -212,14 +212,6 @@ private struct HomePullTracking: ViewModifier {
 						onRelease()
 					}
 				}
-		} else if #available(iOS 17.0, *) {
-			content
-				.onScrollPhaseChange { oldPhase, newPhase in
-					if (oldPhase == .tracking || oldPhase == .interacting),
-					   newPhase == .decelerating || newPhase == .idle {
-						onRelease()
-					}
-				}
 		} else {
 			content
 				.simultaneousGesture(

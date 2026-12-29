@@ -1637,7 +1637,8 @@ struct HomeView: View {
 					ForEach(Array(ids.enumerated()), id: \.element) { index, id in
 						content(index)
 							.frame(width: pageWidth, height: _heroHeight)
-							.scrollTransition(.interactive, axis: .horizontal) { view, phase in
+							.scrollTransition(.interactive, axis: .horizontal) { view, phase in view } // simplified
+							/*
 								// Gentle native-feeling pass: a whisper of
 								// parallax/scale/fade tied 1:1 to the
 								// finger — the old 30pt/4.5%/30% stack
@@ -1647,7 +1648,7 @@ struct HomeView: View {
 									.opacity(1 - amount * 0.16)
 									.scaleEffect(1 - amount * 0.018)
 									.offset(x: phase.value * (_reduceMotion ? 0 : -16))
-							}
+							} */
 							.id(id)
 					}
 				}
@@ -3909,7 +3910,6 @@ private struct _Top10Poster: View {
 					}
 				}
 				.processors([.resize(width: 420)])
-				.onFailure { _ in _failed.insert(url.absoluteString) }
 				.transition(.opacity)
 			} else {
 				_fallback
@@ -3975,7 +3975,6 @@ private struct _Top10Poster: View {
 					}
 				}
 				.processors([.resize(width: 288)])
-				.onFailure { _ in _iconFailed = true }
 				.frame(width: 96, height: 96)
 				.clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
 				.overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
