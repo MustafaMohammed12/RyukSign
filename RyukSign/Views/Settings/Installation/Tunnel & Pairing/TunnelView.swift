@@ -51,7 +51,7 @@ struct TunnelView: View {
 				Toggle(isOn: $_serverOnMobileData) {
 					Label {
 						HStack(spacing: 8) {
-							Text(verbatim: .localized("Use Server on Mobile Data"))
+							Text(verbatim: String.localized("Use Server on Mobile Data"))
 							NewTag(setting: "serverOnMobileData")
 						}
 					} icon: {
@@ -61,7 +61,7 @@ struct TunnelView: View {
 				.settingsAnchor(String.localized("Use Server on Mobile Data"))
 			} footer: {
 				if _connection != .direct {
-					Text(verbatim: .localized("iOS only allows IDevice installs on Wi-Fi."))
+					Text(verbatim: String.localized("iOS only allows IDevice installs on Wi-Fi."))
 				}
 			}
 
@@ -86,7 +86,7 @@ struct TunnelView: View {
 			} label: {
 				Label {
 					HStack(spacing: 8) {
-						Text(verbatim: .localized("Connect With"))
+						Text(verbatim: String.localized("Connect With"))
 						NewTag(setting: "connection")
 					}
 				} icon: {
@@ -96,7 +96,7 @@ struct TunnelView: View {
 			.settingsAnchor(String.localized("Connect With"))
 		} footer: {
 			if _connection == .direct {
-				Text(verbatim: .localized("Works on Wi-Fi or Personal Hotspot."))
+				Text(verbatim: String.localized("Works on Wi-Fi or Personal Hotspot."))
 			}
 		}
 	}
@@ -105,7 +105,7 @@ struct TunnelView: View {
 		Section {
 			if _isPaired {
 				Label {
-					Text(verbatim: .localized("Paired"))
+					Text(verbatim: String.localized("Paired"))
 				} icon: {
 					Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
 				}
@@ -125,7 +125,7 @@ struct TunnelView: View {
 			if #unavailable(iOS 17.4) { _restartButton }
 		} footer: {
 			if !_isPaired, _connection == .direct {
-				Text(verbatim: .localized("Needs a lockdown pairing file made on a computer."))
+				Text(verbatim: String.localized("Needs a lockdown pairing file made on a computer."))
 			}
 		}
 	}
@@ -147,9 +147,9 @@ struct TunnelView: View {
 			Toggle(String.localized("Auto-Connect LocalDevVPN"), systemImage: "network", isOn: $_autoConnectVPN)
 			LocalDevVPNRows()
 		} footer: {
-			Text(LoopbackVPN.isAppInstalled
-				? .localized("Opens LocalDevVPN when installing if it's off, and waits for it to connect.")
-				: .localized("The App Store only offers it to people who already had it."))
+			Text(verbatim: LoopbackVPN.isAppInstalled
+				? String.localized("Opens LocalDevVPN when installing if it's off, and waits for it to connect.")
+				: String.localized("The App Store only offers it to people who already had it."))
 		}
 	}
 
@@ -161,8 +161,8 @@ struct TunnelView: View {
 				if !HeartbeatManager.shared.checkSocketConnection().isConnected {
 					DispatchQueue.main.async {
 						UIAlertController.showAlertWithOk(
-							title: .localized("Socket"),
-							message: .localized("Unable to connect to TCP. Make sure you have loopback VPN enabled and you are on WiFi or Airplane mode.")
+							title: String.localized("Socket"),
+							message: String.localized("Unable to connect to TCP. Make sure you have loopback VPN enabled and you are on WiFi or Airplane mode.")
 						)
 					}
 				}
@@ -225,9 +225,9 @@ struct TunnelView: View {
 	private func _tunnelInfo() -> some View {
 		HStack {
 			VStack(alignment: .leading, spacing: 6) {
-				Text(verbatim: .localized("Heartbeat"))
+				Text(verbatim: String.localized("Heartbeat"))
 					.font(.wasm(.headline))
-				Text(verbatim: .localized("The heartbeat is activated in the background, it will restart when the app is re-opened or prompted. If the status below is pulsing, that means its healthy."))
+				Text(verbatim: String.localized("The heartbeat is activated in the background, it will restart when the app is re-opened or prompted. If the status below is pulsing, that means its healthy."))
 					.font(.wasm(.subheadline))
 					.foregroundStyle(.secondary)
 			}
@@ -239,10 +239,10 @@ struct TunnelView: View {
 extension NEVPNStatus {
 	var title: String {
 		switch self {
-		case .connected: .localized("Connected")
-		case .connecting, .reasserting: .localized("Connecting…")
-		case .disconnecting: .localized("Disconnecting…")
-		default: .localized("Not Connected")
+		case .connected: String.localized("Connected")
+		case .connecting, .reasserting: String.localized("Connecting…")
+		case .disconnecting: String.localized("Disconnecting…")
+		default: String.localized("Not Connected")
 		}
 	}
 }
