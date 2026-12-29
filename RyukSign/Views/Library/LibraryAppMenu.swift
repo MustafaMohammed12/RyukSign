@@ -84,7 +84,7 @@ struct LibraryAppMenu: View {
 		if _shows(.ignoreUpdates), let bundleId = app.originalIdentifier ?? app.identifier, !bundleId.isEmpty {
 			let isIgnored = skippedUpdates.isIgnored(bundleId)
 			Button(
-				.localized(isIgnored ? "Resume Updates" : "Ignore Updates"),
+				String.localized(isIgnored ? "Resume Updates" : "Ignore Updates"),
 				systemImage: isIgnored ? "bell" : "bell.slash"
 			) {
 				SkippedUpdatesManager.shared.toggle(bundleId)

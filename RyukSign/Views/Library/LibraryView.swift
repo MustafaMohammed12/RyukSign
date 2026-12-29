@@ -381,7 +381,7 @@ struct LibraryView: View {
             : "\(apps.count) • " + .localized("Waiting to be signed")
 
         NBSection(
-            .localized("Imported"),
+            String.localized("Imported"),
             secondary: sectionTitle,
             systemName: "square.and.arrow.down"
         ) {
@@ -596,19 +596,19 @@ struct LibraryView: View {
         // a full library behind the filter.
         if !_searchText.isEmpty {
             NBContentUnavailable(
-                .localized("No Results"),
+                String.localized("No Results"),
                 systemImage: "magnifyingglass",
                 description: .localized("No apps match your search.")
             ) { _showAllButton }
         } else if _expiringOnly {
             NBContentUnavailable(
-                .localized("No Expiring Certificates"),
+                String.localized("No Expiring Certificates"),
                 systemImage: "checkmark.shield",
                 description: .localized("No signed app certificate is revoked, expired, or expiring within 30 days.")
             ) { _showAllButton }
         } else if _selectedScope == .updates {
             NBContentUnavailable(
-                .localized("Up to Date"),
+                String.localized("Up to Date"),
                 systemImage: "checkmark.circle",
                 description: .localized("No newer version in your sources.")
             ) { _showAllButton }
@@ -616,13 +616,13 @@ struct LibraryView: View {
             _noAppsView
         } else if _selectedScope == .signed {
             NBContentUnavailable(
-                .localized("No Signed Apps"),
+                String.localized("No Signed Apps"),
                 systemImage: "signature",
                 description: .localized("Apps you sign or install show up here.")
             ) { _showAllButton }
         } else {
             NBContentUnavailable(
-                .localized("No Imported Apps"),
+                String.localized("No Imported Apps"),
                 systemImage: "square.and.arrow.down",
                 description: .localized("Apps you import will appear here.")
             ) { _showAllButton }
