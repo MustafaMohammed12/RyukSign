@@ -21,7 +21,7 @@ struct SourceUserAgentView: View {
 	}
 
 	var body: some View {
-		NBNavigationView(source.name ?? .localized("Unknown"), displayMode: .inline) {
+		NBNavigationView(source.name ?? String.localized("Unknown"), displayMode: .inline) {
 			Form {
 				UserAgentOverrideSections(value: $_value)
 			}
