@@ -31,7 +31,7 @@ struct BackupView: View {
 				}
 				.settingsAnchor(.localized("Create Backup"))
 			} footer: {
-				Text(.localized("Saves what you pick to one file. Signed and imported apps aren't included."))
+				Text(verbatim: .localized("Saves what you pick to one file. Signed and imported apps aren't included."))
 			}
 
 			Section {
@@ -51,7 +51,7 @@ struct BackupView: View {
 				}
 				.settingsAnchor(.localized("Restore from Backup"))
 			} footer: {
-				Text(.localized("Open a backup file, then pick what comes back."))
+				Text(verbatim: .localized("Open a backup file, then pick what comes back."))
 			}
 		}
 		.disabled(_isWorking)
@@ -91,7 +91,7 @@ struct BackupView: View {
 			Button(.localized("Cancel"), role: .cancel) {}
 			Button(.localized("Continue")) { _openBackup() }
 		} message: {
-			Text(.localized("Enter the password this backup was encrypted with."))
+			Text(verbatim: .localized("Enter the password this backup was encrypted with."))
 		}
 	}
 
@@ -102,7 +102,7 @@ struct BackupView: View {
 				Color(.systemBackground).opacity(0.6).ignoresSafeArea()
 				VStack(spacing: 14) {
 					ProgressView()
-					Text(.localized("Working…"))
+					Text(verbatim: .localized("Working…"))
 						.font(.wasm(.footnote))
 						.foregroundStyle(.secondary)
 				}
