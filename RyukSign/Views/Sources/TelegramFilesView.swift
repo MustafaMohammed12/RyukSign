@@ -159,9 +159,7 @@ struct TelegramFilesView: View {
 			if connected { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { showAccount = false } }
 		}
 		.onChange(of: model.chats) { _ in _openDeepLinkedChat() }
-		.navigationDestination(item: $_deepLinkedChat) { chat in
-			TelegramChatFilesView(chat: chat)
-		}
+		.background { NavigationLink(isActive: Binding(get: { _deepLinkedChat != nil }, set: { if !$0 { _deepLinkedChat = nil } })) { if let chat = _deepLinkedChat { TelegramChatFilesView(chat: chat) } } label: { EmptyView() }.hidden() }
 	}
 
 	private func _openDeepLinkedChat() {

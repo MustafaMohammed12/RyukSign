@@ -117,7 +117,7 @@ struct SourcesAddView: View {
 				LabeledContent(String.localized("User-Agent"), value: _userAgent == nil ? String.localized("Default") : String.localized("Custom"))
 			}
 		} footer: {
-			Text(verbatim: (try? AttributedString(markdown: .localized("AltStore repositories and GitHub repositories (github.com/owner/repo or just owner/repo) are supported. GitHub sources list IPA assets from Releases.") + " [\(String.localized("Learn more about how to setup a repository..."))](https://faq.altstore.io/developers/make-a-source)")) ?? AttributedString())
+			Text((try? AttributedString(markdown: String.localized("AltStore repositories and GitHub repositories (github.com/owner/repo or just owner/repo) are supported. GitHub sources list IPA assets from Releases.") + " [\(String.localized("Learn more about how to setup a repository..."))](https://faq.altstore.io/developers/make-a-source)")) ?? AttributedString())
 		}
 	}
 
