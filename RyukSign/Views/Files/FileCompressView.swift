@@ -21,7 +21,7 @@ struct FileCompressView: View {
 
 	init(entries: [StorageEntry], onCompress: @escaping (FileCompression) -> Void) {
 		self.onCompress = onCompress
-		let name = entries.count == 1 ? entries[0].name : .localized("Archive")
+		let name = entries.count == 1 ? entries[0].name : String.localized("Archive")
 		__request = State(initialValue: FileCompression(urls: entries.map(\.url), name: name))
 	}
 

@@ -38,7 +38,7 @@ struct FileHexEditorView: View {
 			}
 			.navigationTitle(_document.url.lastPathComponent)
 			.navigationBarTitleDisplayMode(.inline)
-			.searchable(text: $_query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text(_searchMode == .hex ? "CA FE BA BE" : .localized("Text")))
+			.searchable(text: $_query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text(verbatim: _searchMode == .hex ? "CA FE BA BE" : String.localized("Text")))
 			.searchScopes($_searchMode) {
 				Text(verbatim: "Hex").tag(HexDocument.SearchMode.hex)
 				Text(verbatim: .localized("Text")).tag(HexDocument.SearchMode.text)
@@ -105,7 +105,7 @@ struct FileHexEditorView: View {
 					if _document.isSearching {
 						ProgressView()
 					} else {
-						Text(verbatim: _document.match.map { .localized("Found at %@", arguments: HexRow.label($0.lowerBound)) } ?? .localized("Press Search to find"))
+						Text(verbatim: _document.match.map { .localized("Found at %@", arguments: HexRow.label($0.lowerBound)) } ?? String.localized("Press Search to find"))
 							.foregroundStyle(.secondary)
 					}
 					Spacer()

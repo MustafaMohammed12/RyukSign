@@ -40,7 +40,7 @@ struct FilesView: View {
 
 	private var _title: String {
 		if _isEditing { return .localized("%lld Selected", arguments: _selection.count) }
-		return _model.isRoot ? .localized("Files") : _name ?? _model.directory.lastPathComponent
+		return _model.isRoot ? String.localized("Files") : _name ?? _model.directory.lastPathComponent
 	}
 
 	// MARK: Body
@@ -135,9 +135,9 @@ private extension FilesView {
 				NBSkeletonList()
 			} else {
 				NBContentUnavailable(
-					_query.isEmpty ? .localized("Empty Folder") : .localized("No Results"),
+					_query.isEmpty ? String.localized("Empty Folder") : String.localized("No Results"),
 					systemImage: "folder",
-					description: _query.isEmpty ? .localized("Import a file or unpack an IPA to get started.") : ""
+					description: _query.isEmpty ? String.localized("Import a file or unpack an IPA to get started.") : ""
 				)
 			}
 		}
@@ -211,7 +211,7 @@ private extension FilesView {
 					.font(.wasm(.caption).weight(.medium))
 					.lineLimit(2)
 					.multilineTextAlignment(.center)
-				Text(entry.version ?? (entry.isDirectory ? .localized("%lld items", arguments: entry.childCount) : (entry.isMeasured ? entry.size.formattedFileSize : "")))
+				Text(verbatim: entry.version ?? (entry.isDirectory ? String.localized("%lld items", arguments: entry.childCount) : (entry.isMeasured ? entry.size.formattedFileSize : "")))
 					.font(.wasm(.caption2))
 					.foregroundStyle(.secondary)
 			}
@@ -275,7 +275,7 @@ private extension FilesView {
 		if _isEditing {
 			ToolbarItem(placement: .topBarLeading) {
 				let all = Set(_entries.map(\.id))
-				Button(_selection == all ? .localized("Deselect All") : .localized("Select All")) {
+				Button(_selection == all ? String.localized("Deselect All") : String.localized("Select All")) {
 					_selection = _selection == all ? [] : all
 				}
 			}
