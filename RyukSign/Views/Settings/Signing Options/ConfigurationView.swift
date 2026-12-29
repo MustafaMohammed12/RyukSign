@@ -22,7 +22,7 @@ struct ConfigurationView: View {
 		NBList(.localized("Signing Options")) {
             Section {
                 NavigationLink(destination: SigningPresetsView()) {
-                    Label(.localized("Presets"), systemImage: "square.stack")
+                    Label(String.localized("Presets"), systemImage: "square.stack")
                 }
                 .settingsAnchor(.localized("Presets"))
                 .badge(_presets.presets.count)
@@ -36,7 +36,7 @@ struct ConfigurationView: View {
                         dataDict: $_optionsManager.options.displayNames
                     )
                 ) {
-                    Label(.localized("Display Names"), systemImage: "character.cursor.ibeam")
+                    Label(String.localized("Display Names"), systemImage: "character.cursor.ibeam")
                 }
                 .settingsAnchor(.localized("Display Names"))
                 NavigationLink(destination: ConfigurationDictView(
@@ -45,7 +45,7 @@ struct ConfigurationView: View {
                         dataDict: $_optionsManager.options.identifiers
                     )
                 ) {
-                    Label(.localized("Identifiers"), systemImage: "person.text.rectangle")
+                    Label(String.localized("Identifiers"), systemImage: "person.text.rectangle")
                 }
                 .settingsAnchor(.localized("Identifiers"))
             }footer: {
@@ -95,10 +95,10 @@ extension ConfigurationView {
 	@ViewBuilder
 	private func _randomMenuItem() -> some View {
 		Section(_optionsManager.options.ppqString) {
-			Button(.localized("Change")) {
+			Button(String.localized("Change")) {
 				isRandomAlertPresenting = true
 			}
-			Button(.localized("Copy")) {
+			Button(String.localized("Copy")) {
 				UIPasteboard.general.string = _optionsManager.options.ppqString
 			}
 		}
@@ -107,12 +107,12 @@ extension ConfigurationView {
 	@ViewBuilder
 	private func _randomMenuAlert() -> some View {
 		TextField(.localized("String"), text: $randomString)
-		Button(.localized("Save")) {
+		Button(String.localized("Save")) {
 			if !randomString.isEmpty {
 				_optionsManager.options.ppqString = randomString
 			}
 		}
 		
-		Button(.localized("Cancel"), role: .cancel) {}
+		Button(String.localized("Cancel"), role: .cancel) {}
 	}
 }
