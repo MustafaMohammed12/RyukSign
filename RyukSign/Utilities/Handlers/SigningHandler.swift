@@ -422,10 +422,15 @@ extension SigningHandler {
 	}
 
 	/// Installed copy always reads WasmSign with the teal primary
-	/// icon. Alternates are rebuilt in full: a previously mangled
-	/// copy may ship only FRIcon (blank), and iOS keeps the chosen
-	/// alternate across updates — a dangling alternate name is
-	/// another path to the blank grid icon in notifications.
+	/// icon. Xcode/actool owns CFBundleIcons generation from the
+	/// primary + alternate icon sets (appiconsets and .icon files);
+	/// hand-writing CFBundleIconFiles beside CFBundleIconName made
+	/// current iOS resolve alternates as loose-file icons instead
+	/// of Assets.car assets and LSIconAlertManager refused every
+	/// change with POSIX 35. Preserve actool's primary entry, and
+	/// normalize every alternate to its asset name only — this also
+	/// repairs an older IPA whose Info.plist still carries the
+	/// hand-written loose-file declarations.
 	private func _forceWasmSignIdentity(_ infoDictionary: NSMutableDictionary, in app: URL) {
 		infoDictionary["CFBundleName"] = "WasmSign"
 		infoDictionary["CFBundleDisplayName"] = "WasmSign"
@@ -439,27 +444,18 @@ extension SigningHandler {
 		]
 		var alternates: [String: Any] = [:]
 		for name in alternateNames {
-			// CFBundleIconName is required on current iOS: alternates
-			// declared with loose CFBundleIconFiles only fail in
-			// LSIconAlertManager with POSIX 35 ("Resource temporarily
-			// unavailable"). Every alternate is compiled into
-			// Assets.car under this exact name.
-			alternates[name] = [
-				"CFBundleIconFiles": [name],
-				"CFBundleIconName": name,
-				"UIPrerenderedIcon": false
-			]
+			alternates[name] = ["CFBundleIconName": name]
 		}
-		let icons: [String: Any] = [
-			"CFBundlePrimaryIcon": [
-				"CFBundleIconFiles": ["AppIcon"],
-				"CFBundleIconName": "AppIcon",
-				"UIPrerenderedIcon": false
-			],
-			"CFBundleAlternateIcons": alternates
-		]
-		infoDictionary["CFBundleIcons"] = icons
-		infoDictionary["CFBundleIcons~ipad"] = icons
+		for key in ["CFBundleIcons", "CFBundleIcons~ipad"] {
+			var icons = (infoDictionary[key] as? [String: Any]) ?? [:]
+			let primary = icons["CFBundlePrimaryIcon"] as? [String: Any]
+			let primaryName = primary?["CFBundleIconName"] as? String
+			if primary == nil || primaryName == nil || primaryName == "FRIcon" {
+				icons["CFBundlePrimaryIcon"] = ["CFBundleIconName": "AppIcon"]
+			}
+			icons["CFBundleAlternateIcons"] = alternates
+			infoDictionary[key] = icons
+		}
 
 		// Stale blank replacement icons from an older signing.
 		for file in ["FRIcon60x60@2x.png", "FRIcon60x60@3x.png",
