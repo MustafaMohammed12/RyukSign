@@ -108,7 +108,7 @@ struct LibraryCellView: View {
 						.contentShape(Rectangle())
 				}
 				.buttonStyle(.borderless)
-				.accessibilityLabel(app.name ?? .localized("Unknown"))
+				.accessibilityLabel(app.name ?? String.localized("Unknown"))
 				.accessibilityAddTraits(_isSelected ? .isSelected : [])
 			}
 			
@@ -118,7 +118,7 @@ struct LibraryCellView: View {
 				.id(_offload.contains(app))
 			
 			VStack(alignment: .leading, spacing: 3) {
-				Text(app.name ?? .localized("Unknown"))
+				Text(verbatim: app.name ?? String.localized("Unknown"))
 					.font(.wasm(.body).weight(.semibold))
 					.lineLimit(1)
 

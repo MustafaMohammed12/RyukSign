@@ -114,7 +114,7 @@ struct LibraryView: View {
 
     private var _sortLabel: String {
         if _sortRaw == Self._updatesFirst { return .localized("Updates First") }
-        return _sort?.label ?? .localized("Manual")
+        return _sort?.label ?? String.localized("Manual")
     }
 
     // MARK: Body
@@ -333,11 +333,11 @@ struct LibraryView: View {
         }.count
 
         let sectionTitle = _editMode.isEditing && selectedSignedCount > 0
-            ? .localized("%lld selected", arguments: selectedSignedCount)
+            ? String.localized("%lld selected", arguments: selectedSignedCount)
             : "\(apps.count) • " + .localized("Ready to install")
 
         NBSection(
-            title ?? .localized("Signed"),
+            title ?? String.localized("Signed"),
             secondary: sectionTitle,
             systemName: "signature"
         ) {
@@ -377,7 +377,7 @@ struct LibraryView: View {
         }.count
 
         let sectionTitle = _editMode.isEditing && selectedImportedCount > 0
-            ? .localized("%lld selected", arguments: selectedImportedCount)
+            ? String.localized("%lld selected", arguments: selectedImportedCount)
             : "\(apps.count) • " + .localized("Waiting to be signed")
 
         NBSection(
@@ -410,7 +410,7 @@ struct LibraryView: View {
             Calendar.current.dateComponents([.day], from: .now, to: $0).day ?? 0
         }
         let nickname = cert?.nickname?.trimmingCharacters(in: .whitespaces)
-        let name = (nickname?.isEmpty == false) ? nickname! : .localized("Your certificate")
+        let name = (nickname?.isEmpty == false) ? nickname! : String.localized("Your certificate")
 
         let color: Color
         let icon: String
@@ -502,8 +502,8 @@ struct LibraryView: View {
                     .font(.wasm(.title3))
                     .foregroundStyle(.orange)
                 Text(_updatesCount == 1
-                     ? .localized("Update Available")
-                     : .localized("%lld Updates", arguments: _updatesCount))
+                     ? String.localized("Update Available")
+                     : String.localized("%lld Updates", arguments: _updatesCount))
                     .font(.wasm(.subheadline).weight(.semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
