@@ -34,7 +34,7 @@ struct ConfigurationDictAddView: View {
 			.autocapitalization(.none)
 
 			Section {
-				Button(.localized("Choose from Library"), systemImage: "square.grid.2x2") {
+				Button(String.localized("Choose from Library"), systemImage: "square.grid.2x2") {
 					_isLibraryPickerPresenting = true
 				}
 			}
