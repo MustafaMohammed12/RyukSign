@@ -252,7 +252,7 @@ private struct ToastHistoryView: View {
 		.overlay {
 			if _manager.history.isEmpty {
 				NBContentUnavailable(
-					.localized("No History"),
+					String.localized("No History"),
 					systemImage: "bell.slash",
 					description: .localized("Toasts from this session show up here.")
 				)
