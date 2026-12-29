@@ -52,7 +52,7 @@ struct FilesCompressionView: View {
 
 			Section {
 				NavigationLink(destination: ImportFoldersView()) {
-					Label(.localized("Import Folders"), systemImage: "folder")
+					Label(String.localized("Import Folders"), systemImage: "folder")
 				}
 				.settingsAnchor(.localized("Import Folders"))
 			} footer: {

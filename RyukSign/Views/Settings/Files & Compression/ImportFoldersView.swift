@@ -35,7 +35,7 @@ struct ImportFoldersView: View {
 						ImportFolder.allCases.forEach { $0.clear() }
 						_reload()
 					} label: {
-						Label(.localized("Clear All Folders"), systemImage: "xmark.circle")
+						Label(String.localized("Clear All Folders"), systemImage: "xmark.circle")
 					}
 				} footer: {
 					Text(verbatim: .localized("Puts every type back to reopening where you last browsed."))
@@ -73,7 +73,7 @@ private struct ImportFolderCellView: View {
 		.swipeActions(edge: .trailing) {
 			if name != nil {
 				Button(role: .destructive, action: onClear) {
-					Label(.localized("Clear"), systemImage: "xmark.circle")
+					Label(String.localized("Clear"), systemImage: "xmark.circle")
 				}
 			}
 		}
