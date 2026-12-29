@@ -43,7 +43,7 @@ struct InstallHistoryView: View {
 						}
 						.contextMenu { _actions(for: record) }
 						.swipeActions {
-							Button(.localized("Delete"), systemImage: "trash", role: .destructive) {
+							Button(String.localized("Delete"), systemImage: "trash", role: .destructive) {
 								_history.remove([record.id])
 							}
 						}
@@ -52,7 +52,7 @@ struct InstallHistoryView: View {
 			}
 		}
 		.listStyle(.insetGrouped)
-		.navigationTitle(.localized("History"))
+		.navigationTitle(String.localized("History"))
 		.searchable(text: $_search)
 		.compatSearchScopes($_scope) {
 			ForEach(Scope.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -73,7 +73,7 @@ struct InstallHistoryView: View {
 		.toolbar {
 			if !_history.records.isEmpty {
 				NBToolbarMenu(systemImage: "ellipsis", style: .icon, placement: .topBarTrailing) {
-					Button(.localized("Clear History"), systemImage: "trash", role: .destructive) {
+					Button(String.localized("Clear History"), systemImage: "trash", role: .destructive) {
 						Confirmation.clearHistory.ask(.localized("Clear History"), button: .localized("Clear")) {
 							_history.clear()
 						}
@@ -86,14 +86,14 @@ struct InstallHistoryView: View {
 	@ViewBuilder
 	private func _actions(for record: InstallRecord) -> some View {
 		if let url = record.downloadURL {
-			Button(.localized("Download Again"), systemImage: "arrow.down.circle") {
+			Button(String.localized("Download Again"), systemImage: "arrow.down.circle") {
 				_history.redownload(record)
 			}
-			Button(.localized("Copy Download URL"), systemImage: "link") {
+			Button(String.localized("Copy Download URL"), systemImage: "link") {
 				UIPasteboard.general.string = url.absoluteString
 			}
 		}
-		Button(.localized("Delete"), systemImage: "trash", role: .destructive) {
+		Button(String.localized("Delete"), systemImage: "trash", role: .destructive) {
 			_history.remove([record.id])
 		}
 	}

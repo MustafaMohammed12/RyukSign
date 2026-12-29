@@ -53,7 +53,7 @@ struct InstallRecordView: View {
 					InstallHistory.shared.remove([record.id])
 					_dismiss()
 				} label: {
-					Label(.localized("Delete"), systemImage: "trash")
+					Label(String.localized("Delete"), systemImage: "trash")
 						.foregroundStyle(.red)
 				}
 			}
@@ -84,15 +84,15 @@ struct InstallRecordView: View {
 	@ViewBuilder
 	private var _actions: some View {
 		if let url = record.downloadURL {
-			Button(.localized("Download Again"), systemImage: "arrow.down.circle") {
+			Button(String.localized("Download Again"), systemImage: "arrow.down.circle") {
 				InstallHistory.shared.redownload(record)
 			}
 			ShareLink(item: url) {
-				Label(.localized("Share"), systemImage: "square.and.arrow.up")
+				Label(String.localized("Share"), systemImage: "square.and.arrow.up")
 			}
 		}
 		if _isInLibrary {
-			Button(.localized("Show in Library"), systemImage: "square.grid.2x2") {
+			Button(String.localized("Show in Library"), systemImage: "square.grid.2x2") {
 				onReveal(record.id)
 			}
 		}
