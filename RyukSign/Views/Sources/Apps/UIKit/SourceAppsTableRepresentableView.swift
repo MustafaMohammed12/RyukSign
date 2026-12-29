@@ -83,7 +83,7 @@ struct SourceAppsTableRepresentableView: UIViewRepresentable {
             showsTelegramShelf: showsTelegramShelf,
             onOpenTelegramChannel: onOpenTelegramChannel,
             onSeeAllTelegram: onSeeAllTelegram)
-        coordinator.headerHost.rootView = header
+        coordinator.headerHost.rootView = AnyView(header.wasmRootEnvironment())
 
         // The shelf's height depends on its content (loading /
         // empty card / channel cards, Dynamic Type), so measure
@@ -217,7 +217,7 @@ extension SourceAppsTableRepresentableView {
         var refreshControl: UIRefreshControl?
 
         var news: [ASRepository.News] = []
-        let headerHost = UIHostingController(rootView: SourceListHeader(tabs: nil, news: []).wasmRootEnvironment())
+        let headerHost: UIHostingController<AnyView> = UIHostingController(rootView: AnyView(SourceListHeader(tabs: nil, news: []).wasmRootEnvironment()))
         var headerHeight: CGFloat = 0
         var headerKey = ""
 
