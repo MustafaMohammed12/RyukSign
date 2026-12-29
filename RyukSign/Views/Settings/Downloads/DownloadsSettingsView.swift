@@ -30,7 +30,7 @@ struct DownloadsSettingsView: View {
 				Picker(selection: $_display) {
 					ForEach(DownloadDisplay.allCases, id: \.self) { Text($0.title).tag($0) }
 				} label: {
-					Label(.localized("Show Progress"), systemImage: "eye")
+					Label(String.localized("Show Progress"), systemImage: "eye")
 				}
 				.settingsAnchor(.localized("Show Progress"))
 
@@ -122,7 +122,7 @@ struct DownloadsSettingsView: View {
 			Text(verbatim: .localized("Collapsed")).tag(ConditionalDownloadHeaderView.HeaderState.collapsed)
 			Text(verbatim: .localized("Expanded")).tag(ConditionalDownloadHeaderView.HeaderState.expanded)
 		} label: {
-			Label(.localized("Starts As"), systemImage: "rectangle.topthird.inset.filled")
+			Label(String.localized("Starts As"), systemImage: "rectangle.topthird.inset.filled")
 		}
 		.settingsAnchor(.localized("Starts As"))
 
