@@ -126,7 +126,7 @@ struct DownloadMenu: View {
 		}
 		if _manager.downloads.contains(where: \.canCancel) {
 			Button(String.localized("Cancel All"), systemImage: "xmark.circle", role: .destructive) {
-				Confirmation.cancelDownloads.ask(.localized("Cancel All"), button: .localized("Proceed")) {
+				Confirmation.cancelDownloads.ask(String.localized("Cancel All"), button: .localized("Proceed")) {
 					_manager.downloads.filter(\.canCancel).forEach(_manager.cancelDownload)
 				}
 			}

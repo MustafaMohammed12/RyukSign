@@ -30,12 +30,12 @@ struct DownloadRecordRow: View {
 			Spacer(minLength: 8)
 
 			if record.canRetry {
-				_circleButton(.localized("Retry"), systemImage: "arrow.clockwise", tint: .accentColor) {
+				_circleButton(String.localized("Retry"), systemImage: "arrow.clockwise", tint: .accentColor) {
 					DownloadManager.shared.restart(record)
 				}
 			}
 
-			_circleButton(.localized("Remove"), systemImage: "xmark", tint: .secondary) {
+			_circleButton(String.localized("Remove"), systemImage: "xmark", tint: .secondary) {
 				DownloadManager.shared.dismissRecent([record])
 			}
 		}

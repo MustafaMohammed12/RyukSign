@@ -23,7 +23,7 @@ struct DownloadsView: View {
 	private var _isEmpty: Bool { _manager.downloads.isEmpty && _history.records.isEmpty }
 
 	var body: some View {
-		NBNavigationView(.localized("Downloads")) {
+		NBNavigationView(String.localized("Downloads")) {
 			NBFlatList(selection: _isEditing ? $_selection : nil) {
 				_active
 				_failures
@@ -116,7 +116,7 @@ private extension DownloadsView {
 	var _failures: some View {
 		let records = _failedRecords
 		if !records.isEmpty {
-			NBSection(.localized("Failed"), secondary: records.count.description) {
+			NBSection(String.localized("Failed"), secondary: records.count.description) {
 				_rows(records)
 			}
 		}
@@ -227,7 +227,7 @@ private extension DownloadsView {
 			}
 			if !finished.isEmpty, !failed.isEmpty {
 				Button(String.localized("Clear History"), systemImage: "trash", role: .destructive) {
-					Confirmation.clearHistory.ask(.localized("Clear History"), button: .localized("Clear")) { _remove(_history.records) }
+					Confirmation.clearHistory.ask(String.localized("Clear History"), button: .localized("Clear")) { _remove(_history.records) }
 				}
 			}
 		}
@@ -274,7 +274,7 @@ private extension DownloadsView {
 		let canCancel = downloads.contains(where: \.canCancel)
 		actions.append(.init(title: .localized("Remove"), systemImage: "trash", role: .destructive, enabled: canCancel || !records.isEmpty) {
 			let confirmation: Confirmation = canCancel ? .cancelDownloads : .clearHistory
-			confirmation.ask(.localized("Remove %lld Downloads?", arguments: _selection.count), button: .localized("Remove")) {
+			confirmation.ask(String.localized("Remove %lld Downloads?", arguments: _selection.count), button: .localized("Remove")) {
 				_finish {
 					downloads.filter(\.canCancel).forEach(_manager.cancelDownload)
 					if !records.isEmpty { _remove(records) }

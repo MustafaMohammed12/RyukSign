@@ -60,10 +60,10 @@ extension DownloadProgressSummary {
 
 	var detail: String {
 		var parts: [String] = []
-		if downloadingCount > 0 { parts.append(.localized("%lld downloading", arguments: downloadingCount)) }
-		if pausedCount > 0 { parts.append(.localized("%lld paused", arguments: pausedCount)) }
-		if importingCount > 0 { parts.append(.localized("%lld importing", arguments: importingCount)) }
-		if signingCount > 0 { parts.append(.localized("%lld signing", arguments: signingCount)) }
+		if downloadingCount > 0 { parts.append(String.localized("%lld downloading", arguments: downloadingCount)) }
+		if pausedCount > 0 { parts.append(String.localized("%lld paused", arguments: pausedCount)) }
+		if importingCount > 0 { parts.append(String.localized("%lld importing", arguments: importingCount)) }
+		if signingCount > 0 { parts.append(String.localized("%lld signing", arguments: signingCount)) }
 		return parts.isEmpty ? .localized("Preparing...") : parts.joined(separator: ", ")
 	}
 }

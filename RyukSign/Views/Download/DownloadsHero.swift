@@ -68,8 +68,8 @@ struct DownloadsHero: View {
 				) {
 					_isPaused ? DownloadManager.shared.resumeAllDownloads() : DownloadManager.shared.pauseAllDownloads()
 				}
-				_button(.localized("Cancel All"), systemImage: "xmark", tint: .red, isEnabled: downloads.contains(where: \.canCancel)) {
-					Confirmation.cancelDownloads.ask(.localized("Cancel All"), button: .localized("Proceed")) {
+				_button(String.localized("Cancel All"), systemImage: "xmark", tint: .red, isEnabled: downloads.contains(where: \.canCancel)) {
+					Confirmation.cancelDownloads.ask(String.localized("Cancel All"), button: .localized("Proceed")) {
 						downloads.filter(\.canCancel).forEach(DownloadManager.shared.cancelDownload)
 					}
 				}
