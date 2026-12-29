@@ -23,7 +23,7 @@ struct LogsHistoryView: View {
 			.ignoresSafeArea(edges: .bottom)
 			.overlay {
 				if shown.isEmpty {
-					Text(_entries.isEmpty ? .localized("No logs yet") : .localized("No Results"))
+					Text(verbatim: _entries.isEmpty ? String.localized("No logs yet") : String.localized("No Results"))
 						.font(.wasm(.footnote))
 						.foregroundStyle(.white.opacity(0.35))
 				}
