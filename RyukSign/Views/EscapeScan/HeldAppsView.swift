@@ -35,7 +35,7 @@ struct HeldAppsView: View {
 		.sheet(item: $_reviewing) { item in
 			if let app = Storage.shared.app(withUuid: item.id) {
 				NavigationStack {
-					EscapeScanView(model: _held.scanModel(for: item, app: app), title: app.name ?? "") { sign in
+					EscapeScanView(model: _held.scanModel(for: item, app: app), title: app.name ?? "", trustName: app.name, trustBundleIdentifier: app.originalIdentifier ?? app.identifier) { sign in
 						if sign { _held.sign(item) }
 					}
 				}

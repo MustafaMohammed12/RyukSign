@@ -71,6 +71,9 @@ struct EscapeScanView: View {
 	@StateObject var model: EscapeScanModel
 	let title: String
 	var isPushed = false
+	/// App identity for "Trust This App" (original bundle ID)
+	var trustName: String?
+	var trustBundleIdentifier: String?
 	/// Set when gating a sign, `true` signs anyway
 	var decide: ((Bool) -> Void)?
 
@@ -186,6 +189,19 @@ struct EscapeScanView: View {
 				}
 			} footer: {
 				Text(.localized("Encrypted binaries hide their code. Only their unencrypted parts were checked."))
+			}
+		}
+
+		if !report.isClean, let trustBundleIdentifier, !trustBundleIdentifier.isEmpty {
+			Section {
+				Button {
+					EscapeTrustedApps.shared.trust(name: trustName ?? title, bundleIdentifier: trustBundleIdentifier)
+					if let decide { _finish(decide, true) } else { _dismiss() }
+				} label: {
+					Label(.localized("Trust This App"), systemImage: "checkmark.shield.fill")
+				}
+			} footer: {
+				Text(.localized("Future installs of this app won't show the escape scan warning again. You can remove it in Settings, Escape Scan, Trusted Apps."))
 			}
 		}
 
