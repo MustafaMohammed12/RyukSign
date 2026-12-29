@@ -16,7 +16,7 @@ extension Storage {
 		let snapshots = objects.map(ManagedSnapshot.init)
 		let directories = apps.compactMap(getUuidDirectory(for:))
 		let message: String = apps.count == 1
-			? .localized("Deleted %@", arguments: apps[0].name ?? .localized("Unknown"))
+			? .localized("Deleted %@", arguments: apps[0].name ?? String.localized("Unknown"))
 			: .localized("Deleted %lld apps", arguments: apps.count)
 
 		objects.forEach(context.delete)
@@ -41,7 +41,7 @@ extension Storage {
 		let snapshots = sources.map(ManagedSnapshot.init)
 		let urls = sources.compactMap(\.sourceURL)
 		let message: String = sources.count == 1
-			? .localized("Deleted %@", arguments: sources[0].name ?? .localized("Unknown"))
+			? .localized("Deleted %@", arguments: sources[0].name ?? String.localized("Unknown"))
 			: .localized("Deleted %lld repositories", arguments: sources.count)
 
 		sources.forEach(context.delete)
