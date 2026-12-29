@@ -19,7 +19,7 @@ struct EscapeScanSettingsView: View {
 		NBList(String.localized("Escape Scan")) {
 			NBSection(String.localized("Scan")) {
 				SigningOptionsView.picker(
-					.localized("Binaries"),
+					String.localized("Binaries"),
 					systemImage: "square.stack.3d.up",
 					selection: $_scope,
 					values: EscapeScanner.Scope.allCases
@@ -35,7 +35,7 @@ struct EscapeScanSettingsView: View {
 
 			NBSection(String.localized("Before Signing")) {
 				SigningOptionsView.picker(
-					.localized("When Found"),
+					String.localized("When Found"),
 					systemImage: "exclamationmark.shield",
 					selection: $_action,
 					values: EscapeScanSettings.Action.allCases
