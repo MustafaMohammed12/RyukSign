@@ -90,9 +90,9 @@ struct SourceAppsDetailView: View {
 				_bannerTaskAnchor
 				_detailContent(width: geometry.size.width)
 			}
+		.flexibleHeaderScrollView()
 		.frame(width: geometry.size.width)
 		.clipped()
-		.flexibleHeaderScrollView()
 		.scrollContentBackground(.hidden)
 		.shouldSetInset()
 		}
