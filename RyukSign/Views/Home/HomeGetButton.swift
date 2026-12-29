@@ -172,7 +172,7 @@ struct HomeGetButton: View {
 				NavigationLink {
 					UpdatePickerView(route: UpdateRoute(key: update.id, sourceIDs: nil))
 				} label: {
-					_pill(.localized("UPDATE"))
+					_pill(String.localized("UPDATE"))
 				}
 				.buttonStyle(PressableStyle(scale: 0.94))
 			} else {
@@ -189,7 +189,7 @@ struct HomeGetButton: View {
 		.onChange(of: _checker.libraryKeys) { _ in _refreshInstalled() }
 		.onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in _refreshInstalled() }
 		.contextMenu { _quickActions }
-		.alert(.localized("Couldn't open that app"), isPresented: Binding(get: { _openFailure != nil }, set: { if !$0 { _openFailure = nil } })) {
+		.alert(String.localized("Couldn't open that app"), isPresented: Binding(get: { _openFailure != nil }, set: { if !$0 { _openFailure = nil } })) {
 			Button(String.localized("OK"), role: .cancel) {}
 		} message: {
 			Text(_openFailure ?? "")

@@ -1155,7 +1155,7 @@ struct HomeView: View {
 				}
 		}
 		.buttonStyle(PressableStyle(scale: 0.92))
-		.accessibilityLabel(.localized("Notifications"))
+		.accessibilityLabel(String.localized("Notifications"))
 	}
 
 	/// Circular profile avatar next to the bell, exact App Store
@@ -1182,7 +1182,7 @@ struct HomeView: View {
 			}
 		}
 		.accessibilityLabel(WasmProfileStore.displayName.isEmpty ? .localized("Profile") : WasmProfileStore.displayName)
-		.accessibilityHint(.localized("Opens Settings. Long-press to edit your profile."))
+		.accessibilityHint(String.localized("Opens Settings. Long-press to edit your profile."))
 	}
 
 	private var _filterChips: some View {
@@ -1778,7 +1778,7 @@ struct HomeView: View {
 			_markHeroSeen([entry])
 		}
 		.accessibilityElement(children: .contain)
-		.accessibilityLabel(.localized("Featured"))
+		.accessibilityLabel(String.localized("Featured"))
 	}
 
 	/// Restart key for the auto-advance timer: any page change
@@ -3541,7 +3541,7 @@ struct WasmProfileEditorView: View {
 				Section {
 					HStack(spacing: 10) {
 						Image(systemName: "person.text.rectangle").foregroundStyle(.secondary)
-						TextField(.localized("Profile Name"), text: $_name)
+						TextField(String.localized("Profile Name"), text: $_name)
 							.textContentType(.name)
 							.autocorrectionDisabled()
 							.submitLabel(.done)
@@ -3566,7 +3566,7 @@ struct WasmProfileEditorView: View {
 				Section {
 					HStack(spacing: 10) {
 						Image(systemName: "link").foregroundStyle(.secondary)
-						TextField(.localized("Paste image link"), text: $_link)
+						TextField(String.localized("Paste image link"), text: $_link)
 							.textInputAutocapitalization(.never)
 							.autocorrectionDisabled()
 							.keyboardType(.URL)
@@ -3626,7 +3626,7 @@ struct WasmProfileEditorView: View {
 					_pickerItem = nil
 				}
 			}
-			.alert(.localized("Couldn't load that image"), isPresented: $_showError) {
+			.alert(String.localized("Couldn't load that image"), isPresented: $_showError) {
 				Button(String.localized("OK"), role: .cancel) {}
 			} message: {
 				Text(verbatim: .localized("Check the link points straight to an image and try again."))
