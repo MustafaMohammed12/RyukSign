@@ -47,7 +47,7 @@ struct ConfigurationDictAddView: View {
 		.dismissableKeyboard()
 		.toolbar {
 			NBToolbarButton(
-				.localized("Save"),
+				String.localized("Save"),
 				style: .text,
 				placement: .confirmationAction,
 				isDisabled: saveButtonDisabled
