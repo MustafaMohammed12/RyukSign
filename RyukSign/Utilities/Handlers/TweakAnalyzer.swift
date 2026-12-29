@@ -114,8 +114,8 @@ enum TweakAnalyzer {
 			fileType: type,
 			summary: summary,
 			placement: placement ?? (recFolder == .frameworks
-				? .localized("Injected into the app binary; file copied to Frameworks/.")
-				: .localized("Injected into the app binary; file copied to the app root.")),
+				? String.localized("Injected into the app binary; file copied to Frameworks/.")
+				: String.localized("Injected into the app binary; file copied to the app root.")),
 			linkedLibraries: loads,
 			dependencies: deps,
 			debInstallPaths: [],
