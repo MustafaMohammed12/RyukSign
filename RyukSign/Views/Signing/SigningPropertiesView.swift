@@ -38,7 +38,7 @@ struct SigningPropertiesView: View {
 					Button {
 						text = suggestion
 					} label: {
-						Label(.localized("Match Certificate Identifier"), systemImage: "checkmark.seal")
+						Label(String.localized("Match Certificate Identifier"), systemImage: "checkmark.seal")
 					}
 				} footer: {
 					Text(verbatim: .localized("Use %@ from your selected provisioning profile.", arguments: suggestion))
@@ -49,7 +49,7 @@ struct SigningPropertiesView: View {
 					Button {
 						text = copy
 					} label: {
-						Label(.localized("Make a Separate Copy"), systemImage: "plus.square.on.square")
+						Label(String.localized("Make a Separate Copy"), systemImage: "plus.square.on.square")
 					}
 				} footer: {
 					Text(verbatim: .localized("Installs next to the original."))

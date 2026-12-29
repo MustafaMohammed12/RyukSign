@@ -159,7 +159,7 @@ extension SigningView {
 					}
 				}
 			)) {
-				Label(.localized("Use same settings as last time"), systemImage: "clock.arrow.circlepath")
+				Label(String.localized("Use same settings as last time"), systemImage: "clock.arrow.circlepath")
 			}
 			.disabled(_lastSettings == nil)
 
@@ -276,7 +276,7 @@ extension SigningView {
 				Button {
 					_isAddingCertificate = true
 				} label: {
-					Label(.localized("Add Certificate"), systemImage: "plus.circle")
+					Label(String.localized("Add Certificate"), systemImage: "plus.circle")
 				}
 			}
 		}

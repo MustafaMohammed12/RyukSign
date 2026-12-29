@@ -71,7 +71,7 @@ extension SigningTweaksView {
 			Button {
 				_isLibraryPickerPresenting = true
 			} label: {
-				Label(.localized("Add From Library"), systemImage: "books.vertical")
+				Label(String.localized("Add From Library"), systemImage: "books.vertical")
 			}
 		} footer: {
 			Text(verbatim: .localized("Tweaks pulled in by auto-inject rules. Tap one to choose exactly where it injects."))
@@ -102,7 +102,7 @@ extension SigningTweaksView {
 			Button(role: .destructive) {
 				options.tweakInjections?.removeAll { $0.id == spec.wrappedValue.id }
 			} label: {
-				Label(.localized("Remove"), systemImage: "minus.circle")
+				Label(String.localized("Remove"), systemImage: "minus.circle")
 			}
 		}
 	}
@@ -121,7 +121,7 @@ extension SigningTweaksView {
 			}
 
 			Toggle(isOn: $options.injectIntoExtensions) {
-				Label(.localized("Inject Into Extensions"), systemImage: "syringe")
+				Label(String.localized("Inject Into Extensions"), systemImage: "syringe")
 			}
 		} footer: {
 			Text(verbatim: .localized("Files added here apply only to this sign. The toggle injects these manual tweaks into every app extension — library tweaks above use their own per-tweak target instead."))
@@ -170,7 +170,7 @@ extension SigningTweaksView {
 				}
 			}
 		} label: {
-			Label(.localized("Delete"), systemImage: "trash")
+			Label(String.localized("Delete"), systemImage: "trash")
 		}
 	}
 
@@ -262,7 +262,7 @@ private struct SigningLibraryTweakPicker: View {
 			}
 			.toolbar {
 				ToolbarItem(placement: .topBarLeading) {
-					Button(.localized("Cancel")) { dismiss() }
+					Button(String.localized("Cancel")) { dismiss() }
 				}
 				ToolbarItem(placement: .topBarTrailing) {
 					Button(_selection.isEmpty ? .localized("Add") : String.localized("Add %lld", arguments: _selection.count)) {

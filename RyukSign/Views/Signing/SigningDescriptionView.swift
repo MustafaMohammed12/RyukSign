@@ -33,7 +33,7 @@ struct SigningDescriptionView: View {
 		.toolbar {
 			if !text.isEmpty {
 				ToolbarItem(placement: .topBarTrailing) {
-					Button(.localized("Clear")) {
+					Button(String.localized("Clear")) {
 						text = ""
 					}
 					.foregroundStyle(.secondary)
