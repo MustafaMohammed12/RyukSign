@@ -147,9 +147,9 @@ struct EscapeScanView: View {
 			Label {
 				VStack(alignment: .leading, spacing: 2) {
 					Text(verbatim: report.isClean ? .localized("No escape code found") : .localized("Contains code that can be used for sandbox escapes"))
-						.font(.headline)
+						.font(.wasm(.headline))
 					Text(verbatim: .localized("Scanned %lld binaries", arguments: report.scanned))
-						.font(.subheadline)
+						.font(.wasm(.subheadline))
 						.foregroundStyle(.secondary)
 				}
 			} icon: {
@@ -182,7 +182,7 @@ struct EscapeScanView: View {
 		if !report.encrypted.isEmpty {
 			NBSection(.localized("Partly Scanned")) {
 				ForEach(report.encrypted) { binary in
-					Text(binary.path).font(.footnote.monospaced())
+					Text(binary.path).font(.wasm(.footnote).monospaced())
 				}
 			} footer: {
 				Text(.localized("Encrypted binaries hide their code. Only their unencrypted parts were checked."))
@@ -201,18 +201,18 @@ struct EscapeScanView: View {
 	private func _binaryRow(_ binary: EscapeBinaryReport) -> some View {
 		HStack(spacing: 12) {
 			Image(systemName: binary.kind.systemImage)
-				.font(.title3)
+				.font(.wasm(.title3))
 				.foregroundStyle(binary.kind == .disguised ? AnyShapeStyle(.orange) : AnyShapeStyle(.tint))
 				.frame(width: 28)
 
 			VStack(alignment: .leading, spacing: 2) {
-				Text(binary.name).font(.headline)
+				Text(binary.name).font(.wasm(.headline))
 				Text(verbatim: binary.path == binary.name ? binary.kind.title : "\(binary.kind.title) · \(binary.path)")
-					.font(.caption)
+					.font(.wasm(.caption))
 					.foregroundStyle(.secondary)
 				if let note = _note(for: binary) {
 					Text(note)
-						.font(.caption)
+						.font(.wasm(.caption))
 						.foregroundStyle(.orange)
 				}
 			}
@@ -235,13 +235,13 @@ struct EscapeScanView: View {
 
 	private func _findingRow(_ finding: EscapeFinding) -> some View {
 		VStack(alignment: .leading, spacing: 4) {
-			Text(finding.rule.title).font(.subheadline.weight(.semibold))
+			Text(finding.rule.title).font(.wasm(.subheadline).weight(.semibold))
 			Text(finding.rule.exploits)
-				.font(.caption.weight(.medium))
+				.font(.wasm(.caption).weight(.medium))
 				.foregroundStyle(finding.rule.isWeak ? AnyShapeStyle(.secondary) : AnyShapeStyle(.orange))
 			ForEach(finding.details, id: \.self) { detail in
 				Text(detail)
-					.font(.caption.monospaced())
+					.font(.wasm(.caption).monospaced())
 					.foregroundStyle(.secondary)
 			}
 		}

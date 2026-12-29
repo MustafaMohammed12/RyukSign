@@ -52,10 +52,10 @@ struct HeldAppsView: View {
 
 			VStack(alignment: .leading, spacing: 4) {
 				Text(app.name ?? .localized("Unknown"))
-					.font(.headline)
+					.font(.wasm(.headline))
 					.lineLimit(1)
 				Text(isSigning ? .localized("Signing") : .localized("Needs review"))
-					.font(.subheadline)
+					.font(.wasm(.subheadline))
 					.foregroundStyle(isSigning ? AnyShapeStyle(.secondary) : AnyShapeStyle(.orange))
 			}
 			.frame(maxWidth: .infinity, alignment: .leading)
@@ -64,9 +64,8 @@ struct HeldAppsView: View {
 				ProgressView()
 			} else {
 				Button(.localized("Skip")) { _held.remove(item.id) }
-					.font(.subheadline.weight(.medium))
-					.buttonStyle(.bordered)
-					.controlSize(.small)
+					.font(.wasm(.subheadline).weight(.medium))
+					.buttonStyle(.wasmGlass(corner: 12))
 			}
 		}
 		.padding(.vertical, 4)

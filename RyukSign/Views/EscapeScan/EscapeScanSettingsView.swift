@@ -48,7 +48,7 @@ struct EscapeScanSettingsView: View {
 					VStack(alignment: .leading, spacing: 2) {
 						Text(entry.name)
 						Text(verbatim: String(entry.id.prefix(16)))
-							.font(.caption.monospaced())
+							.font(.wasm(.caption).monospaced())
 							.foregroundStyle(.secondary)
 					}
 				}
