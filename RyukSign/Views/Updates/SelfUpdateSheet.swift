@@ -421,7 +421,7 @@ struct SelfUpdateSheet: View {
 				VStack(spacing: 16) {
 					SelfUpdateProgressView(release: release)
 					if _isCancellable {
-						Button(.localized("Cancel")) { _manager.endFlow() }
+						Button(String.localized("Cancel")) { _manager.endFlow() }
 							.font(.wasm(.subheadline).weight(.semibold))
 							.foregroundStyle(_watusiGreen)
 					}
@@ -454,7 +454,7 @@ struct SelfUpdateSheet: View {
 					.foregroundStyle(.red)
 					.frame(maxWidth: .infinity, alignment: .leading)
 				if _manager.method == .idevice, InstallConnection.current == .localDevVPN {
-					Button(.localized("Connect to LocalDevVPN"), action: LoopbackVPN.connect)
+					Button(String.localized("Connect to LocalDevVPN"), action: LoopbackVPN.connect)
 						.font(.wasm(.subheadline).weight(.semibold))
 						.foregroundStyle(_watusiGreen)
 				}
@@ -471,9 +471,9 @@ struct SelfUpdateSheet: View {
 
 			if offersReminders, _failure == nil {
 				HStack(spacing: 28) {
-					Button(.localized("Remind Me Later")) { dismiss() }
+					Button(String.localized("Remind Me Later")) { dismiss() }
 						.foregroundStyle(_watusiGreen)
-					Button(.localized("Ignore This Version"), role: .destructive) {
+					Button(String.localized("Ignore This Version"), role: .destructive) {
 						_manager.ignore(release.tag)
 						dismiss()
 					}
@@ -485,12 +485,12 @@ struct SelfUpdateSheet: View {
 				HStack(spacing: 22) {
 					if let url = release.downloadURL {
 						Link(destination: url) {
-							Label(.localized("Download IPA"), systemImage: "arrow.down.circle")
+							Label(String.localized("Download IPA"), systemImage: "arrow.down.circle")
 						}
 					}
 					if let url = release.releaseURL {
 						Link(destination: url) {
-							Label(.localized("Open Release"), systemImage: "safari")
+							Label(String.localized("Open Release"), systemImage: "safari")
 						}
 					}
 				}

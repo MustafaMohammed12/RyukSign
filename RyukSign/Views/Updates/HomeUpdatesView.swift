@@ -235,7 +235,7 @@ struct HomeUpdatesView: View {
 			.padding(.horizontal, 20)
 			.padding(.bottom, 32)
 		}
-		.navigationTitle(.localized("Updates"))
+		.navigationTitle(String.localized("Updates"))
 		.navigationBarTitleDisplayMode(.large)
 		.refreshable {
 			TelegramHaptics.tap()
@@ -293,7 +293,7 @@ struct HomeUpdatesView: View {
 	private var _installedSection: some View {
 		VStack(alignment: .leading, spacing: 0) {
 			_sectionHeader(title: .localized("Available Updates")) {
-				Button(.localized("Update All")) { _showUpdateAll = true }
+				Button(String.localized("Update All")) { _showUpdateAll = true }
 					.font(.wasm(.subheadline).weight(.semibold))
 			}
 			ForEach(Array(_checker.updates.enumerated()), id: \.element.id) { index, update in
