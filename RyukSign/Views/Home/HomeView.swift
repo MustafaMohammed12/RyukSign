@@ -85,10 +85,9 @@ private struct _HeroPageTransition: ViewModifier {
 	let card: Bool
 	func body(content: Content) -> some View {
 		content.scrollTransition(.interactive, axis: .horizontal) { view, phase in
-			let t = min(abs(phase.value), 1)
 			view
-				.opacity(reduceMotion ? 1 : 1 - t * (card ? 0.45 : 0.30))
-				.scaleEffect(reduceMotion ? 1 : 1 - t * (card ? 0.10 : 0.06),
+				.opacity(reduceMotion ? 1 : 1 - min(abs(phase.value), 1) * (card ? 0.45 : 0.30))
+				.scaleEffect(reduceMotion ? 1 : 1 - min(abs(phase.value), 1) * (card ? 0.10 : 0.06),
 							 anchor: phase.value > 0 ? .trailing : .leading)
 				.rotation3DEffect(.degrees(reduceMotion ? 0 : Double(phase.value * (card ? 16 : 0))),
 								  axis: (x: 0, y: 1, z: 0),
