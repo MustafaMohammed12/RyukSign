@@ -613,8 +613,8 @@ extension SourceAppsDetailView {
 		}
 		.accessibilityLabel(String.localized("Notify me when this app updates"))
 		.accessibilityValue(watching
-			? .localized("You'll get a notification when a newer version lands.")
-			: .localized("Get a notification when a newer version lands in this source."))
+			? String.localized("You'll get a notification when a newer version lands.")
+			: String.localized("Get a notification when a newer version lands in this source."))
 	}
 
 	// MARK: Minimum iOS / compatibility / languages
