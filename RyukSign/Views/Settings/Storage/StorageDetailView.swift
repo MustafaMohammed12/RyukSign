@@ -107,7 +107,7 @@ private extension StorageDetailView {
 				NBSkeletonList()
 			} else {
 				NBContentUnavailable(
-					_query.isEmpty ? .localized("Empty") : .localized("No Results"),
+					_query.isEmpty ? String.localized("Empty") : String.localized("No Results"),
 					systemImage: "checkmark.circle",
 					description: .localized("Nothing to clean up here.")
 				)
@@ -154,7 +154,7 @@ private extension StorageDetailView {
 	var _toolbar: some ToolbarContent {
 		if _isEditing {
 			ToolbarItem(placement: .topBarLeading) {
-				Button(_selection == _selectableIds ? .localized("Deselect All") : .localized("Select All")) {
+				Button(_selection == _selectableIds ? String.localized("Deselect All") : String.localized("Select All")) {
 					_selection = (_selection == _selectableIds) ? [] : _selectableIds
 				}
 			}
