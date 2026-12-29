@@ -919,26 +919,26 @@ struct HomeView: View {
 				for u in e.normalizedName.utf8 { h = h &* 31 &+ Int(u) }
 				return Double(abs(h) % 100) / 100.0 * 6
 			}
-			var pool: [(entry: Entry, base: Double)] = []
-			var poolSeenB = Set<String>(); var poolSeenN = Set<String>()
+			var topPool: [(entry: Entry, base: Double)] = []
+			var topPoolSeenB = Set<String>(); var topPoolSeenN = Set<String>()
 			for (i, e) in (counted + byDate).enumerated() {
 				let b = (e.app.id ?? e.appKey).lowercased()
-				guard poolSeenB.insert(b).inserted, poolSeenN.insert(e.normalizedName).inserted else { continue }
+				guard topPoolSeenB.insert(b).inserted, topPoolSeenN.insert(e.normalizedName).inserted else { continue }
 				// Counted apps keep a strong lead (most-downloaded
 				// logic); newest fillers follow by recency rank.
 				let base = i < counted.count ? 1000.0 - Double(i) * 10 : 500.0 - Double(i - counted.count)
-				pool.append((e, base + jitter(e)))
-				if pool.count >= 60 { break }
+				topPool.append((e, base + jitter(e)))
+				if topPool.count >= 60 { break }
 			}
-			var sourcePicks: [String: Int] = [:]
-			while out.top10.count < 30, !pool.isEmpty {
+			var topSourcePicks: [String: Int] = [:]
+			while out.top10.count < 30, !topPool.isEmpty {
 				var best = 0; var bestScore = -Double.infinity
-				for (i, cand) in pool.enumerated() {
-					let score = cand.base - Double(sourcePicks[cand.entry.sourceKey] ?? 0) * 25
+				for (i, cand) in topPool.enumerated() {
+					let score = cand.base - Double(topSourcePicks[cand.entry.sourceKey] ?? 0) * 25
 					if score > bestScore { bestScore = score; best = i }
 				}
-				let picked = pool.remove(at: best).entry
-				sourcePicks[picked.sourceKey, default: 0] += 1
+				let picked = topPool.remove(at: best).entry
+				topSourcePicks[picked.sourceKey, default: 0] += 1
 				out.top10.append(picked)
 			}
 			var bySource: [String: [Entry]] = [:]
