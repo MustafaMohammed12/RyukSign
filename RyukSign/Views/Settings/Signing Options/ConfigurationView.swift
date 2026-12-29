@@ -73,7 +73,7 @@ struct ConfigurationView: View {
 				}
 			}
 			NBToolbarMenu(
-				.localized("PPQ Protection"),
+				String.localized("PPQ Protection"),
 				systemImage: "character.textbox",
 				style: .icon,
 				placement: .topBarTrailing
