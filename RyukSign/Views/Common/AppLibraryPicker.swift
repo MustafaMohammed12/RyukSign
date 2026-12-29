@@ -95,8 +95,8 @@ struct AppLibraryPicker: View {
 				_libraryEmpty ? String.localized("No Apps") : String.localized("No Results"),
 				systemImage: _libraryEmpty ? "square.stack.3d.up.slash" : "magnifyingglass",
 				description: _libraryEmpty
-					? .localized("Import or sign an app to pick from your library.")
-					: .localized("No apps match your search.")
+					? String.localized("Import or sign an app to pick from your library.")
+					: String.localized("No apps match your search.")
 			)
 		}
 	}
