@@ -142,7 +142,7 @@ struct LibraryCellView: View {
 				_toggleSelection()
 			}
 		}
-		.alert(.localized("Couldn't open that app"), isPresented: Binding(get: { _openFailure != nil }, set: { if !$0 { _openFailure = nil } })) {
+		.alert(String.localized("Couldn't open that app"), isPresented: Binding(get: { _openFailure != nil }, set: { if !$0 { _openFailure = nil } })) {
 			Button(String.localized("OK"), role: .cancel) {}
 		} message: {
 			Text(_openFailure ?? "")
@@ -257,7 +257,7 @@ struct LibraryCellView: View {
 	@ViewBuilder
 	private func _certStatus(_ certificate: CertificatePair) -> some View {
 		if certificate.revoked {
-			_daysIndicator(.localized("Revoked"), color: .red, emphasized: true)
+			_daysIndicator(String.localized("Revoked"), color: .red, emphasized: true)
 		} else if let expiration = certificate.expiration {
 			let certInfo = expiration.expirationInfo()
 			let daysLeft = expiration.timeIntervalSinceNow / 86400
@@ -357,7 +357,7 @@ extension LibraryCellView {
 	private var _offloadedPill: some View {
 		let canDownload = _offload.canDownload(app)
 		if app.isSigned || canDownload {
-			_pill(.localized("Download"),
+			_pill(String.localized("Download"),
 				  systemImage: canDownload ? "icloud.and.arrow.down" : "icloud.slash") {
 				_offload.download(app)
 			}
@@ -374,24 +374,24 @@ extension LibraryCellView {
 				// UPDATE replaces OPEN/Install as the trailing
 				// pill (App Store + AltStore); the others stay
 				// in the long-press menu and swipe actions.
-				_pill(.localized("UPDATE")) { onUpdate(update) }
+				_pill(String.localized("UPDATE")) { onUpdate(update) }
 					.accessibilityLabel(String.localized("Update to %@", arguments: update.best.version))
 			} else if _isInstalled {
 				// Clear glass OPEN, App Store style; actually opens
 				// via AppOpener (private workspace, then the app's
 				// own URL schemes). Install/Sign remain in the
 				// long-press menu for reinstalling.
-				_pill(.localized("OPEN")) {
+				_pill(String.localized("OPEN")) {
 					AppOpener.open(entries: [app]) { failure in
 						if let failure { _openFailure = failure.message }
 					}
 				}
 			} else if app.isSigned {
-				_pill(.localized("Install")) {
+				_pill(String.localized("Install")) {
 					InstallQueue.shared.enqueue(app)
 				}
 			} else {
-				_pill(.localized("Sign")) {
+				_pill(String.localized("Sign")) {
 					selectedSigningAppPresenting = AnyApp(base: app)
 				}
 			}

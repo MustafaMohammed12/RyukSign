@@ -119,7 +119,7 @@ struct LibraryView: View {
 
     // MARK: Body
     var body: some View {
-        NBNavigationView(.localized("Library")) {
+        NBNavigationView(String.localized("Library")) {
             mainContent
                 .tabPage()
                 .toolbar {
@@ -522,7 +522,7 @@ struct LibraryView: View {
     /// Native segmented scope picker instead of the big glass
     /// filter chips — Apple shape, no custom chrome.
     private var _scopePicker: some View {
-        Picker(.localized("Library"), selection: Binding(
+        Picker(String.localized("Library"), selection: Binding(
             get: { _selectedScope },
             set: { scope in
                 withAnimation { _expiringOnly = false; _selectedScope = scope }
@@ -544,7 +544,7 @@ struct LibraryView: View {
 
     private var _sortRow: some View {
         Menu {
-            Picker(.localized("Sort By"), selection: $_sortRaw) {
+            Picker(String.localized("Sort By"), selection: $_sortRaw) {
                 Label(String.localized("Manual"), systemImage: "hand.draw").tag("")
                 Label(String.localized("Updates First"), systemImage: "arrow.down.circle").tag(Self._updatesFirst)
                 ForEach(ItemSortOption.allCases) { option in
@@ -679,14 +679,14 @@ struct LibraryView: View {
 
         HStack(spacing: 10) {
             if canInstall {
-                _actionButton(.localized("Install"), systemImage: "square.and.arrow.down") {
+                _actionButton(String.localized("Install"), systemImage: "square.and.arrow.down") {
                     _startBatch(.install)
                 }
             } else {
-                _actionButton(.localized("Sign"), systemImage: "signature", isDisabled: !canSign) {
+                _actionButton(String.localized("Sign"), systemImage: "signature", isDisabled: !canSign) {
                     _startBatch(.sign)
                 }
-                _actionButton(.localized("Sign & Install"), systemImage: "square.and.arrow.down.on.square", isDisabled: !canSign) {
+                _actionButton(String.localized("Sign & Install"), systemImage: "square.and.arrow.down.on.square", isDisabled: !canSign) {
                     _startBatch(.signAndInstall)
                 }
             }
