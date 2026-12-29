@@ -71,7 +71,7 @@ struct MergedDownloadsView: View {
                             } label: {
                                 HStack {
                                     Image(systemName: showDetails ? "eye.slash" : "eye")
-                                    Text(showDetails ? String.localized("Hide Details") : .localized("Show Details"))
+                                    Text(verbatim: showDetails ? String.localized("Hide Details") : String.localized("Show Details"))
                                     Spacer()
                                 }
                                 .padding(.horizontal, 16)

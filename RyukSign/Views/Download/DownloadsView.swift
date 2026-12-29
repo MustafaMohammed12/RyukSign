@@ -154,7 +154,7 @@ private extension DownloadsView {
 			}
 		} else if _downloads.isEmpty && _failedRecords.isEmpty && _finishedRecords.isEmpty {
 			NBContentUnavailable(
-				_search.isEmpty ? .localized("Nothing Here") : .localized("No Results"),
+				_search.isEmpty ? String.localized("Nothing Here") : String.localized("No Results"),
 				systemImage: _search.isEmpty ? "tray" : "magnifyingglass",
 				description: ""
 			)
@@ -177,7 +177,7 @@ private extension DownloadsView {
 			if _isEditing {
 				HStack(spacing: 12) {
 					Button(String.localized("Done"), action: _endEditing)
-					Button(_isAllSelected ? .localized("Deselect All") : .localized("Select All")) {
+					Button(_isAllSelected ? String.localized("Deselect All") : String.localized("Select All")) {
 						_selection = _isAllSelected ? [] : _visibleIDs
 					}
 				}
@@ -265,7 +265,7 @@ private extension DownloadsView {
 			})
 		}
 		actions.append(.init(
-			title: records.allSatisfy(\.failed) ? .localized("Retry") : .localized("Download Again"),
+			title: records.allSatisfy(\.failed) ? String.localized("Retry") : String.localized("Download Again"),
 			systemImage: "arrow.clockwise",
 			enabled: !restartable.isEmpty
 		) {

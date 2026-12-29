@@ -21,7 +21,7 @@ struct DownloadRecordRow: View {
 					.font(.wasm(.subheadline).weight(.semibold))
 					.lineLimit(1)
 
-				Text(record.error ?? .localized("Failed"))
+				Text(verbatim: record.error ?? String.localized("Failed"))
 					.font(.wasm(.caption))
 					.foregroundColor(.secondary)
 					.lineLimit(2)

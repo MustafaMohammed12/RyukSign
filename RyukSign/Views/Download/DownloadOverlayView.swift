@@ -99,7 +99,7 @@ struct DownloadMenu: View {
 				Spacer(minLength: 0)
 
 				if _summary.downloadingCount + _summary.pausedCount > 0 {
-					RoundButton(title: _isPaused ? .localized("Resume All") : .localized("Pause All"), systemImage: _isPaused ? "play.fill" : "pause.fill") {
+					RoundButton(title: _isPaused ? String.localized("Resume All") : String.localized("Pause All"), systemImage: _isPaused ? "play.fill" : "pause.fill") {
 						_isPaused ? _manager.resumeAllDownloads() : _manager.pauseAllDownloads()
 					}
 				}

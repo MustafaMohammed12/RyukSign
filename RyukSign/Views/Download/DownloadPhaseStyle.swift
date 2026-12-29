@@ -64,7 +64,7 @@ extension DownloadProgressSummary {
 		if pausedCount > 0 { parts.append(String.localized("%lld paused", arguments: pausedCount)) }
 		if importingCount > 0 { parts.append(String.localized("%lld importing", arguments: importingCount)) }
 		if signingCount > 0 { parts.append(String.localized("%lld signing", arguments: signingCount)) }
-		return parts.isEmpty ? .localized("Preparing...") : parts.joined(separator: ", ")
+		return parts.isEmpty ? String.localized("Preparing...") : parts.joined(separator: ", ")
 	}
 }
 

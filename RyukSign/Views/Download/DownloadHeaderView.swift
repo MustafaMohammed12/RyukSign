@@ -157,7 +157,7 @@ struct CollapsedDownloadHeader: View {
             .onTapGesture { DownloadsNavigator.shared.open() }
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(downloads.count == 1 ? downloads[0].fileName : .localized("%lld items", arguments: downloads.count))
+                Text(verbatim: downloads.count == 1 ? downloads[0].fileName : String.localized("%lld items", arguments: downloads.count))
                     .font(.wasm(.caption).weight(.medium))
                     .lineLimit(1)
 
@@ -246,7 +246,7 @@ struct ExpandedDownloadHeader: View {
 		VStack(spacing: 0) {
 			VStack(spacing: 12) {
 				HStack {
-					DownloadsPageLink(title: downloads.count == 1 ? .localized("Downloads") : .localized("Downloads (%lld)", arguments: downloads.count))
+					DownloadsPageLink(title: downloads.count == 1 ? String.localized("Downloads") : String.localized("Downloads (%lld)", arguments: downloads.count))
 
 					Spacer()
 

@@ -61,7 +61,7 @@ struct DownloadsHero: View {
 
 			HStack(spacing: 10) {
 				_button(
-					_isPaused ? .localized("Resume All") : .localized("Pause All"),
+					_isPaused ? String.localized("Resume All") : String.localized("Pause All"),
 					systemImage: _isPaused ? "play.fill" : "pause.fill",
 					tint: .accentColor,
 					isEnabled: _summary.pausedCount + _summary.downloadingCount > 0

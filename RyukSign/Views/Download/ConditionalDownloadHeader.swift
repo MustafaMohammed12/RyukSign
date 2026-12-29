@@ -88,7 +88,7 @@ struct MinimizedConditionalHeader: View {
                 .background(model.summary.phase.tint)
                 .clipShape(Capsule())
 
-            Text(verbatim: model.summary.phase == .paused ? .localized("Paused") : "\(Int(model.summary.progress * 100))%")
+            Text(verbatim: model.summary.phase == .paused ? String.localized("Paused") : "\(Int(model.summary.progress * 100))%")
                 .font(.wasm(.caption).weight(.medium))
                 .foregroundColor(model.summary.phase == .paused ? .orange : .primary)
                 .contentTransition(.numericText())

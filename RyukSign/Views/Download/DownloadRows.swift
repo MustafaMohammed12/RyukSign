@@ -63,7 +63,7 @@ struct ActiveDownloadRow: View {
 			Spacer(minLength: 0)
 			if !isEditing, _model.phase == .paused || download.canPause {
 				RoundButton(
-					title: _model.isPaused ? .localized("Resume") : .localized("Pause"),
+					title: _model.isPaused ? String.localized("Resume") : String.localized("Pause"),
 					systemImage: _model.isPaused ? "play.fill" : "pause.fill",
 					action: _toggle
 				)
@@ -81,7 +81,7 @@ struct ActiveDownloadRow: View {
 		}
 		.swipeActions(edge: .leading) {
 			if _model.isPaused || download.canPause {
-				Button(_model.isPaused ? .localized("Resume") : .localized("Pause"), systemImage: _model.isPaused ? "play" : "pause", action: _toggle)
+				Button(_model.isPaused ? String.localized("Resume") : String.localized("Pause"), systemImage: _model.isPaused ? "play" : "pause", action: _toggle)
 					.tint(_model.isPaused ? .green : .orange)
 			}
 		}
@@ -94,7 +94,7 @@ struct ActiveDownloadRow: View {
 	@ViewBuilder
 	private var _menu: some View {
 		if _model.isPaused || download.canPause {
-			Button(_model.isPaused ? .localized("Resume") : .localized("Pause"), systemImage: _model.isPaused ? "play" : "pause", action: _toggle)
+			Button(_model.isPaused ? String.localized("Resume") : String.localized("Pause"), systemImage: _model.isPaused ? "play" : "pause", action: _toggle)
 		}
 		if !download.url.isFileURL {
 			Button(String.localized("Copy Download URL"), systemImage: "link") { UIPasteboard.general.string = download.url.absoluteString }
@@ -132,7 +132,7 @@ struct DownloadHistoryRow: View {
 		}
 		return [
 			record.origin?.version,
-			record.sourceName ?? (record.url.isFileURL ? .localized("Imported") : record.url.host),
+			record.sourceName ?? (record.url.isFileURL ? String.localized("Imported") : record.url.host),
 			record.byteCount > 0 ? record.byteCount.formattedByteCount : nil
 		].compactMap { $0 }.joined(separator: " · ")
 	}
@@ -179,7 +179,7 @@ struct DownloadHistoryRow: View {
 		}
 		.swipeActions(edge: .leading) {
 			if record.canRestart {
-				Button(record.failed ? .localized("Retry") : .localized("Download Again"), systemImage: "arrow.clockwise", action: _restart)
+				Button(record.failed ? String.localized("Retry") : String.localized("Download Again"), systemImage: "arrow.clockwise", action: _restart)
 					.tint(.accentColor)
 			}
 		}
@@ -214,7 +214,7 @@ struct DownloadHistoryRow: View {
 			Button(String.localized("Show in Library"), systemImage: TabEnum.library.icon, action: _reveal)
 		}
 		if record.canRestart {
-			Button(record.failed ? .localized("Retry") : .localized("Download Again"), systemImage: "arrow.clockwise", action: _restart)
+			Button(record.failed ? String.localized("Retry") : String.localized("Download Again"), systemImage: "arrow.clockwise", action: _restart)
 		}
 		if record.isFromSource {
 			Button(String.localized("Show in Sources"), systemImage: TabEnum.sources.icon) {
