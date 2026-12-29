@@ -32,7 +32,7 @@ struct SigningTweaksView: View {
 		}
 		.toolbar {
 			NBToolbarButton(
-				.localized("Add"),
+				String.localized("Add"),
 				systemImage: "plus",
 				style: .icon,
 				placement: .topBarTrailing
@@ -61,7 +61,7 @@ extension SigningTweaksView {
 	@ViewBuilder
 	private var _librarySection: some View {
 		NBSection(
-			.localized("From Library"),
+			String.localized("From Library"),
 			secondary: _specs.wrappedValue.isEmpty ? nil : "\(_specs.wrappedValue.count)"
 		) {
 			ForEach(_specs) { $spec in
@@ -132,13 +132,13 @@ extension SigningTweaksView {
 	private var _defaultsSection: some View {
 		NBSection(String.localized("Defaults")) {
 			SigningOptionsView.picker(
-				.localized("Injection Path"),
+				String.localized("Injection Path"),
 				systemImage: "doc.badge.gearshape",
 				selection: $options.injectPath,
 				values: Options.InjectPath.allCases
 			)
 			SigningOptionsView.picker(
-				.localized("Injection Folder"),
+				String.localized("Injection Folder"),
 				systemImage: "folder.badge.gearshape",
 				selection: $options.injectFolder,
 				values: Options.InjectFolder.allCases
@@ -247,7 +247,7 @@ private struct SigningLibraryTweakPicker: View {
 			Group {
 				if manager.injectableTweaks.allSatisfy({ existingIds.contains($0.id) }) {
 					NBContentUnavailable(
-						.localized("Nothing to Add"),
+						String.localized("Nothing to Add"),
 						systemImage: "books.vertical",
 						description: .localized("Every tweak in your library is already added, disabled, or has no files.")
 					)

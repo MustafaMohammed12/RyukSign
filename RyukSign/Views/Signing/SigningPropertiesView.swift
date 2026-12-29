@@ -71,7 +71,7 @@ struct SigningPropertiesView: View {
 		.toolbar {
 			if let originalValue, !originalValue.isEmpty {
 				NBToolbarButton(
-					.localized("Reset"),
+					String.localized("Reset"),
 					systemImage: "arrow.uturn.backward",
 					placement: .topBarTrailing,
 					isDisabled: text == originalValue
@@ -80,7 +80,7 @@ struct SigningPropertiesView: View {
 				}
 			}
 			NBToolbarButton(
-				.localized("Save"),
+				String.localized("Save"),
 				style: .text,
 				placement: .topBarTrailing,
 				isDisabled: saveButtonDisabled

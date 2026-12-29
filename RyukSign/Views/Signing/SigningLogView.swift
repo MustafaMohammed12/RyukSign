@@ -27,7 +27,7 @@ struct SigningLogView: View {
 				.toolbar {
 					NBToolbarButton(role: .close)
 					NBToolbarButton(
-						.localized("Copy"),
+						String.localized("Copy"),
 						style: .text,
 						placement: .topBarLeading,
 						isDisabled: _log.lines.isEmpty

@@ -89,7 +89,7 @@ struct SigningView: View {
 						.foregroundStyle(.primary)
 				}
 				NBToolbarButton(
-					.localized("Reset"),
+					String.localized("Reset"),
 					style: .text,
 					placement: .topBarTrailing
 				) {
@@ -170,7 +170,7 @@ extension SigningView {
 					let cert = certificates.first(where: { $0.uuid == uuid })
 				{
 					LabeledContent(
-						.localized("Certificate"),
+						String.localized("Certificate"),
 						value: cert.nickname ?? Storage.shared.getProvisionFileDecoded(for: cert)?.Name ?? String.localized("Unknown")
 					)
 				}

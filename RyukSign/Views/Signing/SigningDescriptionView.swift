@@ -40,7 +40,7 @@ struct SigningDescriptionView: View {
 				}
 			}
 			NBToolbarButton(
-				.localized("Save"),
+				String.localized("Save"),
 				style: .text,
 				placement: .topBarTrailing,
 				isDisabled: saveButtonDisabled
