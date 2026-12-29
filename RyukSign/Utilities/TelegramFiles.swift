@@ -983,7 +983,7 @@ final class TelegramFilesModel: ObservableObject {
 			guard let seen = baseline[key] else { continue }   // first sight: seed only
 			let fresh = found.filter { $0.id > seen }.sorted { $0.date > $1.date }
 			guard let first = fresh.first else { continue }
-			let title = chats.first { $0.id == chatId }?.title ?? .localized("Pinned channel")
+			let title = chats.first { $0.id == chatId }?.title ?? String.localized("Pinned channel")
 			let content = UNMutableNotificationContent()
 			content.title = .localized("New file in %@", arguments: title)
 			content.body = fresh.count == 1

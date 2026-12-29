@@ -113,7 +113,7 @@ enum FR {
 		Task.detached {
 			let log = SigningLog.shared
 			log.reset()
-			log.info(String.localized("Preparing to sign %@", arguments: app.name ?? .localized("app")))
+			log.info(String.localized("Preparing to sign %@", arguments: app.name ?? String.localized("app")))
 
 			let keepAlive = BackgroundTaskManager(
 				taskName: "Signing",
@@ -358,7 +358,7 @@ enum FR {
 				var title: String
 				let decoded = Storage.shared.getProvisionFileDecoded(for: cert)
 				
-				title = cert.nickname ?? decoded?.Name ?? .localized("Unknown")
+				title = cert.nickname ?? decoded?.Name ?? String.localized("Unknown")
 				
 				if let getTaskAllow = decoded?.Entitlements?["get-task-allow"]?.value as? Bool, getTaskAllow == true {
 					title = "🐞 \(title)"

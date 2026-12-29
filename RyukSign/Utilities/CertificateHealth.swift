@@ -50,7 +50,7 @@ enum CertificateHealth {
 			entitlementParts.append("aps: \(aps)")
 		}
 		if let debug = entitlements["get-task-allow"]?.value as? Bool {
-			entitlementParts.append(debug ? .localized("debug allowed") : .localized("debug not allowed"))
+			entitlementParts.append(debug ? String.localized("debug allowed") : String.localized("debug not allowed"))
 		}
 
 		let team = [decoded?.TeamName, decoded?.TeamIdentifier.first]
@@ -63,15 +63,15 @@ enum CertificateHealth {
 
 		return CertificateHealthResult(
 			verdict: verdict,
-			expiryText: expiration.map { $0.expirationInfo().formatted } ?? .localized("Unknown"),
+			expiryText: expiration.map { $0.expirationInfo().formatted } ?? String.localized("Unknown"),
 			daysLeft: daysLeft,
-			revokedText: revoked ? .localized("Revoked")
-				: status == nil ? .localized("Couldn't verify (no connection?)")
+			revokedText: revoked ? String.localized("Revoked")
+				: status == nil ? String.localized("Couldn't verify (no connection?)")
 				: .localized("Not revoked"),
 			isRevoked: revoked,
-			teamText: team.isEmpty ? .localized("Unknown") : team,
+			teamText: team.isEmpty ? String.localized("Unknown") : team,
 			entitlementsText: entitlementParts.joined(separator: "\n"),
-			filesText: filesOK ? .localized("Certificate + profile present")
+			filesText: filesOK ? String.localized("Certificate + profile present")
 				: .localized("Missing certificate or profile file")
 		)
 	}
