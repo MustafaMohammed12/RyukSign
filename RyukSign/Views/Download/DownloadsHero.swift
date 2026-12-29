@@ -160,6 +160,6 @@ enum DownloadTime {
 	}()
 
 	static func left(_ seconds: TimeInterval) -> String {
-		.localized("%@ left", arguments: _formatter.string(from: min(max(seconds, 1), 86_400)) ?? "")
+		String.localized("%@ left", arguments: _formatter.string(from: min(max(seconds, 1), 86_400)) ?? "")
 	}
 }

@@ -145,7 +145,7 @@ private extension DownloadsView {
 	var _empty: some View {
 		if _isEmpty {
 			NBContentUnavailable(
-				.localized("No Downloads"),
+				String.localized("No Downloads"),
 				systemImage: "arrow.down.circle",
 				description: .localized("Apps you download or import show up here.")
 			) {
