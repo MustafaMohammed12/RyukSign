@@ -68,11 +68,11 @@ struct InstallRecordView: View {
 			InstallRecordIcon(record: record, size: 80)
 			VStack(spacing: 3) {
 				Text(record.name)
-					.font(.title3.weight(.semibold))
+					.font(.wasm(.title3).weight(.semibold))
 					.foregroundStyle(.primary)
 				if !record.subtitle.isEmpty {
 					Text(record.subtitle)
-						.font(.subheadline)
+						.font(.wasm(.subheadline))
 						.foregroundStyle(.secondary)
 				}
 			}

@@ -143,10 +143,10 @@ struct InstallRecordRow: View {
 
 			VStack(alignment: .leading, spacing: 3) {
 				Text(record.name)
-					.font(.body.weight(.semibold))
+					.font(.wasm(.body).weight(.semibold))
 					.lineLimit(1)
 				Text(record.subtitle)
-					.font(.footnote)
+					.font(.wasm(.footnote))
 					.foregroundStyle(.secondary)
 					.lineLimit(1)
 			}
@@ -155,11 +155,11 @@ struct InstallRecordRow: View {
 
 			VStack(alignment: .trailing, spacing: 5) {
 				Text(record.date.formatted(date: .omitted, time: .shortened))
-					.font(.caption)
+					.font(.wasm(.caption))
 					.foregroundStyle(.secondary)
 					.monospacedDigit()
 				Image(systemName: record.event.systemImage)
-					.font(.caption.weight(.semibold))
+					.font(.wasm(.caption).weight(.semibold))
 					.foregroundStyle(record.event.tint)
 					.accessibilityLabel(record.event.title)
 			}
