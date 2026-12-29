@@ -252,7 +252,6 @@ struct WasmRootEnvironment: ViewModifier {
 		content
 			.environment(\.locale, _language.locale)
 			.environment(\.layoutDirection, _language.layoutDirection)
-			.environment(\.fontDesign, _font.design)
 			.font(_font.font())
 			.id(_languageRaw + "|" + _fontRaw)
 			.onAppear { AppFont.applyToUIKitChrome() }
