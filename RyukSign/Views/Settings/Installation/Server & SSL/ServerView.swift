@@ -67,7 +67,7 @@ private extension ServerView {
 					Text(_isTrusted ? .localized("Trusted") : .localized("Not Trusted"))
 						.foregroundStyle(_isTrusted ? .green : .orange)
 				}
-				Button(.localized("Install Profile"), systemImage: "arrow.down.doc") {
+				Button(String.localized("Install Profile"), systemImage: "arrow.down.doc") {
 					do {
 						try LocalCertificateProfileServer.open()
 					} catch {
@@ -75,7 +75,7 @@ private extension ServerView {
 					}
 				}
 			} else {
-				Button(.localized("Update SSL Certificates"), systemImage: "arrow.down.doc") {
+				Button(String.localized("Update SSL Certificates"), systemImage: "arrow.down.doc") {
 					Task {
 						let success = await InstallService.refresh()
 						if success { UINotificationFeedbackGenerator().notificationOccurred(.success) }
