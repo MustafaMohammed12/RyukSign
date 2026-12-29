@@ -55,10 +55,10 @@ enum EscapeScanGate {
 	static func review(_ appURL: URL, appName: String, bundleIdentifier: String? = nil, review: Review) async throws {
 		let log = SigningLog.shared
 		if EscapeTrustedApps.isTrusted(bundleIdentifier: bundleIdentifier) {
-			log.info(.localized("Trusted app, skipping the escape scan warning"), category: "scan")
+			log.info(String.localized("Trusted app, skipping the escape scan warning"), category: "scan")
 			return
 		}
-		log.info(.localized("Scanning for sandbox escape code"), category: "scan")
+		log.info(String.localized("Scanning for sandbox escape code"), category: "scan")
 
 		let scope = EscapeScanSettings.scope
 		let rawSyscalls = EscapeScanSettings.rawSyscalls
@@ -68,7 +68,7 @@ enum EscapeScanGate {
 		}.value
 
 		if !report.isClean {
-			log.error(.localized("Found code that can be used for sandbox escapes"), category: "scan")
+			log.error(String.localized("Found code that can be used for sandbox escapes"), category: "scan")
 		}
 		for binary in report.flagged {
 			for finding in binary.findings {
@@ -76,11 +76,11 @@ enum EscapeScanGate {
 			}
 		}
 		for binary in report.encrypted {
-			log.info(.localized("%@ is encrypted and was only partly scanned", arguments: binary.path), category: "scan")
+			log.info(String.localized("%@ is encrypted and was only partly scanned", arguments: binary.path), category: "scan")
 		}
 
 		guard !report.isClean else {
-			log.success(.localized("No escape code found in %lld binaries", arguments: report.scanned), category: "scan")
+			log.success(String.localized("No escape code found in %lld binaries", arguments: report.scanned), category: "scan")
 			return
 		}
 		guard EscapeScanSettings.action == .ask else { return }
