@@ -24,7 +24,7 @@ struct LogsHistoryView: View {
 			.overlay {
 				if shown.isEmpty {
 					Text(_entries.isEmpty ? .localized("No logs yet") : .localized("No Results"))
-						.font(.footnote)
+						.font(.wasm(.footnote))
 						.foregroundStyle(.white.opacity(0.35))
 				}
 			}
