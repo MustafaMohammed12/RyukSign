@@ -96,9 +96,9 @@ private extension FilesView {
 		.animation(.snappy, value: _model.busy)
 		.alert(_promptTitle, isPresented: _isPrompting, presenting: _model.prompt) { prompt in
 			if prompt.isSecure {
-				SecureField(.localized("Password"), text: _promptText)
+				SecureField(String.localized("Password"), text: _promptText)
 			} else {
-				TextField(.localized("Name"), text: _promptText)
+				TextField(String.localized("Name"), text: _promptText)
 			}
 			Button(String.localized("Cancel"), role: .cancel) {}
 			Button(prompt.confirmTitle) { _model.submit(_model.prompt ?? prompt) }
@@ -290,12 +290,12 @@ private extension FilesView {
 			}
 			ToolbarItem(placement: .topBarTrailing) {
 				Menu {
-					Picker(.localized("View"), selection: $_isGrid.animation()) {
+					Picker(String.localized("View"), selection: $_isGrid.animation()) {
 						Label(String.localized("List"), systemImage: "list.bullet").tag(false)
 						Label(String.localized("Grid"), systemImage: "square.grid.2x2").tag(true)
 					}
 					.pickerStyle(.inline)
-					Picker(.localized("Sort By"), selection: $_sortRaw) {
+					Picker(String.localized("Sort By"), selection: $_sortRaw) {
 						ForEach(ItemSortOption.allCases) { option in
 							Label(option.label, systemImage: option.systemImage).tag(option.rawValue)
 						}

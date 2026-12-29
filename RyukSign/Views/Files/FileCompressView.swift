@@ -26,11 +26,11 @@ struct FileCompressView: View {
 	}
 
 	var body: some View {
-		NBNavigationView(.localized("Compress"), displayMode: .inline) {
+		NBNavigationView(String.localized("Compress"), displayMode: .inline) {
 			Form {
 				Section {
-					LabeledContent(.localized("Name")) {
-						TextField(.localized("Name"), text: $_request.name)
+					LabeledContent(String.localized("Name")) {
+						TextField(String.localized("Name"), text: $_request.name)
 							.multilineTextAlignment(.trailing)
 							.autocorrectionDisabled()
 					}
@@ -39,7 +39,7 @@ struct FileCompressView: View {
 				}
 
 				Section {
-					Picker(.localized("Compression"), selection: $_request.level) {
+					Picker(String.localized("Compression"), selection: $_request.level) {
 						ForEach(FileCompression.Level.allCases, id: \.self) { level in
 							Text(level.title).tag(level)
 						}
@@ -50,9 +50,9 @@ struct FileCompressView: View {
 				}
 
 				Section {
-					Toggle(.localized("Password"), isOn: $_usesPassword.animation())
+					Toggle(String.localized("Password"), isOn: $_usesPassword.animation())
 					if _usesPassword {
-						SecureField(.localized("Password"), text: $_request.password)
+						SecureField(String.localized("Password"), text: $_request.password)
 					}
 				} footer: {
 					if !_request.password.allSatisfy(\.isASCII) {
