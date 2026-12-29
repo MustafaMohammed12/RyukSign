@@ -136,7 +136,7 @@ struct SettingsView: View {
         .overlay {
             if !_search.isEmpty && _pageMatches.isEmpty && _settingMatches.isEmpty {
                 NBContentUnavailable(
-                    .localized("No Results"),
+                    String.localized("No Results"),
                     systemImage: "magnifyingglass",
                     description: .localized("No settings match your search.")
                 )
