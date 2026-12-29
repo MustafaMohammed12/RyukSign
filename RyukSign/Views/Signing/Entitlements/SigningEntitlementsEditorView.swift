@@ -136,7 +136,7 @@ extension SigningEntitlementsEditorView {
 		}
 		if _editMode.isEditing {
 			NBToolbarMenu(
-				.localized("More"),
+				String.localized("More"),
 				systemImage: "ellipsis",
 				style: .icon,
 				placement: .topBarTrailing
@@ -155,7 +155,7 @@ extension SigningEntitlementsEditorView {
 				.disabled(_flaggedCount == 0)
 			}
 			NBToolbarMenu(
-				.localized("Add"),
+				String.localized("Add"),
 				systemImage: "plus",
 				style: .icon,
 				placement: .topBarTrailing
