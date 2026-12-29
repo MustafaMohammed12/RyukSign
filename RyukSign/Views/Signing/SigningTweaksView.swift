@@ -198,8 +198,8 @@ extension SigningTweaksView {
 		case .all: return .localized("All extensions")
 		case .selected(let names):
 			return names.isEmpty
-			? .localized("No extensions selected")
-			: .localized("%lld extensions", arguments: names.count)
+			? String.localized("No extensions selected")
+			: String.localized("%lld extensions", arguments: names.count)
 		}
 	}
 }
