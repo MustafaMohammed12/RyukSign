@@ -39,10 +39,10 @@ struct AppLibraryPicker: View {
 		NBNavigationView(title) {
 			NBList(title) {
 				if !_signedResults.isEmpty {
-					NBSection(.localized("Signed")) { _rows(_signedResults) }
+					NBSection(String.localized("Signed")) { _rows(_signedResults) }
 				}
 				if !_importedResults.isEmpty {
-					NBSection(.localized("Imported")) { _rows(_importedResults) }
+					NBSection(String.localized("Imported")) { _rows(_importedResults) }
 				}
 			}
 			.searchable(text: $_query, placement: .navigationBarDrawer(displayMode: .automatic), prompt: Text(searchPrompt))
