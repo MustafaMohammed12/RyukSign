@@ -112,7 +112,7 @@ struct ReSignAppsView: View {
 		}
 		.alert(String.localized("Re-sign Apps"), isPresented: $_showConfirmation) {
 			Button(String.localized("Cancel"), role: .cancel) {}
-			Button(_installsAfterSigning ? .localized("Re-sign & Install") : .localized("Re-sign")) {
+			Button(_installsAfterSigning ? String.localized("Re-sign & Install") : String.localized("Re-sign")) {
 				_start()
 			}
 		} message: {
@@ -252,7 +252,7 @@ struct ReSignAppsView: View {
 	}
 
 	private var _confirmationMessage: String {
-		let certName = _targetCert().map(_certName) ?? .localized("Unknown")
+		let certName = _targetCert().map(_certName) ?? String.localized("Unknown")
 		return .localized(
 			"%lld apps will be signed again with %@, keeping their bundle ID, name, icon, tweaks and options.%@",
 			arguments: _selectedApps.count,
@@ -285,12 +285,12 @@ struct ReSignAppsView: View {
 				FRAppIconView(app: app, size: 44)
 
 				VStack(alignment: .leading, spacing: 2) {
-					Text(app.name ?? .localized("Unknown"))
+					Text(verbatim: app.name ?? String.localized("Unknown"))
 						.font(.wasm(.headline))
 						.foregroundStyle(.primary)
 						.lineLimit(1)
 
-					Text(app.identifier ?? .localized("Unknown"))
+					Text(verbatim: app.identifier ?? String.localized("Unknown"))
 						.font(.wasm(.caption))
 						.foregroundStyle(.secondary)
 						.lineLimit(1)
@@ -383,7 +383,7 @@ struct ReSignAppsView: View {
 	}
 
 	private func _certName(_ cert: CertificatePair) -> String {
-		cert.uuid.flatMap { _certNames[$0] } ?? cert.nickname ?? .localized("Unknown")
+		cert.uuid.flatMap { _certNames[$0] } ?? cert.nickname ?? String.localized("Unknown")
 	}
 
 	/// The exact setup from last time, pinned to the app's current identity:
