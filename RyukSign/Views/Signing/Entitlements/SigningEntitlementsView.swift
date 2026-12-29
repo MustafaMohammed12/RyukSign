@@ -27,7 +27,7 @@ struct SigningEntitlementsView: View {
 		NBList(.localized("Entitlements")) {
 			if _manager.files.isEmpty {
 				Section {
-					Text(.localized("No entitlements files yet"))
+					Text(verbatim: .localized("No entitlements files yet"))
 						.foregroundStyle(.secondary)
 				}
 			} else {
@@ -36,7 +36,7 @@ struct SigningEntitlementsView: View {
 						_row(for: file)
 					}
 				} footer: {
-					Text(.localized("Custom entitlements are signed as-is. Entries not granted by your certificate's provisioning profile may fail to install or crash at launch."))
+					Text(verbatim: .localized("Custom entitlements are signed as-is. Entries not granted by your certificate's provisioning profile may fail to install or crash at launch."))
 				}
 			}
 		}

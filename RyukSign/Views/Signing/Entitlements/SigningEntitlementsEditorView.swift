@@ -80,7 +80,7 @@ struct SigningEntitlementsEditorView: View {
 		.searchable(
 			text: $_query,
 			placement: .navigationBarDrawer(displayMode: .automatic),
-			prompt: Text(.localized("Search Entitlements"))
+			prompt: Text(verbatim: .localized("Search Entitlements"))
 		)
 		.dismissableKeyboard()
 		.toolbar {
