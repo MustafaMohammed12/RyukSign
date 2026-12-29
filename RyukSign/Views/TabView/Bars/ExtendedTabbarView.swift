@@ -13,7 +13,9 @@ import NukeUI
 struct ExtendedTabbarView: View {
     @Environment(\.horizontalSizeClass) var horizontalSizeClass
     @AppStorage("Feather.tabCustomization") var customization = TabViewCustomization()
-    @StateObject var viewModel = SourcesViewModel.shared
+    // Not observed: every catalog publish used to re-evaluate
+    // the whole TabView. SourceAppsView observes it itself.
+    private let viewModel = SourcesViewModel.shared
 
     @ObservedObject private var tabSelection = TabSelectionObserver.shared
     @ObservedObject private var _tabPrefs = TabBarPreferences.shared
@@ -29,8 +31,7 @@ struct ExtendedTabbarView: View {
     
     @FetchRequest(
         entity: AltSource.entity(),
-        sortDescriptors: [NSSortDescriptor(keyPath: \AltSource.name, ascending: true)],
-        animation: .snappy
+        sortDescriptors: [NSSortDescriptor(keyPath: \AltSource.name, ascending: true)]
     ) private var _sources: FetchedResults<AltSource>
 
     enum TabSelection: Hashable {
