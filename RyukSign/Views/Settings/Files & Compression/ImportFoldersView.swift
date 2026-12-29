@@ -15,7 +15,7 @@ struct ImportFoldersView: View {
 
 	// MARK: Body
 	var body: some View {
-		NBList(.localized("Import Folders")) {
+		NBList(String.localized("Import Folders")) {
 			Section {
 				ForEach(ImportFolder.allCases) { folder in
 					ImportFolderCellView(folder: folder, name: _names[folder]) {
