@@ -52,7 +52,7 @@ struct SigningInfoPlistBackgroundModesView: View {
 						VStack(alignment: .leading, spacing: 2) {
 							Text(mode.title)
 							Text(mode.id)
-								.font(.caption)
+								.font(.wasm(.caption))
 								.foregroundStyle(.secondary)
 						}
 					}
