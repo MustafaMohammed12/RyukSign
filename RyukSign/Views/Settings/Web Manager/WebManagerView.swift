@@ -37,7 +37,7 @@ extension WebManagerView {
 				get: { manager.isRunning },
 				set: { _ in manager.toggle() }
 			)) {
-				Label(.localized("Enable Server"), systemImage: "externaldrive.badge.wifi")
+				Label(String.localized("Enable Server"), systemImage: "externaldrive.badge.wifi")
 			}
 			.settingsAnchor(.localized("Enable Server"))
 
@@ -48,7 +48,7 @@ extension WebManagerView {
 			}
 
 			if manager.isRunning && !manager.authActive {
-				Label(.localized("No password set — anyone on this network can browse, upload and delete your apps and certificates."), systemImage: "lock.open")
+				Label(String.localized("No password set — anyone on this network can browse, upload and delete your apps and certificates."), systemImage: "lock.open")
 					.foregroundStyle(.orange)
 					.font(.wasm(.footnote))
 			}
@@ -94,7 +94,7 @@ extension WebManagerView {
 	private var _settingsSection: some View {
 		NBSection(.localized("Settings")) {
 			HStack {
-				Label(.localized("Port"), systemImage: "number")
+				Label(String.localized("Port"), systemImage: "number")
 				Spacer()
 				TextField("8080", text: Binding(
 					get: { String(manager.port) },
@@ -111,13 +111,13 @@ extension WebManagerView {
 				get: { manager.requireAuth },
 				set: { manager.requireAuth = $0; manager.restartIfRunning() }
 			)) {
-				Label(.localized("Require Password"), systemImage: "lock")
+				Label(String.localized("Require Password"), systemImage: "lock")
 			}
 			.settingsAnchor(.localized("Require Password"))
 
 			if manager.requireAuth {
 				HStack {
-					Label(.localized("Username"), systemImage: "person")
+					Label(String.localized("Username"), systemImage: "person")
 					Spacer()
 					TextField(.localized("Username"), text: Binding(
 						get: { manager.username },
@@ -129,7 +129,7 @@ extension WebManagerView {
 					.onSubmit { manager.restartIfRunning() }
 				}
 				HStack {
-					Label(.localized("Password"), systemImage: "key")
+					Label(String.localized("Password"), systemImage: "key")
 					Spacer()
 					SecureField(.localized("Password"), text: Binding(
 						get: { manager.password },
@@ -140,7 +140,7 @@ extension WebManagerView {
 				}
 
 				if manager.password.isEmpty {
-					Label(.localized("Set a password — until you do, the server stays open to anyone on the network."), systemImage: "exclamationmark.triangle.fill")
+					Label(String.localized("Set a password — until you do, the server stays open to anyone on the network."), systemImage: "exclamationmark.triangle.fill")
 						.foregroundStyle(.orange)
 						.font(.wasm(.footnote))
 				}
@@ -154,7 +154,7 @@ extension WebManagerView {
 				get: { manager.keepAlive },
 				set: { manager.keepAlive = $0 }
 			)) {
-				Label(.localized("Keep Alive"), systemImage: "bolt.badge.clock")
+				Label(String.localized("Keep Alive"), systemImage: "bolt.badge.clock")
 			}
 			.settingsAnchor(.localized("Keep Alive"))
 		} footer: {
@@ -174,7 +174,7 @@ extension WebManagerView {
 				Button(role: .destructive) {
 					manager.clearRecent()
 				} label: {
-					Label(.localized("Clear"), systemImage: "trash")
+					Label(String.localized("Clear"), systemImage: "trash")
 				}
 			}
 		}
