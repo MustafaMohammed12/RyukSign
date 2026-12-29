@@ -414,7 +414,7 @@ struct RyukSignApp: App {
 					message: error.localizedDescription
 				)
 			} else {
-				Toast.success(.localized("Imported successfully"), systemImage: "square.and.arrow.down.fill")
+				Toast.success(String.localized("Imported successfully"), systemImage: "square.and.arrow.down.fill")
 			}
 		}
 	}
@@ -435,13 +435,13 @@ struct RyukSignApp: App {
 				try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
 				try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
 			} catch {
-				DispatchQueue.main.async { Toast.error(.localized("Import Failed"), duration: .long) }
+				DispatchQueue.main.async { Toast.error(String.localized("Import Failed"), duration: .long) }
 			}
 		}
 		if didStartAccessing { url.stopAccessingSecurityScopedResource() }
 
 		guard coordinatorError == nil, FileManager.default.fileExists(atPath: destinationURL.path) else {
-			Toast.error(.localized("Import Failed"), duration: .long)
+			Toast.error(String.localized("Import Failed"), duration: .long)
 			return
 		}
 
@@ -466,7 +466,7 @@ struct RyukSignApp: App {
 						if added > 0 {
 							Toast.success(String.localized("Added %lld tweaks", arguments: added), systemImage: "wrench.and.screwdriver.fill")
 						} else {
-							Toast.error(.localized("No tweaks found in the archive"), duration: .long)
+							Toast.error(String.localized("No tweaks found in the archive"), duration: .long)
 						}
 					}
 				} catch {
@@ -481,9 +481,9 @@ struct RyukSignApp: App {
 				name: destinationURL.deletingPathExtension().lastPathComponent,
 				from: destinationURL
 			) != nil {
-				Toast.success(.localized("Added to Tweak Manager"), systemImage: "wrench.and.screwdriver.fill")
+				Toast.success(String.localized("Added to Tweak Manager"), systemImage: "wrench.and.screwdriver.fill")
 			} else {
-				Toast.error(.localized("Couldn't import tweak"), duration: .sticky)
+				Toast.error(String.localized("Couldn't import tweak"), duration: .sticky)
 			}
 			try? FileManager.default.removeItem(at: tempDir)
 		}
