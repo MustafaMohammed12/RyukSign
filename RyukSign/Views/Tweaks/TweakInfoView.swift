@@ -131,7 +131,7 @@ struct TweakInfoView: View {
 				} label: {
 					Label(
 						applied
-							? .localized("Applied ✓")
+							? String.localized("Applied ✓")
 							: String.localized("Use Recommended (%@ · %@)", arguments: path.rawValue, folder.rawValue == "/" ? "root" : "Frameworks"),
 						systemImage: applied ? "checkmark.circle.fill" : "wand.and.stars"
 					)
