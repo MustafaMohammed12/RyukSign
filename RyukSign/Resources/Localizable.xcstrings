@@ -138270,6 +138270,108 @@
           }
         }
       }
+    },
+    "Trust This App": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اوثق في البرنامج ده"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trust This App"
+          }
+        }
+      }
+    },
+    "Trusted Apps": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "البرامج الموثوقة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trusted Apps"
+          }
+        }
+      }
+    },
+    "No trusted apps yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لسه مفيش برامج موثوقة."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No trusted apps yet."
+          }
+        }
+      }
+    },
+    "Future installs of this app won't show the escape scan warning again. You can remove it in Settings, Escape Scan, Trusted Apps.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تثبيت البرنامج ده بعد كده مش هيطلع تحذير فحص الهروب تاني. تقدر تشيله من الإعدادات، Escape Scan، البرامج الموثوقة."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Future installs of this app won't show the escape scan warning again. You can remove it in Settings, Escape Scan, Trusted Apps."
+          }
+        }
+      }
+    },
+    "Trusted apps never show the escape scan warning when you sign or install them again. Swipe to remove one and it will be scanned and warned about again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "البرامج الموثوقة مش بيطلع لها تحذير فحص الهروب لما توقعها أو تثبتها تاني. اسحب عشان تشيل واحد وهيرجع يتفحص ويطلع له تحذير."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trusted apps never show the escape scan warning when you sign or install them again. Swipe to remove one and it will be scanned and warned about again."
+          }
+        }
+      }
+    },
+    "Trusted app, skipping the escape scan warning": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برنامج موثوق، بنعدي تحذير فحص الهروب"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trusted app, skipping the escape scan warning"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
