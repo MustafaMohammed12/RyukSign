@@ -276,8 +276,8 @@ struct BatchSignView: View {
 
 	private var _alreadySignedFooter: String {
 		mode.installs
-			? .localized("%lld selected apps are already signed. They install straight away unless you sign them again.", arguments: _alreadySigned.count)
-			: .localized("%lld selected apps are already signed. They are left untouched unless you sign them again.", arguments: _alreadySigned.count)
+			? String.localized("%lld selected apps are already signed. They install straight away unless you sign them again.", arguments: _alreadySigned.count)
+			: String.localized("%lld selected apps are already signed. They are left untouched unless you sign them again.", arguments: _alreadySigned.count)
 	}
 
 	private func _resolved(for app: AppInfoPresentable) -> Options {
@@ -364,15 +364,15 @@ struct BatchSignView: View {
 
 	private var _summaryTitle: String {
 		_appsToSign.isEmpty
-			? .localized("Install %lld Apps", arguments: apps.count)
-			: .localized("Sign %lld Apps", arguments: _appsToSign.count)
+			? String.localized("Install %lld Apps", arguments: apps.count)
+			: String.localized("Sign %lld Apps", arguments: _appsToSign.count)
 	}
 
 	private var _summaryCaption: String? {
 		guard _skipsSigning, !_appsToSign.isEmpty else { return nil }
 		return mode.installs
-			? .localized("%lld already signed, installing directly", arguments: _alreadySigned.count)
-			: .localized("%lld already signed, skipped", arguments: _alreadySigned.count)
+			? String.localized("%lld already signed, installing directly", arguments: _alreadySigned.count)
+			: String.localized("%lld already signed, skipped", arguments: _alreadySigned.count)
 	}
 
 	private func _start() {

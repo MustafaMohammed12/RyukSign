@@ -33,8 +33,8 @@ struct BatchProgressView: View {
 				} footer: {
 					if runner.held > 0 {
 						Text(verbatim: runner.isFinished
-							? .localized("Held apps contain code that can be used for sandbox escapes. Tap one to review it.")
-							: .localized("Held apps contain code that can be used for sandbox escapes. Review them when the batch is done."))
+							? String.localized("Held apps contain code that can be used for sandbox escapes. Tap one to review it.")
+							: String.localized("Held apps contain code that can be used for sandbox escapes. Review them when the batch is done."))
 					}
 				}
 			}
@@ -134,7 +134,7 @@ struct BatchProgressView: View {
 	private var _headline: String {
 		runner.isFinished
 			? _title
-			: .localized("%lld of %lld", arguments: runner.currentIndex + 1, runner.items.count)
+			: String.localized("%lld of %lld", arguments: runner.currentIndex + 1, runner.items.count)
 	}
 
 	private var _detail: String {
