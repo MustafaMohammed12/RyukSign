@@ -134,11 +134,11 @@ struct ReSignAppsView: View {
 
 				if cert.revoked {
 					Label(.localized("This certificate is revoked. Apps signed with it will not open."), systemImage: "xmark.octagon.fill")
-						.font(.footnote)
+						.font(.wasm(.footnote))
 						.foregroundStyle(.red)
 				} else if let expiration = cert.expiration, expiration < Date() {
 					Label(.localized("This certificate has expired. Apps signed with it will not open."), systemImage: "xmark.octagon.fill")
-						.font(.footnote)
+						.font(.wasm(.footnote))
 						.foregroundStyle(.red)
 				}
 			} else {
@@ -173,10 +173,10 @@ struct ReSignAppsView: View {
 		if !_mismatchedApps.isEmpty {
 			NBSection(.localized("Different Team")) {
 				Label(
-					String.localized("%lld selected apps are installed under a different team. iOS refuses to install over them with this certificate, and their data can't be moved automatically.", arguments: _mismatchedApps.count),
+					.localized("%lld selected apps are installed under a different team. iOS refuses to install over them with this certificate, and their data can't be moved automatically.", arguments: _mismatchedApps.count),
 					systemImage: "exclamationmark.triangle.fill"
 				)
-				.font(.footnote)
+				.font(.wasm(.footnote))
 				.foregroundStyle(.orange)
 
 				Picker(.localized("Different Team"), selection: $_installsAsCopy) {
@@ -220,7 +220,7 @@ struct ReSignAppsView: View {
 				}
 				.disabled(_selected.isEmpty)
 			}
-			.font(.subheadline)
+			.font(.wasm(.subheadline))
 			.buttonStyle(.borderless)
 
 			ForEach(_signedApps, id: \.uuid) { app in
@@ -238,7 +238,7 @@ struct ReSignAppsView: View {
 				_showConfirmation = true
 			} label: {
 				Text(_startTitle)
-					.font(.headline)
+					.font(.wasm(.headline))
 					.frame(maxWidth: .infinity)
 			}
 			.disabled(_selectedApps.isEmpty || _targetCert() == nil)
@@ -286,12 +286,12 @@ struct ReSignAppsView: View {
 
 				VStack(alignment: .leading, spacing: 2) {
 					Text(app.name ?? .localized("Unknown"))
-						.font(.headline)
+						.font(.wasm(.headline))
 						.foregroundStyle(.primary)
 						.lineLimit(1)
 
 					Text(app.identifier ?? .localized("Unknown"))
-						.font(.caption)
+						.font(.wasm(.caption))
 						.foregroundStyle(.secondary)
 						.lineLimit(1)
 
@@ -301,13 +301,13 @@ struct ReSignAppsView: View {
 
 				if _tweakCount(for: app) > 0 {
 					Label(_tweakCount(for: app).description, systemImage: "syringe")
-						.font(.caption)
+						.font(.wasm(.caption))
 						.foregroundStyle(.secondary)
 						.labelStyle(.titleAndIcon)
 				}
 
 				Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-					.font(.title3)
+					.font(.wasm(.title3))
 					.foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
 			}
 			.padding(.vertical, 2)
@@ -330,20 +330,20 @@ struct ReSignAppsView: View {
 				_badge(.localized("Already on this certificate"), color: .secondary)
 			} else {
 				Text(_certName(cert))
-					.font(.caption)
+					.font(.wasm(.caption))
 					.foregroundStyle(.secondary)
 					.lineLimit(1)
 			}
 		} else {
 			Text(.localized("Unknown certificate"))
-				.font(.caption)
+				.font(.wasm(.caption))
 				.foregroundStyle(.secondary)
 		}
 	}
 
 	private func _badge(_ title: String, color: Color) -> some View {
 		Text(title)
-			.font(.caption.weight(.medium))
+			.font(.wasm(.caption).weight(.medium))
 			.foregroundStyle(color)
 			.padding(.horizontal, 8)
 			.padding(.vertical, 3)

@@ -196,7 +196,7 @@ extension CertificatesView {
 				HStack(spacing: 10) {
 					Image(systemName: "stethoscope")
 					Text(.localized("Check Certificate Health"))
-						.font(.headline)
+						.font(.wasm(.headline))
 					Spacer()
 					Image(systemName: "chevron.right").foregroundStyle(.secondary)
 				}
@@ -209,7 +209,7 @@ extension CertificatesView {
 			.buttonStyle(.plain)
 			.disabled(selected == nil)
 			Text(.localized("Expiry, revocation (OCSP), team and entitlements of the selected certificate."))
-				.font(.footnote)
+				.font(.wasm(.footnote))
 				.foregroundStyle(.secondary)
 				.padding(.horizontal)
 		}
@@ -231,7 +231,7 @@ extension CertificatesView {
 						.fill(Color(uiColor: .quaternarySystemFill))
 				)
 			Text(.localized("Get notified only if a certificate is revoked. No expiry reminders."))
-				.font(.footnote)
+				.font(.wasm(.footnote))
 				.foregroundStyle(.secondary)
 				.padding(.horizontal)
 		}
