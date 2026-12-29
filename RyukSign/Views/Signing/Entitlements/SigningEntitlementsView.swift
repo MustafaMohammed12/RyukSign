@@ -24,7 +24,7 @@ struct SigningEntitlementsView: View {
 
 	// MARK: Body
 	var body: some View {
-		NBList(.localized("Entitlements")) {
+		NBList(String.localized("Entitlements")) {
 			if _manager.files.isEmpty {
 				Section {
 					Text(verbatim: .localized("No entitlements files yet"))
@@ -50,8 +50,8 @@ struct SigningEntitlementsView: View {
 				_creationActions
 			}
 		}
-		.alert(.localized("Rename"), isPresented: $_isRenamingPresenting, presenting: _fileToRename) { file in
-			TextField(.localized("Name"), text: $_newName)
+		.alert(String.localized("Rename"), isPresented: $_isRenamingPresenting, presenting: _fileToRename) { file in
+			TextField(String.localized("Name"), text: $_newName)
 			Button(String.localized("Cancel"), role: .cancel) {}
 			Button(String.localized("OK")) {
 				_manager.rename(file.id, to: _newName)
@@ -121,7 +121,7 @@ extension SigningEntitlementsView {
 				if let entry = _manager.addImported(name: url.deletingPathExtension().lastPathComponent, from: url) {
 					_select(entry, push: true)
 				} else {
-					Toast.error(.localized("Couldn't read entitlements from that file"))
+					Toast.error(String.localized("Couldn't read entitlements from that file"))
 				}
 			}
 		}

@@ -72,7 +72,7 @@ struct SigningEntitlementsEditorView: View {
 
 	// MARK: Body
 	var body: some View {
-		NBList(.localized("Entries")) {
+		NBList(String.localized("Entries")) {
 			ForEach(_keys, id: \.self) { key in
 				_row(for: key)
 			}
@@ -208,7 +208,7 @@ extension SigningEntitlementsEditorView {
 			_present(.array)
 		}
 		if !_otherFiles.isEmpty {
-			Menu(.localized("Merge From Library")) {
+			Menu(String.localized("Merge From Library")) {
 				ForEach(_otherFiles) { other in
 					Button(other.name) {
 						_merge(_manager.load(other))
@@ -262,7 +262,7 @@ extension SigningEntitlementsEditorView {
 
 	private func _importMerge(from url: URL) {
 		guard let dict = EntitlementsManager.parseEntitlements(from: url) else {
-			Toast.error(.localized("Couldn't read entitlements from that file"))
+			Toast.error(String.localized("Couldn't read entitlements from that file"))
 			return
 		}
 		_merge(dict)
