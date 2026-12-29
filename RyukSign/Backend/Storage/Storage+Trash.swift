@@ -23,7 +23,7 @@ extension Storage {
 		saveContext()
 		guard !context.hasChanges else {
 			context.rollback()
-			Toast.error(.localized("Couldn't delete. Try again."))
+			Toast.error(String.localized("Couldn't delete. Try again."))
 			return
 		}
 
