@@ -49,9 +49,4 @@ public struct NBButton: View {
 /// Inverted white/black clear glass for the small
 /// toolbar-style buttons — same ground + edge as the
 /// app's glass buttons, replacing the old grey fill.
-private extension View {
-	func nbGlass<S: Shape>(in shape: S) -> some View {
-		self.background { ZStack { shape.fill(.ultraThinMaterial); shape.fill(Color.white.opacity(0.55)) } }
-			.overlay(shape.strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.7))
-	}
-}
+private extension View { func nbGlass<S: Shape>(in shape: S) -> some View { self.background(.ultraThinMaterial, in: shape) } }
