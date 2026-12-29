@@ -38,6 +38,8 @@ extension WhatsNewItem {
 		WhatsNewItem(page: .appIcon, setting: "appIcon.aquaIcons", release: "6.0"),
 		WhatsNewItem(page: .appIcon, release: "6.0"),
 		WhatsNewItem(page: .selfUpdates, release: "6.0"),
+		WhatsNewItem(page: .downloads, setting: "downloads.glassSheet", release: "6.0"),
+		WhatsNewItem(page: .signingOptions, setting: "escape.trustedApps", release: "6.0"),
 		WhatsNewItem(page: .appearance, setting: "library.native", release: "5.9"),
 		WhatsNewItem(page: .certificates, setting: "certificates.revocationAlerts", release: "5.9"),
 		WhatsNewItem(page: .appUpdates, setting: "notifications.essentialOnly", release: "5.9"),
