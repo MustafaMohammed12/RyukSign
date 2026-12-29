@@ -164,9 +164,10 @@ private struct DownloadDisplayPreview: View {
 			if display == .floating {
 				VStack(alignment: .trailing, spacing: 8) {
 					_menuMock
+					// The face carries its own glass now,
+					// exactly as it floats over the app.
 					DownloadBubbleFace(state: .running(DownloadProgressSummary([Self._sample]), count: 1), size: size)
 						.frame(width: size, height: size)
-						.background { FloatingButtonBackground() }
 				}
 				.padding(.trailing, FloatingButtonStage.margin)
 				.padding(.bottom, _bottom)
