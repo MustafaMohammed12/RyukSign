@@ -67,8 +67,8 @@ struct StorageDetailView: View {
 			} header: {
 				if !_all.isEmpty {
 					Text(verbatim: _all.allSatisfy(\.isMeasured)
-						? .localized("%lld items · %@", arguments: _all.count, _total.formattedFileSize)
-						: .localized("%lld items", arguments: _all.count))
+						? String.localized("%lld items · %@", arguments: _all.count, _total.formattedFileSize)
+						: String.localized("%lld items", arguments: _all.count))
 				}
 			}
 		}
