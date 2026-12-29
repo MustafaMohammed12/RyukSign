@@ -35,8 +35,8 @@ struct SourceHealthView: View {
 	}
 
 	var body: some View {
-		NBList(.localized("Source Health")) {
-			NBSection(.localized("Summary")) {
+		NBList(String.localized("Source Health")) {
+			NBSection(String.localized("Summary")) {
 				HStack(spacing: 16) {
 					_summaryCount(_counts.working, .localized("Working"), .green)
 					_summaryCount(_counts.stale, .localized("Stale"), .orange)
@@ -56,7 +56,7 @@ struct SourceHealthView: View {
 				Text(verbatim: .localized("Force refresh bypasses the cache and re-downloads every catalog now. A source is stale when its last successful fetch is older than your refresh setting, and broken when it failed to load with no cached copy to show."))
 			}
 
-			NBSection(.localized("Sources")) {
+			NBSection(String.localized("Sources")) {
 				if _items.isEmpty {
 					Text(verbatim: .localized("No sources yet."))
 						.foregroundStyle(.secondary)
@@ -121,7 +121,7 @@ struct SourceHealthView: View {
 					Image(systemName: "arrow.clockwise")
 				}
 				.buttonStyle(.borderless)
-				.accessibilityLabel(.localized("Force Refresh"))
+				.accessibilityLabel(String.localized("Force Refresh"))
 			}
 		}
 		.contextMenu {
@@ -146,17 +146,17 @@ struct SourceHealthView: View {
 			parts.append(String(format: .localized("%d apps"), count))
 		}
 		if let fetched = item.lastFetched {
-			parts.append(.localized(
+			parts.append(String.localized(
 				"Updated %@",
 				arguments: RelativeDateTimeFormatter().localizedString(for: fetched, relativeTo: Date())
 			))
 		} else if item.status == .broken {
-			parts.append(.localized("Never loaded"))
+			parts.append(String.localized("Never loaded"))
 		} else if !SourceCache.isEnabled {
-			parts.append(.localized("Caching is off"))
+			parts.append(String.localized("Caching is off"))
 		}
 		if let newest = item.newestAppDate {
-			parts.append(.localized(
+			parts.append(String.localized(
 				"Newest app %@",
 				arguments: DateFormatter.localizedString(from: newest, dateStyle: .medium, timeStyle: .none)
 			))

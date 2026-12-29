@@ -22,8 +22,8 @@ struct UserAgentView: View {
 	@State private var _editing: AltSource?
 
 	var body: some View {
-		NBList(.localized("User-Agent")) {
-			NBSection(.localized("Default")) {
+		NBList(String.localized("User-Agent")) {
+			NBSection(String.localized("Default")) {
 				UserAgentText(value: UserAgentSettings.system)
 			}
 
@@ -35,7 +35,7 @@ struct UserAgentView: View {
 			)
 
 			if !_sources.isEmpty {
-				NBSection(.localized("Source Overrides")) {
+				NBSection(String.localized("Source Overrides")) {
 					ForEach(_sources) { source in
 						Button {
 							_editing = source

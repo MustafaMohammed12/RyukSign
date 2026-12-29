@@ -18,8 +18,8 @@ struct GitHubTokenView: View {
 	@Environment(\.openURL) private var _openURL
 
 	var body: some View {
-		NBList(.localized("GitHub Token")) {
-			NBSection(.localized("Token")) {
+		NBList(String.localized("GitHub Token")) {
+			NBSection(String.localized("Token")) {
 				if _saved {
 					LabeledContent {
 						Text(verbatim: .localized("Saved in Keychain"))
@@ -65,7 +65,7 @@ struct GitHubTokenView: View {
 				Text(verbatim: .localized("Optional. A token raises the GitHub limit from 60 to 5,000 requests/hour and unlocks private repositories as sources. It is stored only in this iPhone's Keychain and sent only to api.github.com."))
 			}
 
-			NBSection(.localized("Create a Token")) {
+			NBSection(String.localized("Create a Token")) {
 				Button {
 					_openURL(GitHubTokenStore.createTokenURL)
 				} label: {

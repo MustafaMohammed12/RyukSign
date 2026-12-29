@@ -56,7 +56,7 @@ struct UserAgentEditor: View {
 				Text(footer)
 			}
 		}
-		.alert(.localized("Change User-Agent?"), isPresented: $_isConfirming) {
+		.alert(String.localized("Change User-Agent?"), isPresented: $_isConfirming) {
 			Button(String.localized("I Know What I'm Doing"), role: .destructive) {
 				value = fallback
 			}
@@ -77,7 +77,7 @@ struct UserAgentOverrideSections: View {
 	var body: some View {
 		let inherited = UserAgentSettings.value(forSource: nil) ?? UserAgentSettings.system
 
-		NBSection(.localized("Current Default")) {
+		NBSection(String.localized("Current Default")) {
 			UserAgentText(value: inherited)
 		}
 

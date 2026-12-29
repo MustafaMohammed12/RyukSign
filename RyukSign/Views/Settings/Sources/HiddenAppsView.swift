@@ -49,7 +49,7 @@ struct HiddenAppsView: View {
 	}
 
 	var body: some View {
-		NBList(.localized("Hidden Apps")) {
+		NBList(String.localized("Hidden Apps")) {
 			ForEach(_sections) { section in
 				NBSection(section.title, secondary: "\(section.entries.count)") {
 					ForEach(section.entries) { entry in
@@ -96,7 +96,7 @@ struct HiddenAppsView: View {
 				}
 			}
 		}
-		.alert(.localized("Hide a Bundle ID"), isPresented: $_isAdding) {
+		.alert(String.localized("Hide a Bundle ID"), isPresented: $_isAdding) {
 			TextField("com.example.app", text: $_bundleID)
 				.textInputAutocapitalization(.never)
 				.autocorrectionDisabled()
