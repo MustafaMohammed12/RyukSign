@@ -31,6 +31,9 @@ struct AppearanceView: View {
 	@AppStorage(WasmHeroStyle.key)
 	private var _heroStyleRaw: String = WasmHeroStyle.fullBleed.rawValue
 
+	@AppStorage(WasmHeroArtworkStyle.key)
+	private var _heroArtworkStyleRaw: String = WasmHeroArtworkStyle.fullArtwork.rawValue
+
 	@AppStorage(LibraryRowStyle.key)
 	private var _libraryRowStyleRaw: String = LibraryRowStyle.clean.rawValue
 	private var _libraryRowStyle: LibraryRowStyle {
@@ -67,18 +70,19 @@ struct AppearanceView: View {
 			}
 
 			NBSection(.localized("Font")) {
-				HStack(spacing: 8) {
-					Text(.localized("App Font"))
-					NewTag(setting: "appFont")
-					Spacer()
-					Text((AppFont(rawValue: _appFontRaw) ?? .rounded).title)
-						.foregroundStyle(.secondary)
+				NavigationLink {
+					FontsView()
+				} label: {
+					HStack(spacing: 8) {
+						Text(.localized("App Font"))
+						NewTag(setting: "appFont")
+						NewTag(setting: "fonts.page")
+						Spacer()
+						Text((AppFont(rawValue: _appFontRaw) ?? .rounded).title)
+							.foregroundStyle(.secondary)
+					}
 				}
 				.settingsAnchor(.localized("App Font"))
-
-				_fontGroup(.localized("Design"), AppFont.allCases.filter { !$0.isArabicPreset && !$0.isEnglishPreset })
-				_fontGroup(.localized("Arabic Fonts"), AppFont.allCases.filter(\.isArabicPreset))
-				_fontGroup(.localized("English Fonts"), AppFont.allCases.filter(\.isEnglishPreset))
 			} footer: {
 				Text(.localized("Rounded is the default. The font applies across the whole app right away."))
 			}
@@ -97,6 +101,19 @@ struct AppearanceView: View {
 				.pickerStyle(.segmented)
 				.settingsAnchor(.localized("Hero Style"))
 
+				Picker(selection: $_heroArtworkStyleRaw) {
+					ForEach(WasmHeroArtworkStyle.allCases, id: \.rawValue) { style in
+						Text(style.title).tag(style.rawValue)
+					}
+				} label: {
+					HStack(spacing: 8) {
+						Text(.localized("Full Hero"))
+						NewTag(setting: "heroArtworkStyle")
+					}
+				}
+				.pickerStyle(.segmented)
+				.settingsAnchor(.localized("Full Hero"))
+
 				HStack(spacing: 12) {
 					if let image = _bgPreview {
 						Image(uiImage: image).resizable().scaledToFill()
@@ -106,7 +123,7 @@ struct AppearanceView: View {
 							.transition(.opacity)
 					} else {
 						Image(systemName: "photo.on.rectangle.angled")
-							.font(.title2).foregroundStyle(.secondary)
+							.font(.wasm(.title2)).foregroundStyle(.secondary)
 							.frame(width: 54, height: 54)
 					}
 					VStack(alignment: .leading, spacing: 2) {
@@ -115,20 +132,20 @@ struct AppearanceView: View {
 							NewTag(setting: "customBackground")
 						}
 						Text(.localized("Photo or image link behind Home"))
-							.font(.footnote).foregroundStyle(.secondary)
+							.font(.wasm(.footnote)).foregroundStyle(.secondary)
 						// Explicit load state: busy / applied /
 						// failed (stored but unreadable — used to
 						// claim "applied" over a placeholder) /
 						// none.
 						if _bgBusy {
 							Label(.localized("Applying…"), systemImage: "arrow.triangle.2.circlepath")
-								.font(.footnote).foregroundStyle(.secondary)
+								.font(.wasm(.footnote)).foregroundStyle(.secondary)
 						} else if _bgPreview != nil || (_bgPath.isEmpty && !_bgURL.isEmpty) {
 							Label(.localized("Background applied"), systemImage: "checkmark.circle.fill")
-								.font(.footnote).foregroundStyle(.green)
+								.font(.wasm(.footnote)).foregroundStyle(.green)
 						} else if !_bgPath.isEmpty {
 							Label(.localized("Couldn't load the saved background"), systemImage: "exclamationmark.triangle.fill")
-								.font(.footnote).foregroundStyle(.orange)
+								.font(.wasm(.footnote)).foregroundStyle(.orange)
 						}
 					}
 					Spacer()
@@ -196,7 +213,7 @@ struct AppearanceView: View {
 				} label: {
 					HStack(spacing: 8) {
 						Text(.localized("Library Rows"))
-						NewTag(setting: "library.native")
+						NewTag(setting: "library.clean")
 					}
 				}
 				.pickerStyle(.segmented)
@@ -288,7 +305,7 @@ struct AppearanceView: View {
 				.frame(width: 52, height: 52)
 			VStack(alignment: .leading, spacing: 5) {
 				Text(verbatim: "WasmSign")
-					.font(.system(.body, design: .rounded).weight(.semibold))
+					.font(.wasm(.body).weight(.semibold))
 					.lineLimit(1)
 				if _libraryRowStyle == .chips {
 					HStack(spacing: 5) {
@@ -298,14 +315,14 @@ struct AppearanceView: View {
 					.environment(\.layoutDirection, .leftToRight)
 				} else {
 					Text(verbatim: "v5.8 · 72 MB")
-						.font(.footnote).foregroundStyle(.secondary)
+						.font(.wasm(.footnote)).foregroundStyle(.secondary)
 						.lineLimit(1)
 						.environment(\.layoutDirection, .leftToRight)
 				}
 			}
 			Spacer()
 			Text(.localized("OPEN"))
-				.font(.headline.bold())
+				.font(.wasm(.headline).bold())
 				.foregroundStyle(Color.wasmAction)
 				.lineLimit(1)
 				.padding(.horizontal, 14)
@@ -319,35 +336,6 @@ struct AppearanceView: View {
 		)
 		.animation(.easeInOut(duration: 0.25), value: _libraryRowStyleRaw)
 		.accessibilityHidden(true)
-	}
-
-	@ViewBuilder
-	private func _fontGroup(_ title: String, _ fonts: [AppFont]) -> some View {
-		Text(title).font(.footnote).foregroundStyle(.secondary)
-		ForEach(fonts, id: \.rawValue) { font in
-			Button {
-				_appFontRaw = font.rawValue
-			} label: {
-				HStack(spacing: 12) {
-					VStack(alignment: .leading, spacing: 2) {
-						Text(verbatim: font.title)
-							.font(font.font(size: 17, weight: .semibold))
-							.foregroundStyle(.primary)
-						Text(verbatim: "WasmSign \u{2022} \u{0648}\u{0633}\u{0645} 123")
-							.font(font.font(size: 15))
-							.foregroundStyle(.secondary)
-					}
-					Spacer()
-					if font.rawValue == _appFontRaw {
-						Image(systemName: "checkmark.circle.fill")
-							.foregroundStyle(Color.accentColor)
-					}
-				}
-				.contentShape(Rectangle())
-			}
-			.buttonStyle(.plain)
-			.accessibilityAddTraits(font.rawValue == _appFontRaw ? [.isSelected] : [])
-		}
 	}
 
 }

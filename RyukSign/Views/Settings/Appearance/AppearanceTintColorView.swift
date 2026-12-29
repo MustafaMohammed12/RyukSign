@@ -44,7 +44,7 @@ struct AppearanceTintColorView: View {
 							)
 
 						Text(String.localized(option.name))
-							.font(.subheadline)
+							.font(.wasm(.subheadline))
 							.foregroundColor(.secondary)
 					}
 					.frame(width: 120, height: 100)
