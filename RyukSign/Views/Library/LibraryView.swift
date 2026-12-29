@@ -573,7 +573,7 @@ struct LibraryView: View {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "arrow.up.arrow.down")
-                Text(.localized("Sorted by %@", arguments: _sortLabel))
+                Text(verbatim: .localized("Sorted by %@", arguments: _sortLabel))
                     .lineLimit(1)
                 Image(systemName: "chevron.down").font(.wasm(.caption2))
                 Spacer()
@@ -637,7 +637,7 @@ struct LibraryView: View {
                 _selectedScope = .all
             }
         } label: {
-            Text(.localized("Show All"))
+            Text(verbatim: .localized("Show All"))
                 .font(.wasm(.headline))
                 .foregroundStyle(Color.wasmAction)
                 .padding(.horizontal, 22)
@@ -652,9 +652,9 @@ struct LibraryView: View {
             Image(systemName: "w.square.fill")
                 .font(.wasm(size: 64))
                 .foregroundStyle(Color.accentColor)
-            Text(.localized("No Apps"))
+            Text(verbatim: .localized("No Apps"))
                 .font(.wasm(.title2).bold())
-            Text(.localized("Get started by importing your first IPA file."))
+            Text(verbatim: .localized("Get started by importing your first IPA file."))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             Menu {
