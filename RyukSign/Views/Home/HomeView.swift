@@ -991,7 +991,7 @@ struct HomeView: View {
 					await _sourcesVM.fetchSources(sources, refresh: true)
 				}
 			}
-			.accessibilityAction(named: Text(.localized("Refresh"))) {
+			.accessibilityAction(named: Text(verbatim: .localized("Refresh"))) {
 				let sources = Array(_sources)
 				_pullRefresh.forceRefresh {
 					await _sourcesVM.fetchSources(sources, refresh: true)
@@ -1090,7 +1090,7 @@ struct HomeView: View {
 					.font(.wasm(.title2))
 					.foregroundStyle(Color.primary)
 				VStack(alignment: .leading, spacing: 2) {
-					Text(.localized("WasmSign Update Available"))
+					Text(verbatim: .localized("WasmSign Update Available"))
 						.font(.wasm(.subheadline).bold())
 						.foregroundStyle(.primary)
 					Text(update.version + (update.publishedAt.map { " · " + $0.formatted(date: .abbreviated, time: .shortened) } ?? ""))
@@ -1099,7 +1099,7 @@ struct HomeView: View {
 						.lineLimit(1)
 				}
 				Spacer()
-				Text(.localized("View"))
+				Text(verbatim: .localized("View"))
 					.font(.wasm(.subheadline).bold())
 			}
 			.padding(14)
@@ -1190,7 +1190,7 @@ struct HomeView: View {
 			HStack(spacing: 9) {
 				ForEach(["For You", "Updates", "GitHub", "Telegram"], id: \.self) { f in
 					Button { _filter = f; TelegramHaptics.tap() } label: {
-						Text(.localized(f)).font(.wasm(.subheadline).weight(.semibold))
+						Text(verbatim: .localized(f)).font(.wasm(.subheadline).weight(.semibold))
 							.padding(.horizontal, 18).frame(minHeight: 40)
 							.wasmGlassButton(corner: 15, emphasized: _filter == f)
 							.foregroundStyle(Color.wasmAction)
@@ -1221,7 +1221,7 @@ struct HomeView: View {
 				HStack(spacing: 16) {
 					_certificateRing(cert: cert, days: days, status: status)
 					VStack(alignment: .leading, spacing: 3) {
-						Text(.localized("Certificate").uppercased())
+						Text(verbatim: .localized("Certificate").uppercased())
 							.font(.wasm(.caption2).weight(.bold))
 							.foregroundStyle(status.color)
 							.kerning(1.1)
@@ -1327,7 +1327,7 @@ struct HomeView: View {
 				VStack(spacing: -2) {
 					Text("\(days)")
 						.font(.wasm(size: 21, weight: .bold))
-					Text(.localized("days"))
+					Text(verbatim: .localized("days"))
 						.font(.wasm(.caption2).weight(.semibold))
 						.foregroundStyle(.secondary)
 				}
@@ -2422,7 +2422,7 @@ struct HomeView: View {
 											entries: _visible(
 												_sections.topRows.first { $0.sourceKey == row.sourceKey }?.apps ?? row.apps))
 							} label: {
-								Text(.localized("See All"))
+								Text(verbatim: .localized("See All"))
 									.font(.wasm(.subheadline).weight(.semibold))
 							}
 						}
@@ -2643,7 +2643,7 @@ struct HomeView: View {
 				NavigationLink {
 					_categoriesAllPage
 				} label: {
-					Text(.localized("See All"))
+					Text(verbatim: .localized("See All"))
 						.font(.wasm(.subheadline).weight(.semibold))
 				}
 			}
@@ -2926,7 +2926,7 @@ struct HomeView: View {
 					NavigationLink {
 						seeAll
 					} label: {
-						Text(.localized("See All"))
+						Text(verbatim: .localized("See All"))
 							.font(.wasm(.subheadline).weight(.semibold))
 					}
 				}
@@ -3096,8 +3096,8 @@ struct HomeView: View {
 		VStack(spacing: 10) {
 			Image(systemName: "square.stack.3d.up.slash")
 				.font(.wasm(.largeTitle)).foregroundStyle(.secondary)
-			Text(.localized("No sources yet")).font(.wasm(.headline))
-			Text(.localized("Add a source and its apps, news and releases will fill this page."))
+			Text(verbatim: .localized("No sources yet")).font(.wasm(.headline))
+			Text(verbatim: .localized("Add a source and its apps, news and releases will fill this page."))
 				.font(.wasm(.subheadline)).foregroundStyle(.secondary)
 				.multilineTextAlignment(.center)
 			Button(.localized("Go to Sources")) {
@@ -3150,7 +3150,7 @@ private struct HomeTelegramContent: View {
 					Image(systemName: "paperplane.circle.fill")
 						.font(.wasm(.largeTitle)).foregroundStyle(.blue)
 					VStack(alignment: .leading, spacing: 2) {
-						Text(.localized("IPAs from Telegram")).font(.wasm(.headline))
+						Text(verbatim: .localized("IPAs from Telegram")).font(.wasm(.headline))
 						Text(_telegram.isRestoring
 							 ? .localized("Loading channels…")
 							 : _telegram.isConnected
@@ -3241,9 +3241,9 @@ struct EditHomeView: View {
 						_prefs.moveSections(from: source, to: destination)
 					}
 				} header: {
-					Text(.localized("Sections"))
+					Text(verbatim: .localized("Sections"))
 				} footer: {
-					Text(.localized("Drag to reorder. Turn a section off to hide it from Home."))
+					Text(verbatim: .localized("Drag to reorder. Turn a section off to hide it from Home."))
 				}
 
 				if !_prefs.hiddenApps.isEmpty {
@@ -3254,7 +3254,7 @@ struct EditHomeView: View {
 							}
 						}
 					} header: {
-						Text(.localized("Hidden Apps"))
+						Text(verbatim: .localized("Hidden Apps"))
 					}
 				}
 				if !_prefs.hiddenSources.isEmpty {
@@ -3265,7 +3265,7 @@ struct EditHomeView: View {
 							}
 						}
 					} header: {
-						Text(.localized("Hidden Sources"))
+						Text(verbatim: .localized("Hidden Sources"))
 					}
 				}
 				if !_prefs.hiddenChannels.isEmpty {
@@ -3277,7 +3277,7 @@ struct EditHomeView: View {
 							}
 						}
 					} header: {
-						Text(.localized("Hidden Channels"))
+						Text(verbatim: .localized("Hidden Channels"))
 					}
 				}
 
@@ -3322,7 +3322,7 @@ private struct HomeDownloadingSection: View {
 		if !active.isEmpty {
 			VStack(alignment: .leading, spacing: 12) {
 				Divider()
-				Text(.localized("Downloading")).font(.wasm(.title2).weight(.bold))
+				Text(verbatim: .localized("Downloading")).font(.wasm(.title2).weight(.bold))
 				ForEach(active) { d in
 					Button { TabSelectionObserver.shared.selectedTab = .downloads } label: {
 						HStack(spacing: 12) {
@@ -3548,9 +3548,9 @@ struct WasmProfileEditorView: View {
 							.onSubmit { _name = WasmProfileStore.displayName }
 					}
 				} header: {
-					Text(.localized("Profile Name"))
+					Text(verbatim: .localized("Profile Name"))
 				} footer: {
-					Text(.localized("Shown with your profile picture in Settings and on Home."))
+					Text(verbatim: .localized("Shown with your profile picture in Settings and on Home."))
 				}
 
 				Section {
@@ -3560,7 +3560,7 @@ struct WasmProfileEditorView: View {
 						Label(.localized("Choose from Photos"), systemImage: "photo.on.rectangle")
 					}
 				} footer: {
-					Text(.localized("Your picture is stored on this device and shown next to the notifications bell on Home."))
+					Text(verbatim: .localized("Your picture is stored on this device and shown next to the notifications bell on Home."))
 				}
 
 				Section {
@@ -3586,9 +3586,9 @@ struct WasmProfileEditorView: View {
 					}
 					.disabled(_link.trimmingCharacters(in: .whitespaces).isEmpty || _isDownloading)
 				} header: {
-					Text(.localized("Image Link"))
+					Text(verbatim: .localized("Image Link"))
 				} footer: {
-					Text(.localized("The image is downloaded once and cached on this device."))
+					Text(verbatim: .localized("The image is downloaded once and cached on this device."))
 				}
 
 				if WasmProfileStore.hasImage {
@@ -3629,7 +3629,7 @@ struct WasmProfileEditorView: View {
 			.alert(.localized("Couldn't load that image"), isPresented: $_showError) {
 				Button(.localized("OK"), role: .cancel) {}
 			} message: {
-				Text(.localized("Check the link points straight to an image and try again."))
+				Text(verbatim: .localized("Check the link points straight to an image and try again."))
 			}
 		}
 		.presentationDetents([.medium, .large])
