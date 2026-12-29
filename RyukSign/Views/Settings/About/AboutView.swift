@@ -44,7 +44,7 @@ struct AboutView: View {
 						.foregroundStyle(Color.accentColor)
 
 					HStack(spacing: 4) {
-						Text(.localized("Version"))
+						Text(verbatim: .localized("Version"))
 						Text(Bundle.main.version)
 					}
 					.font(.wasm(.footnote))
@@ -71,7 +71,7 @@ struct AboutView: View {
 					UIApplication.open(_upstreamURL)
 				}
 			} footer: {
-				Text(.localized("WasmSign is free software under the GPL-3.0 license, a fork of RyukSign by Ryuk, derived from Feather by claration. The complete corresponding source is available at the Source Code link above."))
+				Text(verbatim: .localized("WasmSign is free software under the GPL-3.0 license, a fork of RyukSign by Ryuk, derived from Feather by claration. The complete corresponding source is available at the Source Code link above."))
 			}
 		}
 	}
