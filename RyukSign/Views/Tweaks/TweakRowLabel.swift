@@ -25,12 +25,12 @@ struct TweakRowLabel: View {
 	}
 
 	private var _status: (title: String, systemImage: String)? {
-		guard tweak.isEnabled else { return (.localized("Disabled"), "pause.circle.fill") }
+		guard tweak.isEnabled else { return (String.localized("Disabled"), "pause.circle.fill") }
 		let count = tweak.autoInjectBundleIds.count
 		if tweak.injectByDefault {
 			return (count == 0 ? .localized("Every app") : .localized("Every app except %lld", arguments: count), "bolt.circle.fill")
 		}
-		return count == 0 ? nil : (.localized("%lld Apps", arguments: count), "bolt.circle.fill")
+		return count == 0 ? nil : (String.localized("%lld Apps", arguments: count), "bolt.circle.fill")
 	}
 
 	var body: some View {

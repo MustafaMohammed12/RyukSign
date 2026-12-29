@@ -62,7 +62,7 @@ struct TweakFolderView: View {
 				)
 			} else {
 				TweakList {
-					NBSection(.localized("Tweaks"), secondary: "\(_tweaks.count)") {
+					NBSection(String.localized("Tweaks"), secondary: "\(_tweaks.count)") {
 						ForEach(_tweaks) { _row($0) }
 						if _tweaks.isEmpty {
 							Text(verbatim: .localized("No matches."))
@@ -78,8 +78,8 @@ struct TweakFolderView: View {
 		.toolbar { _toolbar }
 		.selectionActionBar(isActive: _isEditing, actions: _selectionActions)
 		.sheet(item: $_sheet) { sheet in _sheetView(sheet) }
-		.alert(.localized("Rename Folder"), isPresented: $_isRenaming) {
-			TextField(.localized("Folder Name"), text: $_renameText)
+		.alert(String.localized("Rename Folder"), isPresented: $_isRenaming) {
+			TextField(String.localized("Folder Name"), text: $_renameText)
 			Button(String.localized("Cancel"), role: .cancel) {}
 			Button(String.localized("Save")) { manager.renameFolder(folderId, to: _renameText) }
 		}
@@ -108,7 +108,7 @@ struct TweakFolderView: View {
 					if manager.tweakCount(inFolder: folderId) > 0 {
 						Button(String.localized("Select")) { _isEditing = true }
 					}
-					Picker(.localized("Sort By"), selection: $_sortRaw) {
+					Picker(String.localized("Sort By"), selection: $_sortRaw) {
 						ForEach(ItemSortOption.allCases) { option in
 							Label(option.label, systemImage: option.systemImage).tag(option.rawValue)
 						}
@@ -180,12 +180,12 @@ struct TweakFolderView: View {
 			},
 			SelectionBarAction(title: .localized("Share"), systemImage: "square.and.arrow.up", enabled: !_selection.isEmpty) {
 				let urls = manager.exportableURLs(forTweakIds: _selection)
-				if urls.isEmpty { Toast.error(.localized("Couldn't prepare the files"), duration: .long) }
+				if urls.isEmpty { Toast.error(String.localized("Couldn't prepare the files"), duration: .long) }
 				else { UIActivityViewController.show(activityItems: urls) }
 			},
 			SelectionBarAction(title: .localized("Save"), systemImage: "arrow.down.doc", enabled: !_selection.isEmpty) {
 				let urls = manager.exportableURLs(forTweakIds: _selection)
-				if urls.isEmpty { Toast.error(.localized("Couldn't prepare the files"), duration: .long) }
+				if urls.isEmpty { Toast.error(String.localized("Couldn't prepare the files"), duration: .long) }
 				else { DocumentPicker.export(urls) }
 			},
 			SelectionBarAction(title: .localized("Delete"), systemImage: "trash", role: .destructive, enabled: !_selection.isEmpty) {
@@ -202,7 +202,7 @@ struct TweakFolderView: View {
 	private func _exportable(_ tweak: ManagedTweak) -> URL? {
 		guard let version = tweak.activeVersion,
 			  let url = manager.exportableURL(for: tweak, version: version) else {
-			Toast.error(.localized("Couldn't prepare the file"), duration: .long)
+			Toast.error(String.localized("Couldn't prepare the file"), duration: .long)
 			return nil
 		}
 		return url
@@ -220,14 +220,14 @@ struct TweakFolderView: View {
 
 	private func _shareFolder() {
 		guard let url = manager.exportFolder(folderId) else {
-			Toast.error(.localized("This folder is empty"), duration: .long); return
+			Toast.error(String.localized("This folder is empty"), duration: .long); return
 		}
 		UIActivityViewController.show(activityItems: [url])
 	}
 
 	private func _saveFolder() {
 		guard let url = manager.exportFolder(folderId) else {
-			Toast.error(.localized("This folder is empty"), duration: .long); return
+			Toast.error(String.localized("This folder is empty"), duration: .long); return
 		}
 		DocumentPicker.export([url])
 	}

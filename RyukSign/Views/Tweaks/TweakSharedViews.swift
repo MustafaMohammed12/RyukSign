@@ -210,8 +210,8 @@ struct TweakFolderPickerView: View {
 	@State private var _newFolderName = ""
 
 	var body: some View {
-		NBNavigationView(.localized("Move to Folder")) {
-			NBList(.localized("Move to Folder")) {
+		NBNavigationView(String.localized("Move to Folder")) {
+			NBList(String.localized("Move to Folder")) {
 				Section {
 					_pickRow(title: .localized("Uncategorized"), systemImage: "tray", folderId: nil)
 					ForEach(manager.folders) { folder in
@@ -228,8 +228,8 @@ struct TweakFolderPickerView: View {
 				}
 			}
 			.toolbar { NBToolbarButton(role: .close) }
-			.alert(.localized("New Folder"), isPresented: $_showNewFolder) {
-				TextField(.localized("Folder Name"), text: $_newFolderName)
+			.alert(String.localized("New Folder"), isPresented: $_showNewFolder) {
+				TextField(String.localized("Folder Name"), text: $_newFolderName)
 				Button(String.localized("Cancel"), role: .cancel) {}
 				Button(String.localized("Create")) {
 					let folder = manager.addFolder(name: _newFolderName)

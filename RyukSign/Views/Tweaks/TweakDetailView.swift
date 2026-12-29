@@ -56,7 +56,7 @@ struct TweakDetailView: View {
 		DocumentPicker.open([.dylib, .deb], multiple: true, folder: .tweaks) { urls in
 			let next = (manager.tweak(tweakId)?.versions.count ?? 0) + 1
 			if manager.addVersion(to: tweakId, fromFiles: urls, label: "v\(next)") != nil {
-				Toast.success(.localized("Version added"), systemImage: "plus.circle.fill")
+				Toast.success(String.localized("Version added"), systemImage: "plus.circle.fill")
 			}
 		}
 	}
@@ -66,7 +66,7 @@ struct TweakDetailView: View {
 			guard let versionId = manager.tweak(tweakId)?.activeVersion?.id else { return }
 			let added = manager.addComponents(to: tweakId, versionId: versionId, fromFiles: urls)
 			if !added.isEmpty {
-				Toast.success(.localized("Added %lld files", arguments: added.count), systemImage: "plus.circle.fill")
+				Toast.success(String.localized("Added %lld files", arguments: added.count), systemImage: "plus.circle.fill")
 			}
 		}
 	}
@@ -78,7 +78,7 @@ struct TweakDetailView: View {
 			let tweak = manager.tweak(tweakId),
 			let url = manager.exportableURL(for: tweak, version: version)
 		else {
-			Toast.error(.localized("Couldn't prepare the file"), duration: .long)
+			Toast.error(String.localized("Couldn't prepare the file"), duration: .long)
 			return nil
 		}
 		return url
@@ -104,13 +104,13 @@ struct TweakDetailView: View {
 extension TweakDetailView {
 	@ViewBuilder
 	private func _infoSection(_ tweak: ManagedTweak) -> some View {
-		NBSection(.localized("Info")) {
-			TextField(.localized("Name"), text: Binding(
+		NBSection(String.localized("Info")) {
+			TextField(String.localized("Name"), text: Binding(
 				get: { tweak.name },
 				set: { v in manager.mutate(tweakId) { $0.name = v } }
 			))
 
-			TextField(.localized("Notes"), text: Binding(
+			TextField(String.localized("Notes"), text: Binding(
 				get: { tweak.notes ?? "" },
 				set: { v in manager.mutate(tweakId) { $0.notes = v.isEmpty ? nil : v } }
 			), axis: .vertical)
@@ -126,7 +126,7 @@ extension TweakDetailView {
 
 	@ViewBuilder
 	private func _versionsSection(_ tweak: ManagedTweak) -> some View {
-		NBSection(.localized("Versions"), secondary: "\(tweak.versions.count)") {
+		NBSection(String.localized("Versions"), secondary: "\(tweak.versions.count)") {
 			if tweak.versions.isEmpty {
 				Text(verbatim: .localized("No versions."))
 					.font(.wasm(.footnote))
@@ -207,7 +207,7 @@ extension TweakDetailView {
 	@ViewBuilder
 	private func _filesSection(_ tweak: ManagedTweak) -> some View {
 		if let version = tweak.activeVersion {
-			NBSection(.localized("Files"), secondary: "\(version.components.count)") {
+			NBSection(String.localized("Files"), secondary: "\(version.components.count)") {
 				ForEach(version.components) { component in
 					_componentRow(tweak: tweak, version: version, component: component)
 				}
@@ -323,7 +323,7 @@ extension TweakDetailView {
 
 	@ViewBuilder
 	private func _autoInjectSection(_ tweak: ManagedTweak) -> some View {
-		NBSection(.localized("Auto-Inject")) {
+		NBSection(String.localized("Auto-Inject")) {
 			Toggle(isOn: Binding(
 				get: { tweak.injectByDefault },
 				set: { v in manager.mutate(tweakId) { $0.injectByDefault = v } }
@@ -347,7 +347,7 @@ extension TweakDetailView {
 			}
 
 			HStack {
-				TextField(.localized("com.example.app"), text: $_newBundleId)
+				TextField(String.localized("com.example.app"), text: $_newBundleId)
 					.textInputAutocapitalization(.never)
 					.autocorrectionDisabled()
 				Button {
@@ -373,7 +373,7 @@ extension TweakDetailView {
 
 	@ViewBuilder
 	private func _injectionSettingsSection(_ tweak: ManagedTweak) -> some View {
-		NBSection(.localized("Default Injection Settings")) {
+		NBSection(String.localized("Default Injection Settings")) {
 			TweakConfigFields(
 				config: Binding(
 					get: { tweak.config },

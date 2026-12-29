@@ -13,7 +13,7 @@ import NimbleExtensions
 // MARK: - Tab wrapper
 struct TweaksView: View {
 	var body: some View {
-		NBNavigationView(.localized("Tweaks")) {
+		NBNavigationView(String.localized("Tweaks")) {
 			TweakLibraryList()
 		}
 	}
@@ -155,7 +155,7 @@ struct TweakLibraryList: View {
 	private var _alertButtons: some View {
 		switch _alert {
 		case .newFolder, .renameFolder:
-			TextField(.localized("Folder Name"), text: $_folderNameField)
+			TextField(String.localized("Folder Name"), text: $_folderNameField)
 			Button(String.localized("Cancel"), role: .cancel) {}
 			Button(String.localized("Save")) { _commitFolderAlert() }
 		case .confirmImport(let urls):
@@ -189,7 +189,7 @@ struct TweakLibraryList: View {
 			TweakFolderPickerView(currentFolderId: nil) { target in
 				manager.moveTweaks(ids, toFolder: target)
 				if let folder = manager.folder(target) {
-					Toast.success(.localized("Moved %lld to %@", arguments: ids.count, folder.name), systemImage: "folder.fill")
+					Toast.success(String.localized("Moved %lld to %@", arguments: ids.count, folder.name), systemImage: "folder.fill")
 				}
 				_isEditing = false
 				_selection.removeAll()
@@ -233,7 +233,7 @@ struct TweakLibraryList: View {
 				_show(.move(addedIds))
 			}
 		} else {
-			Toast.error(.localized("Couldn't import tweak"), duration: .sticky)
+			Toast.error(String.localized("Couldn't import tweak"), duration: .sticky)
 		}
 	}
 
@@ -268,13 +268,13 @@ struct TweakLibraryList: View {
 
 	private func _shareSelection() {
 		let urls = manager.exportableURLs(forTweakIds: _selection)
-		guard !urls.isEmpty else { Toast.error(.localized("Couldn't prepare the files"), duration: .long); return }
+		guard !urls.isEmpty else { Toast.error(String.localized("Couldn't prepare the files"), duration: .long); return }
 		UIActivityViewController.show(activityItems: urls)
 	}
 
 	private func _saveSelection() {
 		let urls = manager.exportableURLs(forTweakIds: _selection)
-		guard !urls.isEmpty else { Toast.error(.localized("Couldn't prepare the files"), duration: .long); return }
+		guard !urls.isEmpty else { Toast.error(String.localized("Couldn't prepare the files"), duration: .long); return }
 		DocumentPicker.export(urls)
 	}
 }
@@ -324,7 +324,7 @@ extension TweakLibraryList {
 			}
 			ToolbarItem(placement: .topBarTrailing) {
 				Menu {
-					Picker(.localized("Sort By"), selection: $_sortRaw) {
+					Picker(String.localized("Sort By"), selection: $_sortRaw) {
 						ForEach(ItemSortOption.allCases) { option in
 							Label(option.label, systemImage: option.systemImage).tag(option.rawValue)
 						}
@@ -348,11 +348,11 @@ extension TweakLibraryList {
 
 	private func _exportable(_ tweak: ManagedTweak) -> URL? {
 		guard let version = tweak.activeVersion else {
-			Toast.error(.localized("This tweak has no versions"), duration: .long)
+			Toast.error(String.localized("This tweak has no versions"), duration: .long)
 			return nil
 		}
 		guard let url = manager.exportableURL(for: tweak, version: version) else {
-			Toast.error(.localized("Couldn't prepare the file"), duration: .long)
+			Toast.error(String.localized("Couldn't prepare the file"), duration: .long)
 			return nil
 		}
 		return url
@@ -372,7 +372,7 @@ extension TweakLibraryList {
 
 	private func _folderExportURL(_ folderId: UUID) -> URL? {
 		guard let url = manager.exportFolder(folderId) else {
-			Toast.error(.localized("This folder is empty"), duration: .long)
+			Toast.error(String.localized("This folder is empty"), duration: .long)
 			return nil
 		}
 		return url
@@ -435,7 +435,7 @@ extension TweakLibraryList {
 	@ViewBuilder
 	var _listContent: some View {
 		if _isSearching {
-			NBSection(.localized("Results"), secondary: "\(_allFiltered.count)") {
+			NBSection(String.localized("Results"), secondary: "\(_allFiltered.count)") {
 				ForEach(_allFiltered) { _row(for: $0) }
 				if _allFiltered.isEmpty {
 					Text(verbatim: .localized("No matches."))
@@ -457,7 +457,7 @@ extension TweakLibraryList {
 			}
 
 			if !_autoTweaks.isEmpty {
-				NBSection(.localized("Auto-Inject"), secondary: "\(_autoTweaks.count)") {
+				NBSection(String.localized("Auto-Inject"), secondary: "\(_autoTweaks.count)") {
 					ForEach(_autoTweaks) { _row(for: $0) }
 				} footer: {
 					Text(verbatim: .localized("These inject automatically when you sign matching apps."))
@@ -467,12 +467,12 @@ extension TweakLibraryList {
 
 			if _hasGroups {
 				if !_uncategorized.isEmpty {
-					NBSection(.localized("Other"), secondary: "\(_uncategorized.count)") {
+					NBSection(String.localized("Other"), secondary: "\(_uncategorized.count)") {
 						ForEach(_uncategorized) { _row(for: $0) }
 					}
 				}
 			} else {
-				NBSection(.localized("Library"), secondary: "\(_uncategorized.count)") {
+				NBSection(String.localized("Library"), secondary: "\(_uncategorized.count)") {
 					ForEach(_uncategorized) { _row(for: $0) }
 				} footer: {
 					Text(verbatim: .localized("Tap a tweak to choose when and where it injects."))

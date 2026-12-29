@@ -24,7 +24,7 @@ struct TweakInjectConfigView: View {
 	// MARK: Body
 	var body: some View {
 		NBList(spec.displayName) {
-			NBSection(.localized("Injection")) {
+			NBSection(String.localized("Injection")) {
 				Toggle(isOn: $spec.enabled) {
 					Label(String.localized("Inject This Tweak"), systemImage: "syringe")
 				}
