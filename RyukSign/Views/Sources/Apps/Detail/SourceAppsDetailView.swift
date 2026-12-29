@@ -180,7 +180,7 @@ struct SourceAppsDetailView: View {
 									ViewThatFits(in: .horizontal) {
 										HStack(spacing: 4) {
 											Image(systemName: "bag")
-											Text(.localized("App Store"))
+											Text(verbatim: .localized("App Store"))
 												.lineLimit(1)
 										}
 										Image(systemName: "bag")
@@ -232,7 +232,7 @@ struct SourceAppsDetailView: View {
                                     .navigationTitle(.localized("Version History"))
                                     .navigationBarTitleDisplayMode(.large)
                             ) {
-                                Text(.localized("Version History"))
+                                Text(verbatim: .localized("Version History"))
                             }
                         }
 					}
@@ -290,7 +290,7 @@ struct SourceAppsDetailView: View {
 										.font(.wasm(.subheadline))
 										.foregroundStyle(.secondary)
 								}
-								Text(.localized("From the App Store listing"))
+								Text(verbatim: .localized("From the App Store listing"))
 									.font(.wasm(.caption))
 									.foregroundStyle(.secondary)
 							}
@@ -370,7 +370,7 @@ struct SourceAppsDetailView: View {
 								HStack {
 									Image(systemName: "bag")
 										.foregroundColor(.accentColor)
-									Text(.localized("View on App Store"))
+									Text(verbatim: .localized("View on App Store"))
 										.foregroundColor(.primary)
 									Spacer()
 									Image(systemName: "arrow.up.right")
@@ -637,7 +637,7 @@ extension SourceAppsDetailView {
 	private var _compatibilityRow: some View {
 		let deviceVersion = UIDevice.current.systemVersion
 		HStack {
-			Text(.localized("Compatibility"))
+			Text(verbatim: .localized("Compatibility"))
 				.foregroundStyle(.secondary)
 			Spacer()
 			if let minimum = _minimumOSVersion {
