@@ -86,7 +86,7 @@ struct DownloadsSettingsView: View {
 				if _size != DownloadBubble.defaultSize {
 					Button { withAnimation(.smooth) { _size = DownloadBubble.defaultSize } } label: {
 						Image(systemName: "arrow.counterclockwise")
-							.font(.footnote.weight(.semibold))
+							.font(.wasm(.footnote).weight(.semibold))
 							.accessibilityLabel(String.localized("Reset to Default"))
 					}
 					.buttonStyle(.borderless)
