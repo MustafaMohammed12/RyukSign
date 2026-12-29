@@ -81,28 +81,15 @@ private struct _HeroPageTransition: ViewModifier {
 	let reduceMotion: Bool
 	func body(content: Content) -> some View {
 		content.scrollTransition(.interactive, axis: .horizontal) { view, phase in
-			_HeroPageEffect(view: view, phaseValue: phase.value, reduceMotion: reduceMotion)
+			view
+				.opacity(reduceMotion ? 1 : 1 - min(abs(phase.value), 1) * 0.25)
+				.scaleEffect(reduceMotion ? 1 : 1 - min(abs(phase.value), 1) * 0.035)
+				.rotation3DEffect(.degrees(reduceMotion ? 0 : Double(phase.value * 5)), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
+				.offset(x: reduceMotion ? 0 : phase.value * -22)
 		}
 	}
 }
 
-@available(iOS 17.0, *)
-private struct _HeroPageEffect<Page: View>: View {
-	let view: Page
-	let phaseValue: CGFloat
-	let reduceMotion: Bool
-	var body: some View {
-		let amount: CGFloat = reduceMotion ? 0 : min(abs(phaseValue), 1)
-		let drift: CGFloat = reduceMotion ? 0 : phaseValue * -22
-		view
-			.opacity(1 - amount * 0.25)
-			.scaleEffect(1 - amount * 0.035)
-			.rotation3DEffect(
-				.degrees(Double(reduceMotion ? 0 : phaseValue * 5)),
-				axis: (x: 0, y: 1, z: 0), perspective: 0.6)
-			.offset(x: drift)
-	}
-}
 
 struct HomeView: View {
 	@ObservedObject private var _sourcesVM = SourcesViewModel.shared
