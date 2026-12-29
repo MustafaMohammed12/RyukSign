@@ -122,7 +122,7 @@ struct TweakExtractionView: View {
 					}
 					ToolbarItem(placement: .bottomBar) {
 						HStack {
-							Button(_selection.count == candidates.count ? .localized("Deselect All") : .localized("Select All")) {
+							Button(_selection.count == candidates.count ? String.localized("Deselect All") : String.localized("Select All")) {
 								withAnimation(.smooth) {
 									if _selection.count == candidates.count { _selection.removeAll() }
 									else { _selection = Set(candidates.map { $0.id }) }
@@ -227,7 +227,7 @@ struct TweakExtractionView: View {
 				.frame(width: 24)
 
 			VStack(alignment: .leading, spacing: 1) {
-				Text(group.folder.isEmpty ? .localized("Root") : _folderName(group.folder))
+				Text(verbatim: group.folder.isEmpty ? String.localized("Root") : _folderName(group.folder))
 					.foregroundStyle(.primary)
 					.lineLimit(1)
 					.truncationMode(.middle)
@@ -299,7 +299,7 @@ struct TweakExtractionView: View {
 
 		var addedIds: Set<UUID> = []
 		if combine {
-			let name = chosen.first?.url.deletingPathExtension().lastPathComponent ?? .localized("Tweak")
+			let name = chosen.first?.url.deletingPathExtension().lastPathComponent ?? String.localized("Tweak")
 			if let tweak = manager.addTweak(name: name, fromFiles: chosen.map { $0.url }) {
 				addedIds.insert(tweak.id)
 			}

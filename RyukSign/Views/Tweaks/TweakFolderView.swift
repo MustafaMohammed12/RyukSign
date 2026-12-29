@@ -32,7 +32,7 @@ struct TweakFolderView: View {
 	}
 
 	private var _sort: ItemSortOption { ItemSortOption(rawValue: _sortRaw) ?? .dateNewest }
-	private var _folderName: String { manager.folder(folderId)?.name ?? .localized("Folder") }
+	private var _folderName: String { manager.folder(folderId)?.name ?? String.localized("Folder") }
 	private var _navTitle: String {
 		_isEditing ? String.localized("%lld Selected", arguments: _selection.count) : _folderName
 	}
@@ -94,7 +94,7 @@ struct TweakFolderView: View {
 	private var _toolbar: some ToolbarContent {
 		if _isEditing {
 			ToolbarItem(placement: .topBarLeading) {
-				Button(_selection == _allIds ? .localized("Deselect All") : .localized("Select All")) {
+				Button(_selection == _allIds ? String.localized("Deselect All") : String.localized("Select All")) {
 					_selection = (_selection == _allIds) ? [] : _allIds
 				}
 			}

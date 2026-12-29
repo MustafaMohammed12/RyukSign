@@ -16,9 +16,9 @@ struct TweakRowLabel: View {
 		guard let version = tweak.activeVersion else { return "" }
 		return [
 			version.label,
-			version.components.count > 1 ? .localized("%lld files", arguments: version.components.count) : nil,
+			version.components.count > 1 ? String.localized("%lld files", arguments: version.components.count) : nil,
 			version.fileSize.formattedFileSize,
-			tweak.versions.count > 1 ? .localized("%lld versions", arguments: tweak.versions.count) : nil
+			tweak.versions.count > 1 ? String.localized("%lld versions", arguments: tweak.versions.count) : nil
 		]
 		.compactMap { $0 }
 		.joined(separator: " • ")
@@ -28,7 +28,7 @@ struct TweakRowLabel: View {
 		guard tweak.isEnabled else { return (String.localized("Disabled"), "pause.circle.fill") }
 		let count = tweak.autoInjectBundleIds.count
 		if tweak.injectByDefault {
-			return (count == 0 ? .localized("Every app") : .localized("Every app except %lld", arguments: count), "bolt.circle.fill")
+			return (count == 0 ? String.localized("Every app") : String.localized("Every app except %lld", arguments: count), "bolt.circle.fill")
 		}
 		return count == 0 ? nil : (String.localized("%lld Apps", arguments: count), "bolt.circle.fill")
 	}

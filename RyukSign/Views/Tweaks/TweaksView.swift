@@ -105,7 +105,7 @@ struct TweakLibraryList: View {
 	}
 
 	private var _navTitle: String {
-		_isEditing ? String.localized("%lld Selected", arguments: _selection.count) : .localized("Tweaks")
+		_isEditing ? String.localized("%lld Selected", arguments: _selection.count) : String.localized("Tweaks")
 	}
 
 	var body: some View {
@@ -285,7 +285,7 @@ extension TweakLibraryList {
 	private var _toolbar: some ToolbarContent {
 		if _isEditing {
 			ToolbarItem(placement: .topBarLeading) {
-				Button(_selection == _visibleSelectableIds ? .localized("Deselect All") : .localized("Select All")) {
+				Button(_selection == _visibleSelectableIds ? String.localized("Deselect All") : String.localized("Select All")) {
 					if _selection == _visibleSelectableIds {
 						_selection.removeAll()
 					} else {

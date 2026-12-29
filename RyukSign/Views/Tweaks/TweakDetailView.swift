@@ -334,7 +334,7 @@ extension TweakDetailView {
 			Text(verbatim: .localized("When on, this tweak is added to every app you sign (still editable per-sign)."))
 		}
 
-		NBSection(tweak.injectByDefault ? .localized("Excluded Bundle IDs") : .localized("Bundle ID Rules")) {
+		NBSection(tweak.injectByDefault ? String.localized("Excluded Bundle IDs") : String.localized("Bundle ID Rules")) {
 			ForEach(tweak.autoInjectBundleIds, id: \.self) { id in
 				Text(id)
 					.swipeActions(edge: .trailing) {
@@ -366,8 +366,8 @@ extension TweakDetailView {
 			}
 		} footer: {
 			Text(tweak.injectByDefault
-				 ? .localized("Skip auto-inject when signing apps with these bundle identifiers.")
-				 : .localized("Auto-inject this tweak when signing apps with these bundle identifiers."))
+				 ? String.localized("Skip auto-inject when signing apps with these bundle identifiers.")
+				 : String.localized("Auto-inject this tweak when signing apps with these bundle identifiers."))
 		}
 	}
 
