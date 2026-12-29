@@ -211,7 +211,7 @@ enum RyukSignAPI {
 	nonisolated static func catalogURL(for url: URL) -> URL {
 		guard isPremiumSource(url) else { return url }
 
-		let items = PremiumFilterPreferences.shared.queryItems
+		let items = MainActor.assumeIsolated { PremiumFilterPreferences.shared.queryItems }
 		guard
 			!items.isEmpty,
 			var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
