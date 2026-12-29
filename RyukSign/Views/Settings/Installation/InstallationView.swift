@@ -29,7 +29,7 @@ struct InstallationView: View {
 				} label: {
 					Label {
 						HStack(spacing: 8) {
-							Text(.localized("Installation Type"))
+							Text(verbatim: .localized("Installation Type"))
 							NewTag(setting: "installation.fixedOptions")
 						}
 					} icon: {
@@ -59,7 +59,7 @@ struct InstallationView: View {
 			}
 			Button(.localized("OK"), role: .cancel) {}
 		} message: {
-			Text(.localized("IDevice needs a pairing file and more setup than Server."))
+			Text(verbatim: .localized("IDevice needs a pairing file and more setup than Server."))
 		}
 		.animation(.default, value: _installationMethod)
     }
