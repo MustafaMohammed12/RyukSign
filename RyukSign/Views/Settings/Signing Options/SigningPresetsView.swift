@@ -44,7 +44,7 @@ struct SigningPresetsView: View {
 			.localized("Rename"),
 			isPresented: Binding(get: { _renaming != nil }, set: { if !$0 { _renaming = nil } })
 		) {
-			TextField(.localized("Name"), text: $_name)
+			TextField(String.localized("Name"), text: $_name)
 			Button(String.localized("Save")) {
 				let name = _name.trimmingCharacters(in: .whitespacesAndNewlines)
 				guard let preset = _renaming, !name.isEmpty else { return }

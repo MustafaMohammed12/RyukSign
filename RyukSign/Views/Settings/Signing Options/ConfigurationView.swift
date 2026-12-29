@@ -19,12 +19,12 @@ struct ConfigurationView: View {
 	
 	// MARK: Body
     var body: some View {
-		NBList(.localized("Signing Options")) {
+		NBList(String.localized("Signing Options")) {
             Section {
                 NavigationLink(destination: SigningPresetsView()) {
                     Label(String.localized("Presets"), systemImage: "square.stack")
                 }
-                .settingsAnchor(.localized("Presets"))
+                .settingsAnchor(String.localized("Presets"))
                 .badge(_presets.presets.count)
             } footer: {
                 Text(verbatim: .localized("Save signing settings and reuse them when signing."))
@@ -38,7 +38,7 @@ struct ConfigurationView: View {
                 ) {
                     Label(String.localized("Display Names"), systemImage: "character.cursor.ibeam")
                 }
-                .settingsAnchor(.localized("Display Names"))
+                .settingsAnchor(String.localized("Display Names"))
                 NavigationLink(destination: ConfigurationDictView(
                         title: .localized("Identifiers"),
                         keyKind: .identifier,
@@ -47,19 +47,19 @@ struct ConfigurationView: View {
                 ) {
                     Label(String.localized("Identifiers"), systemImage: "person.text.rectangle")
                 }
-                .settingsAnchor(.localized("Identifiers"))
+                .settingsAnchor(String.localized("Identifiers"))
             }footer: {
                 Text(verbatim: .localized("This allows you to set rules for automatically replacing the Bundle ID/Display Name when signing an app."))
             }
             Section {
-                Toggle(.localized("Library Identifiers"), systemImage: "books.vertical", isOn: $_libraryIdentifiers)
-                    .settingsAnchor(.localized("Library Identifiers"))
+                Toggle(String.localized("Library Identifiers"), systemImage: "books.vertical", isOn: $_libraryIdentifiers)
+                    .settingsAnchor(String.localized("Library Identifiers"))
             } footer: {
                 Text(verbatim: .localized("Suggest bundle IDs from other copies of the same app."))
             }
             Section {
-                Toggle(.localized("Show Logs While Signing"), systemImage: "text.alignleft", isOn: $_autoShowLogs)
-                    .settingsAnchor(.localized("Show Logs While Signing"))
+                Toggle(String.localized("Show Logs While Signing"), systemImage: "text.alignleft", isOn: $_autoShowLogs)
+                    .settingsAnchor(String.localized("Show Logs While Signing"))
             } footer: {
                 Text(verbatim: .localized("Automatically open a live log console when signing starts. You can also open it from the Show Logs button while a sign is running."))
             }
@@ -106,7 +106,7 @@ extension ConfigurationView {
 	
 	@ViewBuilder
 	private func _randomMenuAlert() -> some View {
-		TextField(.localized("String"), text: $randomString)
+		TextField(String.localized("String"), text: $randomString)
 		Button(String.localized("Save")) {
 			if !randomString.isEmpty {
 				_optionsManager.options.ppqString = randomString
