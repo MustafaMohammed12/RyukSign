@@ -74,7 +74,7 @@ struct StorageView: View {
 
 	// MARK: Body
 	var body: some View {
-		NBList(.localized("Storage")) {
+		NBList(String.localized("Storage")) {
 			Section {
 				StorageUsageBar(report: _manager.report)
 					.listRowInsets(EdgeInsets(top: 16, leading: 20, bottom: 16, trailing: 20))
@@ -134,7 +134,7 @@ private extension StorageView {
 					}
 				}
 			}
-			.settingsAnchor(.localized("Free Up Space"))
+			.settingsAnchor(String.localized("Free Up Space"))
 			.disabled((_manager.report?.reclaimable ?? 0) == 0)
 
 			NavigationLink(destination: AutoCleanupView()) {
@@ -147,7 +147,7 @@ private extension StorageView {
 					Image(systemName: "sparkles")
 				}
 			}
-			.settingsAnchor(.localized("Automatic Cleanup"))
+			.settingsAnchor(String.localized("Automatic Cleanup"))
 		} footer: {
 			Text(verbatim: .localized("Signing keeps the imported copy too, so an app you signed is stored twice. Delete the import if you won't sign it again."))
 		}
@@ -158,7 +158,7 @@ private extension StorageView {
 		Task {
 			await _manager.clear(StorageCategory.safeToClear)
 			_isClearing = false
-			Toast.success(.localized("Space freed"))
+			Toast.success(String.localized("Space freed"))
 		}
 	}
 }

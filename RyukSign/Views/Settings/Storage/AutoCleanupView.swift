@@ -21,14 +21,14 @@ struct AutoCleanupView: View {
 
 	// MARK: Body
 	var body: some View {
-		NBList(.localized("Automatic Cleanup")) {
-			NBSection(.localized("After Signing")) {
-				Toggle(.localized("Delete Imported Copy"), isOn: $_optionsManager.options.post_deleteAppAfterSigned)
+		NBList(String.localized("Automatic Cleanup")) {
+			NBSection(String.localized("After Signing")) {
+				Toggle(String.localized("Delete Imported Copy"), isOn: $_optionsManager.options.post_deleteAppAfterSigned)
 			} footer: {
 				Text(verbatim: .localized("Keeps only the signed app. Auto Sign always does this."))
 			}
 
-			NBSection(.localized("After Installing")) {
+			NBSection(String.localized("After Installing")) {
 				Picker(selection: $_signedApp) {
 					ForEach(InstallCleanup.SignedApp.allCases, id: \.self) { Text($0.title).tag($0) }
 				} label: {
@@ -37,20 +37,20 @@ struct AutoCleanupView: View {
 						NewTag(setting: "offload")
 					}
 				}
-				Toggle(.localized("Clear Cache"), isOn: $_clearCacheAfterInstall)
+				Toggle(String.localized("Clear Cache"), isOn: $_clearCacheAfterInstall)
 			} footer: {
 				Text(verbatim: .localized("Offload frees the files but keeps the app in your Library with its updates and days left. Cache is icons and web data."))
 			}
 
-			NBSection(.localized("Other Versions")) {
-				Picker(.localized("When Installing"), selection: $_otherVersions) {
+			NBSection(String.localized("Other Versions")) {
+				Picker(String.localized("When Installing"), selection: $_otherVersions) {
 					ForEach(InstallCleanup.OtherVersions.allCases, id: \.self) { Text($0.title).tag($0) }
 				}
 				if _otherVersions != .keep {
 					NavigationLink(destination: VersionMatchView()) {
-						LabeledContent(.localized("Versions to Delete"), value: _versionsSummary)
+						LabeledContent(String.localized("Versions to Delete"), value: _versionsSummary)
 					}
-					Picker(.localized("Include"), selection: $_otherVersionsScope) {
+					Picker(String.localized("Include"), selection: $_otherVersionsScope) {
 						ForEach(InstallCleanup.OtherVersionsScope.allCases, id: \.self) { Text($0.title).tag($0) }
 					}
 				}
@@ -68,7 +68,7 @@ struct AutoCleanupView: View {
 
 struct VersionMatchView: View {
 	var body: some View {
-		NBList(.localized("Versions to Delete")) {
+		NBList(String.localized("Versions to Delete")) {
 			Section {
 				ForEach(InstallCleanup.VersionMatch.allCases) { VersionMatchRow(match: $0) }
 			} footer: {

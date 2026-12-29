@@ -168,7 +168,7 @@ private extension StorageDetailView {
 					if !_selectableIds.isEmpty {
 						Button(String.localized("Select")) { _isEditing = true }
 					}
-					Picker(.localized("Sort By"), selection: $_sortRaw) {
+					Picker(String.localized("Sort By"), selection: $_sortRaw) {
 						ForEach(ItemSortOption.allCases) { option in
 							Label(option.label, systemImage: option.systemImage).tag(option.rawValue)
 						}
@@ -252,7 +252,7 @@ struct StorageEntryLabel: View {
 		var parts: [String] = []
 		if let version = entry.version { parts.append(version) }
 		if entry.isDirectory, entry.childCount > 0 {
-			parts.append(.localized("%lld items", arguments: entry.childCount))
+			parts.append(String.localized("%lld items", arguments: entry.childCount))
 		}
 		if entry.date != .distantPast {
 			parts.append(DateFormatter.localizedString(from: entry.date, dateStyle: .medium, timeStyle: .none))
