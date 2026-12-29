@@ -455,7 +455,7 @@ struct SearchTabView: View {
 	private var _emptyQuerySections: some View {
 		if !_recents.isEmpty {
 			HStack(alignment: .firstTextBaseline) {
-				Text(.localized("Recent Searches"))
+				Text(verbatim: .localized("Recent Searches"))
 					.font(.wasm(.title3).weight(.bold))
 				Spacer()
 				Button(.localized("Clear")) {
@@ -604,7 +604,7 @@ struct SearchTabView: View {
 			_glassCard {
 				HStack(spacing: 12) {
 					ProgressView()
-					Text(.localized("Searching…")).foregroundStyle(.secondary)
+					Text(verbatim: .localized("Searching…")).foregroundStyle(.secondary)
 				}
 			}
 		} else if _appResults.isEmpty && _sourceResults.isEmpty && _libraryResults.isEmpty
@@ -665,7 +665,7 @@ struct SearchTabView: View {
 					Button {
 						_openApp(entry)
 					} label: {
-						Text(.localized("Details"))
+						Text(verbatim: .localized("Details"))
 							.font(.wasm(.footnote).weight(.bold))
 							.padding(.horizontal, 18)
 							.frame(minHeight: 34)
@@ -857,7 +857,7 @@ struct SearchTabView: View {
 					HStack(spacing: 5) {
 						Image(systemName: "arrow.down")
 							.font(.wasm(.caption).bold())
-						Text(.localized("Download"))
+						Text(verbatim: .localized("Download"))
 					}
 					.font(.wasm(.subheadline).weight(.semibold))
 					.foregroundStyle(Color.wasmAction)
@@ -924,7 +924,7 @@ struct SearchTabView: View {
 					.foregroundStyle(.white)
 					.frame(width: 24, height: 24)
 					.background(Color.cyan.gradient, in: Circle())
-				Text(.localized("Telegram Files"))
+				Text(verbatim: .localized("Telegram Files"))
 					.font(.wasm(.title3).weight(.bold))
 				Spacer()
 				Text(verbatim: "\(_telegramFileMatches.count)")

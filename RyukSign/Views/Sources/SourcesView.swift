@@ -863,15 +863,15 @@ struct TelegramChannelsShelf: View {
 		VStack(alignment: .leading, spacing: 12) {
 			HStack(alignment: .firstTextBaseline) {
 				VStack(alignment: .leading, spacing: 2) {
-					Text(.localized("Telegram"))
+					Text(verbatim: .localized("Telegram"))
 						.font(.wasm(.title2).weight(.bold))
-					Text(.localized("Important channels — pinned first"))
+					Text(verbatim: .localized("Important channels — pinned first"))
 						.font(.wasm(.subheadline))
 						.foregroundStyle(.secondary)
 				}
 				Spacer()
 				_link(chat: nil) {
-					Text(.localized("See All"))
+					Text(verbatim: .localized("See All"))
 						.font(.wasm(.subheadline).weight(.semibold))
 				}
 			}
@@ -891,7 +891,7 @@ struct TelegramChannelsShelf: View {
 								.font(.wasm(.largeTitle)).foregroundStyle(.blue)
 						}
 						VStack(alignment: .leading, spacing: 2) {
-							Text(.localized("IPAs from Telegram")).font(.wasm(.headline))
+							Text(verbatim: .localized("IPAs from Telegram")).font(.wasm(.headline))
 							Text(_telegram.isRestoring
 							     ? .localized("Loading channels…")
 							     : _telegram.isConnected

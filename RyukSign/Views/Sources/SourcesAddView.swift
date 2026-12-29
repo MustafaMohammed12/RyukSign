@@ -148,7 +148,7 @@ struct SourcesAddView: View {
 				}
 			}
 		} footer: {
-			Text(.localized("Supports importing from KravaSign/MapleSign and ESign."))
+			Text(verbatim: .localized("Supports importing from KravaSign/MapleSign and ESign."))
 		}
 	}
 
@@ -223,7 +223,7 @@ struct SourcesAddView: View {
 		Section {
 			SourcesHomePicker()
 		} footer: {
-			Text(.localized("Default View is what the Sources tab opens to."))
+			Text(verbatim: .localized("Default View is what the Sources tab opens to."))
 		}
 	}
 
@@ -254,7 +254,7 @@ struct SourcesAddView: View {
 					}
 				}
 			} footer: {
-				Text(.localized("Official and developer-run sources, verified live. GitHub entries install IPA assets from Releases."))
+				Text(verbatim: .localized("Official and developer-run sources, verified live. GitHub entries install IPA assets from Releases."))
 			}
 		}
 	}

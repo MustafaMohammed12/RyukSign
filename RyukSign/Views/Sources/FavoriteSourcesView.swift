@@ -37,7 +37,7 @@ struct FavoriteSourcesView: View {
 				Section {
 					Toggle(.localized("All Sources"), isOn: $_allSources.animation())
 				} footer: {
-					Text(.localized("Favorite Apps only lists apps from these sources."))
+					Text(verbatim: .localized("Favorite Apps only lists apps from these sources."))
 				}
 
 				if !_allSources {

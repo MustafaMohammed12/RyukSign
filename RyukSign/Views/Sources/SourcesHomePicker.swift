@@ -18,7 +18,7 @@ struct SourcesLayoutPicker: View {
 			Label(.localized("Grid"), systemImage: "square.grid.2x2").tag(true)
 		} label: {
 			HStack(spacing: 8) {
-				Text(.localized("Layout"))
+				Text(verbatim: .localized("Layout"))
 				NewTag(setting: "sourcesLayout")
 			}
 		}
@@ -42,7 +42,7 @@ struct SourcesHomePicker: View {
 				Label(.localized("Default View"), systemImage: "house")
 			} else {
 				HStack(spacing: 8) {
-					Text(.localized("Default View"))
+					Text(verbatim: .localized("Default View"))
 					NewTag(setting: "sourcesHome")
 				}
 			}
