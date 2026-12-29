@@ -15,7 +15,7 @@ struct FailedDownloadsHeaderView: View {
 
 		VStack(spacing: 4) {
 			HStack {
-				Text(.localized("Failed"))
+				Text(verbatim: .localized("Failed"))
 					.font(.wasm(.caption).weight(.semibold))
 					.foregroundColor(.secondary)
 

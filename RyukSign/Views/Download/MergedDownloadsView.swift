@@ -54,7 +54,7 @@ struct MergedDownloadsView: View {
                                 HStack {
                                     Image(systemName: "stop.circle.fill")
                                         .foregroundColor(.red)
-                                    Text(.localized("Stop All Downloads"))
+                                    Text(verbatim: .localized("Stop All Downloads"))
                                         .foregroundColor(.red)
                                     Spacer()
                                 }
@@ -101,7 +101,7 @@ struct MergedDownloadsView: View {
                     Image(systemName: "chevron.compact.down")
                         .font(.wasm(.caption2))
                         .foregroundColor(.secondary.opacity(0.5))
-                    Text(.localized("Swipe for details"))
+                    Text(verbatim: .localized("Swipe for details"))
                         .font(.wasm(.caption2))
                         .foregroundColor(.secondary.opacity(0.5))
                     Spacer()
@@ -127,7 +127,7 @@ struct MergedDownloadsView: View {
                     Image(systemName: "chevron.compact.up")
                         .font(.wasm(.caption2))
                         .foregroundColor(.secondary.opacity(0.5))
-                    Text(.localized("Swipe to hide"))
+                    Text(verbatim: .localized("Swipe to hide"))
                         .font(.wasm(.caption2))
                         .foregroundColor(.secondary.opacity(0.5))
                     Spacer()

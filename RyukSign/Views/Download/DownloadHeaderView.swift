@@ -324,7 +324,7 @@ struct ExpandedDownloadHeader: View {
 								HStack {
 									Image(systemName: "chevron.up")
 										.font(.wasm(.caption2))
-									Text(.localized("Show less"))
+									Text(verbatim: .localized("Show less"))
 										.font(.wasm(.caption))
 									Spacer()
 								}

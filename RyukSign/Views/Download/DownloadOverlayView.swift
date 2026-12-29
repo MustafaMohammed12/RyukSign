@@ -81,7 +81,7 @@ struct DownloadMenu: View {
 				Button(action: _openPage) {
 					VStack(alignment: .leading, spacing: 2) {
 						HStack(spacing: 5) {
-							Text(.localized("Downloads")).font(.wasm(.title3).bold())
+							Text(verbatim: .localized("Downloads")).font(.wasm(.title3).bold())
 							Image(systemName: "chevron.forward").font(.wasm(.footnote).bold()).foregroundStyle(.secondary)
 						}
 						Text(_status)
@@ -142,7 +142,7 @@ struct DownloadMenu: View {
 			}
 
 			if !_manager.recent.isEmpty {
-				Text(.localized("Recent"))
+				Text(verbatim: .localized("Recent"))
 					.font(.wasm(.subheadline).weight(.semibold))
 					.foregroundStyle(.secondary)
 					.frame(maxWidth: .infinity, alignment: .leading)

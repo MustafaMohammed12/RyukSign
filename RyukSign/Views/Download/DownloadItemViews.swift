@@ -136,7 +136,7 @@ struct DownloadItemView: View {
                     .foregroundColor(.secondary)
                     .monospacedDigit()
                 } else if model.phase == .downloading {
-                    Text(.localized("Starting..."))
+                    Text(verbatim: .localized("Starting..."))
                         .font(.wasm(.caption))
                         .foregroundColor(.secondary)
                 }
