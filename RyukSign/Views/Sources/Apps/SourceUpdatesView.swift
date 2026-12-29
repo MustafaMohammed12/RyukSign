@@ -251,7 +251,7 @@ struct PinSourceButton: View {
 		let isPinned = _checker.isPinned(candidate, for: key)
 
 		Button(
-			.localized(isPinned ? "Unpin Source" : "Pin Source"),
+			String.localized(isPinned ? "Unpin Source" : "Pin Source"),
 			systemImage: isPinned ? "pin.slash" : "pin"
 		) {
 			NBHaptic.selection()
@@ -286,7 +286,7 @@ struct UpdatePickerView: View {
 					}
 			} else {
 				NBContentUnavailable(
-					.localized("Up to Date"),
+					String.localized("Up to Date"),
 					systemImage: "checkmark.circle",
 					description: .localized("No newer version in your sources.")
 				) {}

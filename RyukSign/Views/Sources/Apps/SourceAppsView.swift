@@ -84,7 +84,7 @@ struct SourceAppsView: View {
         } else if object.count == 1 {
             object[0].name ?? String.localized("Unknown")
         } else {
-            .localized("%lld Sources", arguments: object.count)
+            String.localized("%lld Sources", arguments: object.count)
         }
     }
     
@@ -138,7 +138,7 @@ struct SourceAppsView: View {
                     .background(Color(.systemBackground))
             } else if favoritesOnly && _sources != nil && !isLoading && viewModel.isFinished {
                 NBContentUnavailable(
-                    .localized("No Favorite Apps"),
+                    String.localized("No Favorite Apps"),
                     systemImage: "star",
                     description: .localized("Hold an app and choose Favorite to pin it here.")
                 )
