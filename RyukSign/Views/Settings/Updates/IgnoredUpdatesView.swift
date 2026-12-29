@@ -26,7 +26,7 @@ struct IgnoredUpdatesView: View {
 						_row(bundleID)
 					}
 				} footer: {
-					Text(.localized("Ignored apps don't count toward the Library update badge and don't appear in the Updates list. You can still update them manually."))
+					Text(verbatim: .localized("Ignored apps don't count toward the Library update badge and don't appear in the Updates list. You can still update them manually."))
 				}
 			}
 		}

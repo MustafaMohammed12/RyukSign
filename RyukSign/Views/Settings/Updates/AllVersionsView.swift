@@ -62,13 +62,13 @@ struct AllVersionsView: View {
 			ToolbarItem(placement: .topBarTrailing) {
 				Menu {
 					Picker(.localized("Sort"), selection: $_newestFirst) {
-						Text(.localized("Newest First")).tag(true)
-						Text(.localized("Oldest First")).tag(false)
+						Text(verbatim: .localized("Newest First")).tag(true)
+						Text(verbatim: .localized("Oldest First")).tag(false)
 					}
 					Picker(.localized("Show"), selection: $_filter) {
-						Text(.localized("All")).tag(Filter.all)
-						Text(.localized("Stable")).tag(Filter.stable)
-						Text(.localized("Beta")).tag(Filter.beta)
+						Text(verbatim: .localized("All")).tag(Filter.all)
+						Text(verbatim: .localized("Stable")).tag(Filter.stable)
+						Text(verbatim: .localized("Beta")).tag(Filter.beta)
 					}
 				} label: {
 					Image(systemName: "line.3.horizontal.decrease")

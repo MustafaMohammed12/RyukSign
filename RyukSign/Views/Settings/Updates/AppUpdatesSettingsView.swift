@@ -40,7 +40,7 @@ struct AppUpdatesSettingsView: View {
 				if _showsUpdatesAsTab {
 					Toggle(isOn: $_pinsTabs) {
 						HStack(spacing: 8) {
-							Text(.localized("Keep Updates Tab on Top"))
+							Text(verbatim: .localized("Keep Updates Tab on Top"))
 							NewTag(setting: SourceTabBarView.pinsKey)
 						}
 					}
@@ -49,13 +49,13 @@ struct AppUpdatesSettingsView: View {
 				Toggle(.localized("Update Count Badge"), isOn: $_showsUpdateBadge)
 					.settingsAnchor(.localized("Update Count Badge"))
 			} footer: {
-				Text(.localized("Check on Launch refreshes your sources at startup to find updates."))
+				Text(verbatim: .localized("Check on Launch refreshes your sources at startup to find updates."))
 			}
 
 			NBSection(.localized("Options")) {
 				Picker(.localized("Update From"), selection: $_updateToNewest) {
-					Text(.localized("Ask Each Time")).tag(false)
-					Text(.localized("Newest Version")).tag(true)
+					Text(verbatim: .localized("Ask Each Time")).tag(false)
+					Text(verbatim: .localized("Newest Version")).tag(true)
 				}
 				.settingsAnchor(.localized("Update From"))
 				Toggle(.localized("Skip Choice for One Source"), isOn: $_singleSourceDirectly)
@@ -65,13 +65,13 @@ struct AppUpdatesSettingsView: View {
 				Toggle(.localized("Show Update All"), isOn: $_showsUpdateAll)
 					.settingsAnchor(.localized("Show Update All"))
 			} footer: {
-				Text(.localized("Pinned sources and apps found in only one source update right away."))
+				Text(verbatim: .localized("Pinned sources and apps found in only one source update right away."))
 			}
 
 			NBSection(.localized("Notifications")) {
 				Toggle(isOn: $_notifyEnabled) {
 					HStack(spacing: 8) {
-						Text(.localized("Update Notifications"))
+						Text(verbatim: .localized("Update Notifications"))
 						NewTag(setting: "notifications.essentialOnly")
 					}
 				}
@@ -97,7 +97,7 @@ struct AppUpdatesSettingsView: View {
 					}
 				}
 			} footer: {
-				Text(.localized("Checked when you open RyukSign. With Background Notifications on, iOS also wakes RyukSign in the background to check (timing is up to iOS); off means checks only happen while you use the app. Only new releases, app updates and certificate revocation notify — never duplicates, news or summaries. Revocation follows the toggle in Certificates."))
+				Text(verbatim: .localized("Checked when you open WasmSign. With Background Notifications on, iOS also wakes WasmSign in the background to check (timing is up to iOS); off means checks only happen while you use the app. Only new releases, app updates and certificate revocation notify — never duplicates, news or summaries. Revocation follows the toggle in Certificates."))
 			}
 
 			if _notifyEnabled, _notifyReleases {
@@ -118,7 +118,7 @@ struct AppUpdatesSettingsView: View {
 
 			Section {
 				NavigationLink(destination: IgnoredUpdatesView()) {
-					Text(.localized("Ignored Updates"))
+					Text(verbatim: .localized("Ignored Updates"))
 				}
 				.badge(_skipped.bundleIDs.count)
 				.settingsAnchor(.localized("Ignored Updates"))

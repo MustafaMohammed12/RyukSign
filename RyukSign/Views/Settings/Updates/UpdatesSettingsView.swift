@@ -42,7 +42,7 @@ struct UpdatesSettingsView: View {
 	private var _statusSection: some View {
 		NBSection(.localized("Current Version")) {
 			HStack {
-				Text(.localized("Installed"))
+				Text(verbatim: .localized("Installed"))
 				Spacer()
 				Text(Bundle.main.version).foregroundStyle(.secondary)
 			}
@@ -57,7 +57,7 @@ struct UpdatesSettingsView: View {
 			} else if let latest = _manager.latest {
 				HStack {
 					VStack(alignment: .leading, spacing: 2) {
-						Text(.localized("Latest Release"))
+						Text(verbatim: .localized("Latest Release"))
 						Text(latest.title).font(.wasm(.caption)).foregroundStyle(.secondary).lineLimit(1)
 					}
 					Spacer()
@@ -69,7 +69,7 @@ struct UpdatesSettingsView: View {
 				Task { await _manager.check() }
 			} label: {
 				HStack {
-					Text(.localized("Check for Updates"))
+					Text(verbatim: .localized("Check for Updates"))
 					Spacer()
 					if _manager.isChecking { ProgressView() }
 				}
@@ -100,12 +100,12 @@ struct UpdatesSettingsView: View {
 					NewTag(setting: "selfUpdate.closeOnInstall")
 				}
 				Picker(.localized("Install Method"), selection: $_method) {
-					Text(.localized("IDevice")).tag(1)
-					Text(.localized("Server")).tag(0)
+					Text(verbatim: .localized("IDevice")).tag(1)
+					Text(verbatim: .localized("Server")).tag(0)
 				}
 				.settingsAnchor(.localized("Install Method"))
 				Picker(.localized("Signing Certificate"), selection: $_certUUID) {
-					Text(.localized("Selected Certificate")).tag("")
+					Text(verbatim: .localized("Selected Certificate")).tag("")
 					ForEach(_certificates, id: \.self) { cert in
 						Text(_certName(cert)).tag(cert.uuid ?? "")
 					}
@@ -116,7 +116,7 @@ struct UpdatesSettingsView: View {
 					Text(_method == 0
 						 ? .localized("Server: the update is signed on-device, served by WasmSign's built-in local server, and iOS installs it after its prompt. No pairing file needed, and your certificate never leaves the device. Server type (Fully Local / Semi Local) is in Installation settings.")
 						 : .localized("IDevice: the update is signed on-device and installed over a pairing file."))
-					Text(.localized("Sign with the certificate you first installed WasmSign with, or iOS won't update it in place."))
+					Text(verbatim: .localized("Sign with the certificate you first installed WasmSign with, or iOS won't update it in place."))
 				}
 			}
 
@@ -132,7 +132,7 @@ struct UpdatesSettingsView: View {
 					}
 				} footer: {
 					if InstallConnection.current == .localDevVPN {
-						Text(.localized("IDevice updates need the loopback VPN connected. Enable LocalDevVPN, then update."))
+						Text(verbatim: .localized("IDevice updates need the loopback VPN connected. Enable LocalDevVPN, then update."))
 					}
 				}
 			}
