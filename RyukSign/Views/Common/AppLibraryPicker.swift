@@ -13,13 +13,11 @@ struct AppLibraryPicker: View {
 	@Environment(\.dismiss) private var dismiss
 
 	@FetchRequest(
-		sortDescriptors: [NSSortDescriptor(keyPath: \Signed.date, ascending: false)],
-		animation: .smooth
+		sortDescriptors: [NSSortDescriptor(keyPath: \Signed.date, ascending: false)]
 	) private var _signed: FetchedResults<Signed>
 
 	@FetchRequest(
-		sortDescriptors: [NSSortDescriptor(keyPath: \Imported.date, ascending: false)],
-		animation: .smooth
+		sortDescriptors: [NSSortDescriptor(keyPath: \Imported.date, ascending: false)]
 	) private var _imported: FetchedResults<Imported>
 
 	@State private var _query = ""
@@ -74,7 +72,7 @@ struct AppLibraryPicker: View {
 					.lineLimit(1)
 				if let sub = subtitle(app), !sub.isEmpty {
 					Text(sub)
-						.font(.caption)
+						.font(.wasm(.caption))
 						.foregroundStyle(.secondary)
 						.lineLimit(1)
 						.truncationMode(.middle)
@@ -83,7 +81,7 @@ struct AppLibraryPicker: View {
 			if showsChevron {
 				Spacer()
 				Image(systemName: "chevron.right")
-					.font(.caption)
+					.font(.wasm(.caption))
 					.foregroundStyle(.tertiary)
 			}
 		}

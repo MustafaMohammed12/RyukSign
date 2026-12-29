@@ -71,7 +71,7 @@ private struct BottomCardPresenter<Card: View>: UIViewControllerRepresentable {
 		}
 		if isPresented, coordinator.card == nil {
 			let card = UIHostingController(rootView: AnyView(EmptyView()))
-			card.rootView = AnyView(content().environment(\.reportCardHeight) { [weak card] height in
+			card.rootView = AnyView(content().wasmRootEnvironment().environment(\.reportCardHeight) { [weak card] height in
 				card?.preferredContentSize = CGSize(width: 0, height: height)
 			})
 			card.modalPresentationStyle = .custom

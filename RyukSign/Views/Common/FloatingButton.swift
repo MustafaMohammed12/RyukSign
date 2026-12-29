@@ -35,7 +35,7 @@ struct FloatingButton<Face: View>: UIViewRepresentable {
 	func updateUIView(_ anchor: FloatingButtonAnchor, context: Context) {
 		let stage = anchor.stage
 		// Fades out with its last look
-		if isShown { context.coordinator.rootView = AnyView(face().ignoresSafeArea()) }
+		if isShown { context.coordinator.rootView = AnyView(face().wasmRootEnvironment().ignoresSafeArea()) }
 		stage.onOpen = onOpen
 		stage.onDismiss = onDismiss
 		stage.button.accessibilityLabel = title
@@ -261,11 +261,12 @@ struct FloatingButtonBackground: UIViewRepresentable {
 	func updateUIView(_ view: FloatingButtonSurface, context: Context) {}
 }
 
-/// Solid on purpose, glass has to redraw everything behind it on every frame
+/// Solid on purpose, glass has to redraw everything behind it on every frame.
+/// Inverted like every button: white in dark mode, black in light.
 class FloatingButtonSurface: UIView {
 	override init(frame: CGRect) {
 		super.init(frame: frame)
-		backgroundColor = UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 0.09, alpha: 1) : .white }
+		backgroundColor = UIColor { $0.userInterfaceStyle == .dark ? .white : UIColor(white: 0.04, alpha: 1) }
 		layer.borderWidth = 1 / UIScreen.main.scale
 		layer.shadowColor = UIColor.black.cgColor
 		layer.shadowOpacity = 0.22
@@ -289,7 +290,7 @@ class FloatingButtonSurface: UIView {
 	}
 
 	private func _updateBorder() {
-		layer.borderColor = (traitCollection.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.22) : UIColor(white: 0, alpha: 0.1)).cgColor
+		layer.borderColor = (traitCollection.userInterfaceStyle == .dark ? UIColor(white: 0, alpha: 0.1) : UIColor(white: 1, alpha: 0.22)).cgColor
 	}
 }
 
@@ -301,14 +302,14 @@ private final class FloatingButtonTarget: FloatingButtonSurface {
 		didSet {
 			guard isActive != oldValue else { return }
 			backgroundColor = isActive ? .systemRed : _idleColor
-			_icon.tintColor = isActive ? .white : .label
+			_icon.tintColor = isActive ? .white : UIColor { $0.userInterfaceStyle == .dark ? .black : .white }
 		}
 	}
 
 	init() {
 		super.init(frame: CGRect(x: 0, y: 0, width: 56, height: 56))
 		_idleColor = backgroundColor
-		_icon.tintColor = .label
+		_icon.tintColor = UIColor { $0.userInterfaceStyle == .dark ? .black : .white }
 		_icon.center = CGPoint(x: bounds.midX, y: bounds.midY)
 		addSubview(_icon)
 	}
