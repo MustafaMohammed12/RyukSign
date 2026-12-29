@@ -93,7 +93,7 @@ extension SourceAppsTableRepresentableView.Coordinator {
             headerView?.contentConfiguration = UIHostingConfiguration {
                 HStack {
                     Text(verbatim: title)
-                        .font(.headline)
+                        .font(.wasm(.headline))
                     Spacer()
                 }
             }
