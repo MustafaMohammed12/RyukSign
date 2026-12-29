@@ -199,7 +199,7 @@ struct AppearanceView: View {
 
 			Section {
 				ColorPicker(
-					.localized("Custom Theme Color"),
+					String.localized("Custom Theme Color"),
 					selection: _tintColorBinding,
 					supportsOpacity: false
 				)

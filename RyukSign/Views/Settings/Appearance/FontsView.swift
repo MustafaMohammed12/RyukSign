@@ -25,13 +25,13 @@ struct FontsView: View {
 			}
 
 			_fontSection(
-				.localized("Design"),
+				String.localized("Design"),
 				AppFont.allCases.filter { !$0.isArabicPreset && !$0.isEnglishPreset })
 			_fontSection(
-				.localized("Arabic Fonts"),
+				String.localized("Arabic Fonts"),
 				AppFont.allCases.filter(\.isArabicPreset))
 			_fontSection(
-				.localized("English Fonts"),
+				String.localized("English Fonts"),
 				AppFont.allCases.filter(\.isEnglishPreset))
 		}
 	}
