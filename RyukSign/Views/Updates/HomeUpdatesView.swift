@@ -314,7 +314,7 @@ struct HomeUpdatesView: View {
 					VStack(alignment: .leading, spacing: 3) {
 						HStack(spacing: 6) {
 							Text(update.name).font(.wasm(.headline)).lineLimit(1)
-							_tag(.localized("INSTALLED"), color: .orange)
+							_tag(String.localized("INSTALLED"), color: .orange)
 						}
 						Text(_metaLine(app: app, version: update.best.version))
 							.font(.wasm(.caption)).foregroundStyle(.secondary).lineLimit(1)
