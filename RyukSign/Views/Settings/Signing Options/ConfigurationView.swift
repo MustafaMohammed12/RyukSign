@@ -27,7 +27,7 @@ struct ConfigurationView: View {
                 .settingsAnchor(.localized("Presets"))
                 .badge(_presets.presets.count)
             } footer: {
-                Text(.localized("Save signing settings and reuse them when signing."))
+                Text(verbatim: .localized("Save signing settings and reuse them when signing."))
             }
             Section {
                 NavigationLink(destination: ConfigurationDictView(
@@ -49,19 +49,19 @@ struct ConfigurationView: View {
                 }
                 .settingsAnchor(.localized("Identifiers"))
             }footer: {
-                Text(.localized("This allows you to set rules for automatically replacing the Bundle ID/Display Name when signing an app."))
+                Text(verbatim: .localized("This allows you to set rules for automatically replacing the Bundle ID/Display Name when signing an app."))
             }
             Section {
                 Toggle(.localized("Library Identifiers"), systemImage: "books.vertical", isOn: $_libraryIdentifiers)
                     .settingsAnchor(.localized("Library Identifiers"))
             } footer: {
-                Text(.localized("Suggest bundle IDs from other copies of the same app."))
+                Text(verbatim: .localized("Suggest bundle IDs from other copies of the same app."))
             }
             Section {
                 Toggle(.localized("Show Logs While Signing"), systemImage: "text.alignleft", isOn: $_autoShowLogs)
                     .settingsAnchor(.localized("Show Logs While Signing"))
             } footer: {
-                Text(.localized("Automatically open a live log console when signing starts. You can also open it from the Show Logs button while a sign is running."))
+                Text(verbatim: .localized("Automatically open a live log console when signing starts. You can also open it from the Show Logs button while a sign is running."))
             }
             SigningOptionsView(options: $_optionsManager.options)
 		}
