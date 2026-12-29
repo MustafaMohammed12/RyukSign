@@ -346,7 +346,7 @@ struct UpdatePickerView: View {
 			.listRowSeparator(.hidden, edges: .top)
 
 			if !pinned.isEmpty {
-				Section(.localized("Pinned")) {
+				Section(String.localized("Pinned")) {
 					ForEach(pinned) { _row($0, key: update.id) }
 				}
 			}

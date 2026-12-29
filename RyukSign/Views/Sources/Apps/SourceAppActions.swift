@@ -40,7 +40,7 @@ enum SourceAppActions {
 	static func hide(_ app: ASRepository.App, in repository: ASRepository?) {
 		let collections = SourceCollections.shared
 		guard let key = collections.hide(app, in: repository) else { return }
-		Toast.undo(.localized("Hid %@", arguments: app.currentName), systemImage: "eye.slash", restore: {
+		Toast.undo(String.localized("Hid %@", arguments: app.currentName), systemImage: "eye.slash", restore: {
 			collections.setHidden([key], hidden: false)
 		}, commit: {})
 	}

@@ -556,7 +556,7 @@ struct SortPicker: View {
     @Binding var selection: SourceAppsView.SortOption
 
     var body: some View {
-        Picker(.localized("Sort by"), selection: $selection) {
+        Picker(String.localized("Sort by"), selection: $selection) {
             ForEach(SourceAppsView.SortOption.allCases, id: \.self) { option in
                 Label(option.displayName, systemImage: option.systemImage).tag(option)
             }
@@ -568,7 +568,7 @@ struct SortOrderPicker: View {
     @Binding var ascending: Bool
 
     var body: some View {
-        Picker(.localized("Order"), selection: $ascending) {
+        Picker(String.localized("Order"), selection: $ascending) {
             Label(String.localized("Ascending"), systemImage: "arrow.up").tag(true)
             Label(String.localized("Descending"), systemImage: "arrow.down").tag(false)
         }

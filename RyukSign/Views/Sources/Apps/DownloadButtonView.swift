@@ -60,16 +60,16 @@ struct DownloadButtonView: View {
 				} else if isActuallyInstalled {
 					_openButton
 				} else if installedApp.isDowngrade {
-					_pill(.localized("Get"), systemImage: "clock.arrow.circlepath", style: .quiet, action: _download)
+					_pill(String.localized("Get"), systemImage: "clock.arrow.circlepath", style: .quiet, action: _download)
 				} else {
-					_pill(.localized(installedApp.type == .imported ? "Imported" : "Signed"), style: .quiet) {
+					_pill(String.localized(installedApp.type == .imported ? "Imported" : "Signed"), style: .quiet) {
 						tabSelection.navigateToLibraryWithHighlight(uuid: installedApp.uuid)
 					}
 				}
 			} else if isActuallyInstalled {
 				_openButton
 			} else if !isCheckingInstalled {
-				_pill(.localized("Get"), systemImage: "arrow.down.circle", action: _download)
+				_pill(String.localized("Get"), systemImage: "arrow.down.circle", action: _download)
 			}
 		}
 		.onAppear {
@@ -85,7 +85,7 @@ struct DownloadButtonView: View {
 		.onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
 			checkIfInstalled()
 		}
-		.alert(.localized("Couldn't open that app"), isPresented: Binding(get: { openFailure != nil }, set: { if !$0 { openFailure = nil } })) {
+		.alert(String.localized("Couldn't open that app"), isPresented: Binding(get: { openFailure != nil }, set: { if !$0 { openFailure = nil } })) {
 			Button(String.localized("OK"), role: .cancel) {}
 		} message: {
 			Text(openFailure ?? "")

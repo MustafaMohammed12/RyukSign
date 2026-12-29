@@ -58,9 +58,9 @@ struct UpdateAllView: View {
 	}
 
 	var body: some View {
-		NBNavigationView(.localized("Update All"), displayMode: .inline) {
+		NBNavigationView(String.localized("Update All"), displayMode: .inline) {
 			Form {
-				NBSection(.localized("Apps"), secondary: "\(_selected.count)/\(_pending.count)") {
+				NBSection(String.localized("Apps"), secondary: "\(_selected.count)/\(_pending.count)") {
 					ForEach(_visible) { _row($0) }
 				} footer: {
 					if _needsChoice {
@@ -68,8 +68,8 @@ struct UpdateAllView: View {
 					}
 				}
 
-				NBSection(.localized("When Downloaded")) {
-					Picker(.localized("When Downloaded"), selection: $_action) {
+				NBSection(String.localized("When Downloaded")) {
+					Picker(String.localized("When Downloaded"), selection: $_action) {
 						ForEach(_actions, id: \.self) { action in
 							Label(action.title, systemImage: action.systemImage).tag(action)
 						}
