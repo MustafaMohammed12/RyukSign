@@ -82,7 +82,7 @@ struct SourceAppsView: View {
         if let title {
             title
         } else if object.count == 1 {
-            object[0].name ?? .localized("Unknown")
+            object[0].name ?? String.localized("Unknown")
         } else {
             .localized("%lld Sources", arguments: object.count)
         }

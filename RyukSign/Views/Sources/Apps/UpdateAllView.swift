@@ -185,7 +185,7 @@ struct UpdateAllView: View {
 			_selection.route = UpdateRoute(key: update.id, sourceIDs: _sourceIDs)
 		} label: {
 			HStack(spacing: 3) {
-				Text(choice?.sourceName ?? .localized("Choose Source"))
+				Text(verbatim: choice?.sourceName ?? String.localized("Choose Source"))
 					.lineLimit(1)
 				Image(systemName: "chevron.right")
 					.font(.wasm(.caption2).weight(.semibold))

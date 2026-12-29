@@ -355,7 +355,7 @@ struct UpdatePickerView: View {
 				Section {
 					ForEach(section.items) { _row($0, key: update.id) }
 				} header: {
-					Text(section.title ?? .localized("Available"))
+					Text(verbatim: section.title ?? String.localized("Available"))
 						.font(.wasm(.headline))
 				} footer: {
 					if pinned.isEmpty, section.id == sections.last?.id {

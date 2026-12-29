@@ -62,7 +62,7 @@ struct SourceAppMenu: View {
 		}
 
 		let isFavorite = _collections.isFavorite(app, in: repository)
-		Button(isFavorite ? .localized("Unfavorite") : .localized("Favorite"), systemImage: isFavorite ? "star.slash" : "star") {
+		Button(isFavorite ? String.localized("Unfavorite") : String.localized("Favorite"), systemImage: isFavorite ? "star.slash" : "star") {
 			_collections.toggleFavorite(app, in: repository)
 		}
 
@@ -113,7 +113,7 @@ struct SourceAppMenu: View {
 				if let key = updateKey ?? (AppUpdateChecker.shared.libraryKeys.contains(bundleID) ? bundleID : nil) {
 					let isIgnored = SkippedUpdatesManager.shared.isIgnored(key)
 					Button(
-						isIgnored ? .localized("Resume Updates") : .localized("Ignore Updates"),
+						isIgnored ? String.localized("Resume Updates") : String.localized("Ignore Updates"),
 						systemImage: isIgnored ? "bell" : "bell.slash"
 					) {
 						SkippedUpdatesManager.shared.toggle(key)
