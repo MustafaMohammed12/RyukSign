@@ -52,8 +52,12 @@ enum EscapeScanGate {
 		var errorDescription: String? { .localized("Held for review, it contains code that can be used for sandbox escapes") }
 	}
 
-	static func review(_ appURL: URL, appName: String, review: Review) async throws {
+	static func review(_ appURL: URL, appName: String, bundleIdentifier: String? = nil, review: Review) async throws {
 		let log = SigningLog.shared
+		if EscapeTrustedApps.isTrusted(bundleIdentifier: bundleIdentifier) {
+			log.info(.localized("Trusted app, skipping the escape scan warning"), category: "scan")
+			return
+		}
 		log.info(.localized("Scanning for sandbox escape code"), category: "scan")
 
 		let scope = EscapeScanSettings.scope
@@ -82,7 +86,7 @@ enum EscapeScanGate {
 		guard EscapeScanSettings.action == .ask else { return }
 		switch review {
 		case .ask:
-			guard await EscapeScanPresenter.confirm(report, title: appName) else { throw Cancelled() }
+			guard await EscapeScanPresenter.confirm(report, title: appName, bundleIdentifier: bundleIdentifier) else { throw Cancelled() }
 		case .hold:
 			throw Held(report: report)
 		}
