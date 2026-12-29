@@ -41,7 +41,7 @@ struct FileHexEditorView: View {
 			.searchable(text: $_query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text(_searchMode == .hex ? "CA FE BA BE" : .localized("Text")))
 			.searchScopes($_searchMode) {
 				Text(verbatim: "Hex").tag(HexDocument.SearchMode.hex)
-				Text(.localized("Text")).tag(HexDocument.SearchMode.text)
+				Text(verbatim: .localized("Text")).tag(HexDocument.SearchMode.text)
 			}
 			.onSubmit(of: .search) { _find(forward: true) }
 			.onChange(of: _query) { _ in _document.clearMatch() }

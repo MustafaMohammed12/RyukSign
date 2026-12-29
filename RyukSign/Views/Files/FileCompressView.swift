@@ -46,7 +46,7 @@ struct FileCompressView: View {
 					}
 					.pickerStyle(.segmented)
 				} header: {
-					Text(.localized("Compression"))
+					Text(verbatim: .localized("Compression"))
 				}
 
 				Section {
@@ -56,7 +56,7 @@ struct FileCompressView: View {
 					}
 				} footer: {
 					if !_request.password.allSatisfy(\.isASCII) {
-						Text(.localized("Use only English letters, numbers and symbols."))
+						Text(verbatim: .localized("Use only English letters, numbers and symbols."))
 					}
 				}
 			}

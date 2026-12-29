@@ -50,7 +50,7 @@ private struct _Folder: View {
 		}
 		.overlay {
 			if _folders.isEmpty {
-				Text(.localized("No Folders"))
+				Text(verbatim: .localized("No Folders"))
 					.foregroundStyle(.secondary)
 			}
 		}
