@@ -68,7 +68,7 @@ struct AppLibraryPicker: View {
 		HStack(spacing: 12) {
 			FRAppIconView(app: app, size: 38)
 			VStack(alignment: .leading, spacing: 2) {
-				Text(app.name ?? .localized("Unknown"))
+				Text(verbatim: app.name ?? String.localized("Unknown"))
 					.lineLimit(1)
 				if let sub = subtitle(app), !sub.isEmpty {
 					Text(sub)
@@ -92,7 +92,7 @@ struct AppLibraryPicker: View {
 	private var _overlay: some View {
 		if !_hasResults {
 			NBContentUnavailable(
-				_libraryEmpty ? .localized("No Apps") : .localized("No Results"),
+				_libraryEmpty ? String.localized("No Apps") : String.localized("No Results"),
 				systemImage: _libraryEmpty ? "square.stack.3d.up.slash" : "magnifyingglass",
 				description: _libraryEmpty
 					? .localized("Import or sign an app to pick from your library.")
