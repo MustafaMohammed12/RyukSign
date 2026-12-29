@@ -144,7 +144,7 @@ private extension StorageDetailView {
 	@ViewBuilder
 	func _deleteAction(_ entry: StorageEntry) -> some View {
 		if !entry.isProtected {
-			Button(.localized("Delete"), systemImage: "trash", role: .destructive) {
+			Button(String.localized("Delete"), systemImage: "trash", role: .destructive) {
 				_delete([entry])
 			}
 		}
@@ -159,14 +159,14 @@ private extension StorageDetailView {
 				}
 			}
 			ToolbarItem(placement: .topBarTrailing) {
-				Button(.localized("Done")) { _isEditing = false; _selection.removeAll() }
+				Button(String.localized("Done")) { _isEditing = false; _selection.removeAll() }
 					.fontWeight(.semibold)
 			}
 		} else {
 			ToolbarItem(placement: .topBarTrailing) {
 				Menu {
 					if !_selectableIds.isEmpty {
-						Button(.localized("Select")) { _isEditing = true }
+						Button(String.localized("Select")) { _isEditing = true }
 					}
 					Picker(.localized("Sort By"), selection: $_sortRaw) {
 						ForEach(ItemSortOption.allCases) { option in

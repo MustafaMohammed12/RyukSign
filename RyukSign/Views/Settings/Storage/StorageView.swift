@@ -124,7 +124,7 @@ private extension StorageView {
 				}
 			} label: {
 				HStack {
-					Label(.localized("Free Up Space"), systemImage: "trash")
+					Label(String.localized("Free Up Space"), systemImage: "trash")
 					Spacer()
 					if let report = _manager.report, !_isClearing {
 						Text(report.reclaimable.formattedFileSize)
