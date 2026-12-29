@@ -26,10 +26,10 @@ struct ConfigurationDictAddView: View {
 
 	// MARK: Body
     var body: some View {
-		NBList(.localized("New")) {
+		NBList(String.localized("New")) {
 			Section {
-				TextField(.localized("Value"), text: $_newKey)
-				TextField(.localized("Replacement"), text: $_newValue)
+				TextField(String.localized("Value"), text: $_newKey)
+				TextField(String.localized("Replacement"), text: $_newValue)
 			}
 			.autocapitalization(.none)
 
