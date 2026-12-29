@@ -208,7 +208,7 @@ struct SourceAppsDetailView: View {
 				Divider()
 
 				if !_events.isEmpty {
-					NBSection(.localized("Events")) {
+					NBSection(String.localized("Events")) {
 						ForEach(_events) { event in
 							_eventCard(event)
 						}
@@ -220,7 +220,7 @@ struct SourceAppsDetailView: View {
 					let currentVer = app.currentVersion ?? _metadata.version,
 					let whatsNewDesc = app.currentAppVersion?.localizedDescription ?? _metadata.releaseNotes
 				{
-					NBSection(.localized("What's New")) {
+					NBSection(String.localized("What's New")) {
 						AppVersionInfo(
 							version: currentVer,
 							date: app.currentDate?.date ?? _metadata.releaseDate,
@@ -242,7 +242,7 @@ struct SourceAppsDetailView: View {
 
                 let screenshotURLs = _displayScreenshotURLs
                 if !screenshotURLs.isEmpty {
-                    NBSection(.localized("Screenshots")) {
+                    NBSection(String.localized("Screenshots")) {
                         _screenshots(screenshotURLs: screenshotURLs)
                     }
 
@@ -250,7 +250,7 @@ struct SourceAppsDetailView: View {
                 }
 
 				if let appDesc = app.cleanedLocalizedDescription ?? _metadata.appDescription {
-					NBSection(.localized("Description")) {
+					NBSection(String.localized("Description")) {
 						VStack(alignment: .leading, spacing: 2) {
 							ExpandableText(text: appDesc, lineLimit: 3)
 						}
@@ -279,7 +279,7 @@ struct SourceAppsDetailView: View {
 				}
 
 				if let rating = _metadata.rating {
-					NBSection(.localized("Ratings & Reviews")) {
+					NBSection(String.localized("Ratings & Reviews")) {
 						HStack(alignment: .firstTextBaseline, spacing: 12) {
 							Text(String(format: "%.1f", rating))
 								.font(.wasm(size: 56, weight: .bold))
@@ -300,7 +300,7 @@ struct SourceAppsDetailView: View {
 					Divider()
 				}
 
-                NBSection(.localized("Information")) {
+                NBSection(String.localized("Information")) {
                     VStack(spacing: 12) {
                         if let sourceName = source.name {
                             _infoRow(title: .localized("Source"), value: sourceName)
@@ -384,14 +384,14 @@ struct SourceAppsDetailView: View {
                 }
 
 				if !_moreFromDeveloper.isEmpty, let developer = app.developer {
-					NBSection(.localized("More by %@", arguments: developer)) {
+					NBSection(String.localized("More by %@", arguments: developer)) {
 						_relatedRow(_moreFromDeveloper)
 					}
 					Divider()
 				}
 
 				if !_moreFromSourceDeduped.isEmpty {
-					NBSection(.localized("More from %@", arguments: source.name ?? .localized("this source"))) {
+					NBSection(String.localized("More from %@", arguments: source.name ?? .localized("this source"))) {
 						_relatedRow(_moreFromSourceDeduped.map { RelatedApp(source: source, app: $0) })
 					}
 					Divider()
@@ -431,11 +431,11 @@ struct SourceAppsDetailView: View {
 		.frame(width: geometry.size.width,
 			   height: geometry.size.height)
 		}
-		.alert(.localized("Notifications are off for WasmSign — turn them on in iOS Settings to get the alert."),
+		.alert(String.localized("Notifications are off for WasmSign — turn them on in iOS Settings to get the alert."),
 			   isPresented: $_watchNotificationsDenied) {
 			Button(String.localized("OK"), role: .cancel) {}
 		}
-		.alert(.localized("Update notifications are turned off in Settings, so this watch won't alert you yet."),
+		.alert(String.localized("Update notifications are turned off in Settings, so this watch won't alert you yet."),
 			   isPresented: $_watchSettingsOff) {
 			Button(String.localized("OK"), role: .cancel) {}
 		}
@@ -611,7 +611,7 @@ extension SourceAppsDetailView {
 				}
 				.contentShape(Rectangle())
 		}
-		.accessibilityLabel(.localized("Notify me when this app updates"))
+		.accessibilityLabel(String.localized("Notify me when this app updates"))
 		.accessibilityValue(watching
 			? .localized("You'll get a notification when a newer version lands.")
 			: .localized("Get a notification when a newer version lands in this source."))
@@ -825,7 +825,7 @@ extension SourceAppsDetailView {
 					.wasmGlassButton(corner: 22, tone: .onDark)
 			}
 			.buttonStyle(.plain)
-			.accessibilityLabel(.localized("Back"))
+			.accessibilityLabel(String.localized("Back"))
 			Spacer()
 			HStack(spacing: 4) {
 				_watchButton
@@ -852,7 +852,7 @@ extension SourceAppsDetailView {
 						.frame(width: 40, height: 44)
 						.contentShape(Rectangle())
 				}
-				.accessibilityLabel(.localized("Share"))
+				.accessibilityLabel(String.localized("Share"))
 			}
 			.padding(.horizontal, 8)
 			.frame(height: 44)
