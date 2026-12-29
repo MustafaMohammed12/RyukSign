@@ -49,6 +49,7 @@ public struct NBButton: View {
 /// Inverted white/black clear glass for the small
 /// toolbar-style buttons — same ground + edge as the
 /// app's glass buttons, replacing the old grey fill.
+@MainActor
 private extension View {
 	@ViewBuilder
 	func nbGlass<S: Shape>(in shape: S) -> some View {
