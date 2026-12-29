@@ -1181,7 +1181,7 @@ struct HomeView: View {
 				}
 			}
 		}
-		.accessibilityLabel(WasmProfileStore.displayName.isEmpty ? .localized("Profile") : WasmProfileStore.displayName)
+		.accessibilityLabel(WasmProfileStore.displayName.isEmpty ? String.localized("Profile") : WasmProfileStore.displayName)
 		.accessibilityHint(String.localized("Opens Settings. Long-press to edit your profile."))
 	}
 
@@ -1225,8 +1225,8 @@ struct HomeView: View {
 							.font(.wasm(.caption2).weight(.bold))
 							.foregroundStyle(status.color)
 							.kerning(1.1)
-						Text(cert == nil ? .localized("Certificate")
-							 : (nickname?.isEmpty == false ? nickname! : .localized("Your certificate")))
+						Text(verbatim: cert == nil ? String.localized("Certificate")
+							 : (nickname?.isEmpty == false ? nickname! : String.localized("Your certificate")))
 							.font(.wasm(.title3).weight(.bold))
 							.lineLimit(1)
 						Text(status.subtitle)
@@ -2148,7 +2148,7 @@ struct HomeView: View {
 					HomeAppIcon(url: item.app.iconURL, size: 52)
 					Text(item.app.currentName).font(.wasm(.headline)).lineLimit(1)
 					HStack(spacing: 6) {
-						Text(item.isGitHub ? .localized("GITHUB") : .localized("NEW"))
+						Text(verbatim: item.isGitHub ? String.localized("GITHUB") : String.localized("NEW"))
 							.font(.wasm(.caption2).weight(.bold))
 							.padding(.horizontal, 6).padding(.vertical, 2)
 							.background((item.isGitHub ? Color.purple : Color.blue).opacity(0.16), in: Capsule())
@@ -2418,7 +2418,7 @@ struct HomeView: View {
 								.font(.wasm(.caption)).foregroundStyle(.secondary)
 								.lineLimit(1).fixedSize(horizontal: true, vertical: false)
 							NavigationLink {
-								_seeAllPage(title: row.source.name ?? .localized("Source"),
+								_seeAllPage(title: row.source.name ?? String.localized("Source"),
 											entries: _visible(
 												_sections.topRows.first { $0.sourceKey == row.sourceKey }?.apps ?? row.apps))
 							} label: {
@@ -2537,7 +2537,7 @@ struct HomeView: View {
 				}
 				.padding(20).background(base)
 			}
-			Text(item.pinned ? .localized("PINNED") : .localized("HAPPENING NOW"))
+			Text(verbatim: item.pinned ? String.localized("PINNED") : String.localized("HAPPENING NOW"))
 				.font(.wasm(.caption).weight(.bold)).foregroundStyle(.white)
 				.padding(.horizontal, 14).padding(.vertical, 8)
 				.background(base, in: UnevenRoundedRectangle(topLeadingRadius: 24, bottomLeadingRadius: 0, bottomTrailingRadius: 16, topTrailingRadius: 0, style: .continuous))
@@ -3152,10 +3152,10 @@ private struct HomeTelegramContent: View {
 					VStack(alignment: .leading, spacing: 2) {
 						Text(verbatim: .localized("IPAs from Telegram")).font(.wasm(.headline))
 						Text(_telegram.isRestoring
-							 ? .localized("Loading channels…")
+							 ? String.localized("Loading channels…")
 							 : _telegram.isConnected
-							 ? .localized("Pin channels to see them here")
-							 : .localized("Connect to browse channel files"))
+							 ? String.localized("Pin channels to see them here")
+							 : String.localized("Connect to browse channel files"))
 							.font(.wasm(.subheadline)).foregroundStyle(.secondary)
 					}
 					Spacer()
