@@ -61,7 +61,7 @@ struct InstallHistoryView: View {
 			if _filtered.isEmpty {
 				if _search.isEmpty && _scope == .all {
 					NBContentUnavailable(
-						.localized("No History"),
+						String.localized("No History"),
 						systemImage: "clock",
 						description: .localized("Apps you sign or install show up here.")
 					)
