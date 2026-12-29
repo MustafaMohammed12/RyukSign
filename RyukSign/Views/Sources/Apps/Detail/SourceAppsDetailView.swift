@@ -229,7 +229,7 @@ struct SourceAppsDetailView: View {
                         if let versions = app.versions {
                             NavigationLink(
                                 destination: VersionHistoryView(app: app, source: source, versions: versions)
-                                    .navigationTitle(.localized("Version History"))
+                                    .navigationTitle(String.localized("Version History"))
                                     .navigationBarTitleDisplayMode(.large)
                             ) {
                                 Text(verbatim: .localized("Version History"))
@@ -433,11 +433,11 @@ struct SourceAppsDetailView: View {
 		}
 		.alert(.localized("Notifications are off for WasmSign — turn them on in iOS Settings to get the alert."),
 			   isPresented: $_watchNotificationsDenied) {
-			Button(.localized("OK"), role: .cancel) {}
+			Button(String.localized("OK"), role: .cancel) {}
 		}
 		.alert(.localized("Update notifications are turned off in Settings, so this watch won't alert you yet."),
 			   isPresented: $_watchSettingsOff) {
-			Button(.localized("OK"), role: .cancel) {}
+			Button(String.localized("OK"), role: .cancel) {}
 		}
 		.fullScreenCover(isPresented: $_isScreenshotPreviewPresented) {
 			let screenshotURLs = _displayScreenshotURLs
@@ -651,7 +651,7 @@ extension SourceAppsDetailView {
 						.foregroundStyle(.orange)
 				}
 			} else {
-				Label(.localized("Unknown — the source doesn't say"),
+				Label(String.localized("Unknown — the source doesn't say"),
 					  systemImage: "questionmark.circle")
 					.foregroundStyle(.secondary)
 			}
@@ -792,7 +792,7 @@ extension SourceAppsDetailView {
 				Button {
 					UIPasteboard.general.string = value
 				} label: {
-					Label(.localized("Copy"), systemImage: "doc.on.doc")
+					Label(String.localized("Copy"), systemImage: "doc.on.doc")
 				}
 			}
 		Divider()
