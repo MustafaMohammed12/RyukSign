@@ -187,7 +187,7 @@ final class SigningHandler: NSObject {
 		}
 		
 		if _options.escapeScan {
-			try await EscapeScanGate.review(movedAppPath, appName: _options.appName ?? _app.name ?? movedAppPath.lastPathComponent, review: _escapeReview)
+			try await EscapeScanGate.review(movedAppPath, appName: _options.appName ?? _app.name ?? movedAppPath.lastPathComponent, bundleIdentifier: _originalBundleIdentifier ?? _app.originalIdentifier ?? _app.identifier, review: _escapeReview)
 		}
 
 		// iOS "26" (19) needs special treatment
