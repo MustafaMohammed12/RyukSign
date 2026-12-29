@@ -68,7 +68,7 @@ struct TunnelView: View {
 			if _connection != .direct {
 				Section {
 					NavigationLink(destination: TunnelAdvancedView()) {
-						Label(.localized("Advanced"), systemImage: "slider.horizontal.3")
+						Label(String.localized("Advanced"), systemImage: "slider.horizontal.3")
 					}
 				}
 			}
@@ -110,7 +110,7 @@ struct TunnelView: View {
 					Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
 				}
 			}
-			Button(.localized("Import Pairing File"), systemImage: "square.and.arrow.down") {
+			Button(String.localized("Import Pairing File"), systemImage: "square.and.arrow.down") {
 				DocumentPicker.open([.xmlPropertyList, .plist, .mobiledevicepairing], folder: .pairing) { urls in
 					guard let url = urls.first else { return }
 					FR.importPairing(url)
@@ -154,7 +154,7 @@ struct TunnelView: View {
 	}
 
 	private var _restartButton: some View {
-		Button(.localized("Restart Heartbeat"), systemImage: "arrow.counterclockwise") {
+		Button(String.localized("Restart Heartbeat"), systemImage: "arrow.counterclockwise") {
 			HeartbeatManager.shared.start(true)
 
 			DispatchQueue.global(qos: .userInitiated).async {

@@ -36,11 +36,11 @@ struct OnDevicePairingSection: View {
 					} icon: {
 						Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
 					}
-					Button(.localized("Reset Pairing"), systemImage: "arrow.counterclockwise", role: .destructive) {
+					Button(String.localized("Reset Pairing"), systemImage: "arrow.counterclockwise", role: .destructive) {
 						_isResetPresenting = true
 					}
 				} else {
-					Button(.localized("Pair This Device"), systemImage: "link.badge.plus") {
+					Button(String.localized("Pair This Device"), systemImage: "link.badge.plus") {
 						_pairing.start()
 					}
 				}
@@ -62,7 +62,7 @@ struct OnDevicePairingSection: View {
 			}
 		}
 		.confirmationDialog(.localized("Reset Pairing"), isPresented: $_isResetPresenting, titleVisibility: .visible) {
-			Button(.localized("Reset"), role: .destructive) {
+			Button(String.localized("Reset"), role: .destructive) {
 				_pairing.reset()
 				hasPairingFile = false
 			}
@@ -75,7 +75,7 @@ struct OnDevicePairingSection: View {
 	}
 
 	private var _cancelButton: some View {
-		Button(.localized("Cancel"), role: .destructive) {
+		Button(String.localized("Cancel"), role: .destructive) {
 			_pairing.cancel()
 		}
 	}
