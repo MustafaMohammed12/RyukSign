@@ -46,11 +46,11 @@ struct SigningInfoPlistView: View {
 				NavigationLink {
 					SigningInfoPlistBackgroundModesView(options: $options, original: _original)
 				} label: {
-					Text(.localized("Background Modes"))
+					Text(verbatim: .localized("Background Modes"))
 				}
 				.badge(merged.backgroundModes.count)
 			} footer: {
-				Text(.localized("These changes are written into the app's Info.plist before it is signed. Editing keys the app relies on can stop it from launching."))
+				Text(verbatim: .localized("These changes are written into the app's Info.plist before it is signed. Editing keys the app relies on can stop it from launching."))
 			}
 
 			Section {
@@ -62,7 +62,7 @@ struct SigningInfoPlistView: View {
 		.searchable(
 			text: $_query,
 			placement: .navigationBarDrawer(displayMode: .automatic),
-			prompt: Text(.localized("Search Keys"))
+			prompt: Text(verbatim: .localized("Search Keys"))
 		)
 		.dismissableKeyboard()
 		.toolbar {
