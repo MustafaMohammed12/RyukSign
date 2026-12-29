@@ -54,10 +54,10 @@ struct InstallationView: View {
 			_showMethodChangedAlert = true
 		}
 		.alert(.localized("Advanced Installation Method"), isPresented: $_showMethodChangedAlert) {
-			Button(.localized("Switch Back"), role: .destructive) {
+			Button(String.localized("Switch Back"), role: .destructive) {
 				_installationMethod = 0
 			}
-			Button(.localized("OK"), role: .cancel) {}
+			Button(String.localized("OK"), role: .cancel) {}
 		} message: {
 			Text(verbatim: .localized("IDevice needs a pairing file and more setup than Server."))
 		}
