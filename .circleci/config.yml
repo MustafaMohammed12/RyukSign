@@ -49,4 +49,4 @@ workflows:
           # main only, so stray pushes don't burn the free credits.
           filters:
             branches:
-              only: main
+              only: staging-v6.0-20261229
