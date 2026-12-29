@@ -194,7 +194,7 @@ struct TunnelView: View {
 				Text(_tunnel.status.title)
 			} icon: {
 				Image(systemName: "circle.fill")
-					.font(.caption2)
+					.font(.wasm(.caption2))
 					.foregroundStyle(_tunnel.status == .connected ? AnyShapeStyle(.green) : AnyShapeStyle(.tertiary))
 			}
 			Spacer()
@@ -226,9 +226,9 @@ struct TunnelView: View {
 		HStack {
 			VStack(alignment: .leading, spacing: 6) {
 				Text(.localized("Heartbeat"))
-					.font(.headline)
+					.font(.wasm(.headline))
 				Text(.localized("The heartbeat is activated in the background, it will restart when the app is re-opened or prompted. If the status below is pulsing, that means its healthy."))
-					.font(.subheadline)
+					.font(.wasm(.subheadline))
 					.foregroundStyle(.secondary)
 			}
 			.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)

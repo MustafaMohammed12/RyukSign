@@ -25,7 +25,7 @@ struct OnDevicePairingSection: View {
 			case .pin(let pin):
 				LabeledContent(.localized("PIN")) {
 					Text(pin)
-						.font(.title2.monospaced().weight(.semibold))
+						.font(.wasm(.title2).monospaced().weight(.semibold))
 						.textSelection(.enabled)
 				}
 				_cancelButton
@@ -54,7 +54,7 @@ struct OnDevicePairingSection: View {
 			case .pin:
 				Text(.localized("Enter this PIN in Settings."))
 			case .waiting:
-				Text(.localized("Open Settings › Privacy & Security › Developer Mode and tap Pair with RyukSign."))
+				Text(.localized("Open Settings › Privacy & Security › Developer Mode and tap Pair with WasmSign."))
 			default:
 				if !hasPairingFile {
 					Text(.localized("Needs Developer Mode. Pairs this device without a computer."))
