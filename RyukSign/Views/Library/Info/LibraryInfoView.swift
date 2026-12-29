@@ -81,7 +81,7 @@ extension LibraryInfoView {
 				)
 			} label: {
 				LabeledContent(String.localized("Description")) {
-					Text(LinkTagParser.strip(from: _displayedDescription) ?? .localized("None"))
+					Text(LinkTagParser.strip(from: _displayedDescription) ?? String.localized("None"))
 						.lineLimit(1)
 				}
 			}
