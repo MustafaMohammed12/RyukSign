@@ -16,7 +16,7 @@ struct CertificatesInfoEntitlementView: View {
 
 	// MARK: Body
 	var body: some View {
-		NBList(.localized("Entitlements")) {
+		NBList(String.localized("Entitlements")) {
 			ForEach(entitlements.keys.sorted(), id: \.self) { key in
 				if let value = entitlements[key]?.value {
 					CertificatesInfoEntitlementCellView(key: key, value: value)
@@ -27,7 +27,7 @@ struct CertificatesInfoEntitlementView: View {
 		.toolbar {
 			ToolbarItem(placement: .topBarTrailing) {
 				Menu {
-					Section(.localized("Copy")) {
+					Section(String.localized("Copy")) {
 						Button {
 							_copy(_readableString)
 						} label: {
@@ -40,7 +40,7 @@ struct CertificatesInfoEntitlementView: View {
 						}
 					}
 
-					Section(.localized("Export File")) {
+					Section(String.localized("Export File")) {
 						Button {
 							_export(_readableString, fileName: "entitlements.txt")
 						} label: {
@@ -156,7 +156,7 @@ struct CertificatesInfoEntitlementView: View {
 
 	private func _copy(_ text: String) {
 		UIPasteboard.general.string = text
-		Toast.info(.localized("Copied"), systemImage: "doc.on.doc.fill")
+		Toast.info(String.localized("Copied"), systemImage: "doc.on.doc.fill")
 	}
 
 	private func _export(_ text: String, fileName: String) {
