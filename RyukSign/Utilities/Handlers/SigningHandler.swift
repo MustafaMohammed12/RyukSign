@@ -212,7 +212,7 @@ final class SigningHandler: NSObject {
 			_options.signingOption == .default,
 			let cert = appCertificate
 		{
-			let certName = cert.nickname ?? Storage.shared.getProvisionFileDecoded(for: cert)?.Name ?? .localized("certificate")
+			let certName = cert.nickname ?? Storage.shared.getProvisionFileDecoded(for: cert)?.Name ?? String.localized("certificate")
 			SigningLog.shared.info(String.localized("Signing with %@", arguments: certName))
 			try await handler.sign()
 		} else if _options.signingOption == .onlyModify {
