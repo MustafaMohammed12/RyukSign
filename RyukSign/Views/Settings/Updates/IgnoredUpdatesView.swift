@@ -72,13 +72,13 @@ struct IgnoredUpdatesView: View {
 	private var _overlay: some View {
 		if _manager.bundleIDs.isEmpty {
 			NBContentUnavailable(
-				.localized("No Ignored Apps"),
+				String.localized("No Ignored Apps"),
 				systemImage: "bell.slash",
 				description: .localized("Long-press an app in Sources and choose Ignore Updates. Ignored apps appear here.")
 			)
 		} else if _filtered.isEmpty {
 			NBContentUnavailable(
-				.localized("No Results"),
+				String.localized("No Results"),
 				systemImage: "magnifyingglass",
 				description: .localized("No ignored apps match your search.")
 			)
