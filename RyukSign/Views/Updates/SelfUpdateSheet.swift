@@ -441,7 +441,7 @@ struct SelfUpdateSheet: View {
 		VStack(spacing: 14) {
 			if _manager.phase == .signedReady {
 				Label(
-					.localized("Downloaded and signed with your remembered certificate. It's ready in the Library — set up pairing in Installation settings, then tap Install there. iOS doesn't allow silent self-replacement."),
+					String.localized("Downloaded and signed with your remembered certificate. It's ready in the Library — set up pairing in Installation settings, then tap Install there. iOS doesn't allow silent self-replacement."),
 					systemImage: "checkmark.circle.fill"
 				)
 				.font(.wasm(.footnote))
