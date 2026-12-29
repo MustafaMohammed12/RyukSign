@@ -77,11 +77,10 @@ struct ToastSettingsView: View {
 						} label: {
 							Image(systemName: "play.fill")
 								.accessibilityLabel(String.localized("Preview"))
-								.font(.footnote.weight(.bold))
+								.font(.wasm(.footnote).weight(.bold))
 								.frame(width: 28, height: 22)
 						}
-						.buttonStyle(.borderedProminent)
-						.buttonBorderShape(.capsule)
+						.buttonStyle(.wasmGlass(corner: 11, padded: false))
 					}
 				}
 				.padding(.vertical, 10)
@@ -241,9 +240,9 @@ private struct ToastHistoryView: View {
 						.foregroundStyle(record.kind.tint)
 					VStack(alignment: .leading, spacing: 2) {
 						Text(record.message)
-							.font(.subheadline)
+							.font(.wasm(.subheadline))
 						Text(record.date.formatted(.relative(presentation: .named)))
-							.font(.caption)
+							.font(.wasm(.caption))
 							.foregroundStyle(.secondary)
 					}
 				}
