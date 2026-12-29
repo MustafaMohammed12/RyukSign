@@ -128,7 +128,7 @@ struct SettingsView: View {
                             .frame(width: 32, height: 32)
                             .background(Color(uiColor: .secondarySystemFill), in: Circle())
                     }
-                    .accessibilityLabel(.localized("Close"))
+                    .accessibilityLabel(String.localized("Close"))
                 }
             }
         }
@@ -156,11 +156,11 @@ extension SettingsView {
             _profileHeader()
         }
 
-        NBSection(.localized("Profile")) {
+        NBSection(String.localized("Profile")) {
             HStack(spacing: 10) {
-                SettingsLabel(.localized("Profile Name"), systemImage: "person.text.rectangle.fill", color: .blue)
+                SettingsLabel(String.localized("Profile Name"), systemImage: "person.text.rectangle.fill", color: .blue)
                 Spacer()
-                TextField(.localized("Your name"), text: $_profileName)
+                TextField(String.localized("Your name"), text: $_profileName)
                     .multilineTextAlignment(.trailing)
                     .textContentType(.name)
                     .autocorrectionDisabled()
@@ -173,7 +173,7 @@ extension SettingsView {
             }
         }
 
-        NBSection(.localized("General")) {
+        NBSection(String.localized("General")) {
             _link(.appearance)
             _link(.language)
             _link(.appIcon)
@@ -182,7 +182,7 @@ extension SettingsView {
                 _showEditHome = true
             } label: {
                 HStack {
-                    SettingsLabel(.localized("Edit Home"), systemImage: "slider.horizontal.3", color: .indigo)
+                    SettingsLabel(String.localized("Edit Home"), systemImage: "slider.horizontal.3", color: .indigo)
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(.wasm(.caption).weight(.semibold))
@@ -195,7 +195,7 @@ extension SettingsView {
             _link(.confirmations)
         }
 
-        NBSection(.localized("Certificates")) {
+        NBSection(String.localized("Certificates")) {
             if let cert = selectedCertificate {
                 CertificatesCellView(cert: cert)
             } else {
@@ -209,15 +209,15 @@ extension SettingsView {
             Text(verbatim: .localized("Add and manage certificates used for signing applications."))
         }
 
-        NBSection(.localized("Signing")) {
+        NBSection(String.localized("Signing")) {
             _link(.signingOptions)
             _link(.tweaks)
             _link(.installation)
         }
 
-        NBSection(.localized("Sources & Updates")) {
+        NBSection(String.localized("Sources & Updates")) {
             NavigationLink { TelegramFilesView() } label: {
-                SettingsLabel(.localized("IPAs from Telegram"), systemImage: "paperplane.fill", color: .blue)
+                SettingsLabel(String.localized("IPAs from Telegram"), systemImage: "paperplane.fill", color: .blue)
             }
             _link(.sources)
             _link(.appUpdates)
@@ -227,7 +227,7 @@ extension SettingsView {
 
         _files()
 
-        NBSection(.localized("Data")) {
+        NBSection(String.localized("Data")) {
             _link(.storage)
             _link(.history)
             _link(.backup)
@@ -246,7 +246,7 @@ extension SettingsView {
             _showProfileEditor = true
         } label: {
             HStack {
-                SettingsLabel(.localized("Profile Picture"), systemImage: "person.crop.circle.fill", color: .gray)
+                SettingsLabel(String.localized("Profile Picture"), systemImage: "person.crop.circle.fill", color: .gray)
                 Spacer()
                 Image(systemName: "chevron.right")
                     .font(.wasm(.caption).weight(.semibold))
@@ -255,7 +255,7 @@ extension SettingsView {
             .foregroundStyle(.primary)
             .contentShape(Rectangle())
         }
-        .accessibilityLabel(.localized("Change Profile Picture"))
+        .accessibilityLabel(String.localized("Change Profile Picture"))
     }
 
     /// App Store account-style header (Settings tab only); tapping
@@ -285,7 +285,7 @@ extension SettingsView {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(.localized("Change Profile Picture"))
+            .accessibilityLabel(String.localized("Change Profile Picture"))
             .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
         }
     }
@@ -368,7 +368,7 @@ extension SettingsView {
     
     @ViewBuilder
     private func _files() -> some View {
-        NBSection(.localized("Files")) {
+        NBSection(String.localized("Files")) {
             _link(.filesCompression)
             _link(.webManager)
             Menu {

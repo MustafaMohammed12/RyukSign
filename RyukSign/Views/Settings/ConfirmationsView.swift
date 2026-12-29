@@ -12,7 +12,7 @@ struct ConfirmationsView: View {
 	@AppStorage(Confirmation.singleKey) private var _asksForOne = false
 
 	var body: some View {
-		NBList(.localized("Confirmations")) {
+		NBList(String.localized("Confirmations")) {
 			ForEach(Confirmation.Area.allCases, id: \.self) { area in
 				NBSection(area.title) {
 					ForEach(Confirmation.allCases.filter { $0.area == area }) { confirmation in
@@ -26,7 +26,7 @@ struct ConfirmationsView: View {
 				Toggle(isOn: $_asksForOne) {
 					Label(String.localized("Single Items"), systemImage: "1.circle")
 				}
-				.settingsAnchor(.localized("Single Items"))
+				.settingsAnchor(String.localized("Single Items"))
 			} footer: {
 				Text(verbatim: .localized("Also asks when you delete one app, repository or tweak. Those can always be undone. Resets always ask."))
 			}

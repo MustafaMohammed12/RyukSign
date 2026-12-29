@@ -13,7 +13,7 @@ struct TabBarSettingsView: View {
 	@AppStorage(TabBarPreferences.longPressHomeSettingsKey) private var _longPressHomeSettings = true
 
 	var body: some View {
-		NBList(.localized("Tab Bar"), type: .list) {
+		NBList(String.localized("Tab Bar"), type: .list) {
 			AppPreview(prefs: _prefs, profileButton: _profileButtonEnabled)
 
 			Section {
@@ -24,16 +24,16 @@ struct TabBarSettingsView: View {
 				} label: {
 					Label(String.localized("Open On Launch"), systemImage: "house")
 				}
-				.settingsAnchor(.localized("Open On Launch"))
+				.settingsAnchor(String.localized("Open On Launch"))
 				.pickerStyle(.menu)
 				.tint(.secondary)
 
 
 				if TabBarPreferences.isPhone {
 					Toggle(isOn: $_prefs.separateTabEnabled) {
-						_label(.localized("Separate Tab"), "circle.dashed", "tab.separate")
+						_label(String.localized("Separate Tab"), "circle.dashed", "tab.separate")
 					}
-					.settingsAnchor(.localized("Separate Tab"))
+					.settingsAnchor(String.localized("Separate Tab"))
 
 					if _prefs.separateTabEnabled {
 						Picker(selection: $_prefs.separateTabChoice) {
@@ -41,54 +41,54 @@ struct TabBarSettingsView: View {
 								Text(tab.title).tag(tab)
 							}
 						} label: {
-							_label(.localized("Separate Circular Tab"), "circle", "tab.separateChoice")
+							_label(String.localized("Separate Circular Tab"), "circle", "tab.separateChoice")
 						}
 						.pickerStyle(.menu)
 						.tint(.secondary)
-						.settingsAnchor(.localized("Separate Circular Tab"))
+						.settingsAnchor(String.localized("Separate Circular Tab"))
 					}
 				}
 
 
 
 				Toggle(isOn: $_prefs.showsNames) {
-					_label(.localized("Show Names"), "textformat", "tab.names")
+					_label(String.localized("Show Names"), "textformat", "tab.names")
 				}
-				.settingsAnchor(.localized("Show Names"))
+				.settingsAnchor(String.localized("Show Names"))
 				if #available(iOS 26.0, *), TabBarPreferences.isPhone {
 					Toggle(isOn: $_prefs.collapses) {
-						_label(.localized("Shrink While Scrolling"), "arrow.down.right.and.arrow.up.left", "tab.collapses")
+						_label(String.localized("Shrink While Scrolling"), "arrow.down.right.and.arrow.up.left", "tab.collapses")
 					}
-					.settingsAnchor(.localized("Shrink While Scrolling"))
+					.settingsAnchor(String.localized("Shrink While Scrolling"))
 				}
 			} footer: {
 				if let _note { Text(_note) }
 			}
 
-			NBSection(.localized("Home")) {
+			NBSection(String.localized("Home")) {
 				Toggle(isOn: Binding(
 					get: { !_prefs.isHidden(.home) },
 					set: { _prefs.setHidden(.home, !$0) }
 				)) {
-					_label(.localized("Home Tab"), "house.fill", "tab.home")
+					_label(String.localized("Home Tab"), "house.fill", "tab.home")
 				}
 				.disabled(true)
-				.settingsAnchor(.localized("Home Tab"))
+				.settingsAnchor(String.localized("Home Tab"))
 
 				Toggle(isOn: Binding(get: { _profileButtonEnabled }, set: { _setShortcut(profile: true, $0) })) {
-					_label(.localized("Profile Button"), "person.crop.circle", "tab.profileButton")
+					_label(String.localized("Profile Button"), "person.crop.circle", "tab.profileButton")
 				}
-				.settingsAnchor(.localized("Profile Button"))
+				.settingsAnchor(String.localized("Profile Button"))
 
 				Toggle(isOn: Binding(get: { _longPressHomeSettings }, set: { _setShortcut(profile: false, $0) })) {
-					_label(.localized("Long-Press Home for Settings"), "hand.tap", "tab.longPressHome")
+					_label(String.localized("Long-Press Home for Settings"), "hand.tap", "tab.longPressHome")
 				}
-				.settingsAnchor(.localized("Long-Press Home for Settings"))
+				.settingsAnchor(String.localized("Long-Press Home for Settings"))
 			} footer: {
 				Text(verbatim: .localized("Settings opens only from the profile button or by long-pressing the Home tab. There is no Settings tab, so the Home tab always stays and at least one shortcut stays on."))
 			}
 
-			NBSection(.localized("Tabs")) {
+			NBSection(String.localized("Tabs")) {
 				ForEach(_prefs.listedTabs, id: \.self) { tab in
 					_row(for: tab)
 						.settingsAnchor(tab.title)
@@ -101,7 +101,7 @@ struct TabBarSettingsView: View {
 			}
 
 			if !_offBarTabs.isEmpty {
-				NBSection(.localized("Off-Bar Tabs")) {
+				NBSection(String.localized("Off-Bar Tabs")) {
 					ForEach(_offBarTabs, id: \.self) { tab in
 						Button {
 							TabSelectionObserver.shared.open(tab)
@@ -126,7 +126,7 @@ struct TabBarSettingsView: View {
 					withAnimation(.smooth, _prefs.reset)
 				}
 				.disabled(_prefs.isDefault && _profileButtonEnabled && _longPressHomeSettings)
-				.settingsAnchor(.localized("Reset to Default"))
+				.settingsAnchor(String.localized("Reset to Default"))
 			}
 		}
 	}
