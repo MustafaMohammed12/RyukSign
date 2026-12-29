@@ -148,7 +148,7 @@ struct CertificateHealthView: View {
 						Text(result.filesText)
 					} header: { Text(verbatim: .localized("Files")) }
 					Section {
-						Button(.localized("Check Again"), systemImage: "arrow.clockwise") { _run() }
+						Button(String.localized("Check Again"), systemImage: "arrow.clockwise") { _run() }
 							.disabled(_checking)
 					}
 				} else {
@@ -160,11 +160,11 @@ struct CertificateHealthView: View {
 					}
 				}
 			}
-			.navigationTitle(.localized("Certificate Health"))
+			.navigationTitle(String.localized("Certificate Health"))
 			.navigationBarTitleDisplayMode(.inline)
 			.toolbar {
 				ToolbarItem(placement: .topBarTrailing) {
-					Button(.localized("Done")) { _dismiss() }
+					Button(String.localized("Done")) { _dismiss() }
 				}
 			}
 		}
