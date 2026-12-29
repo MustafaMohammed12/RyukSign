@@ -42,7 +42,7 @@ struct CertificatesAddView: View {
 				NBSection(.localized("Password")) {
 					SecureField(.localized("Enter Password"), text: $_p12Password)
 				} footer: {
-					Text(.localized("Enter the password associated with the private key. Leave it blank if theres no password required."))
+					Text(verbatim: .localized("Enter the password associated with the private key. Leave it blank if theres no password required."))
 				}
 				
 				Section {

@@ -78,7 +78,7 @@ struct CertificatesView: View {
 		}
 		.navigationTitle(.localized("Certificates"))
 		.if(_isSearchable && !_isReordering) {
-			$0.searchable(text: $_searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: Text(.localized("Search certificates")))
+			$0.searchable(text: $_searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: Text(verbatim: .localized("Search certificates")))
 		}
 		.task(id: _certificates.count) {
 			guard _isSearchable else { return }
@@ -195,7 +195,7 @@ extension CertificatesView {
 			} label: {
 				HStack(spacing: 10) {
 					Image(systemName: "stethoscope")
-					Text(.localized("Check Certificate Health"))
+					Text(verbatim: .localized("Check Certificate Health"))
 						.font(.wasm(.headline))
 					Spacer()
 					Image(systemName: "chevron.right").foregroundStyle(.secondary)
@@ -208,7 +208,7 @@ extension CertificatesView {
 			}
 			.buttonStyle(.plain)
 			.disabled(selected == nil)
-			Text(.localized("Expiry, revocation (OCSP), team and entitlements of the selected certificate."))
+			Text(verbatim: .localized("Expiry, revocation (OCSP), team and entitlements of the selected certificate."))
 				.font(.wasm(.footnote))
 				.foregroundStyle(.secondary)
 				.padding(.horizontal)
@@ -220,7 +220,7 @@ extension CertificatesView {
 		VStack(alignment: .leading, spacing: 8) {
 			Toggle(isOn: $_remindersEnabled) {
 				HStack(spacing: 8) {
-					Text(.localized("Revocation Alerts"))
+					Text(verbatim: .localized("Revocation Alerts"))
 					NewTag(setting: "certificates.revocationAlerts")
 				}
 			}
@@ -230,7 +230,7 @@ extension CertificatesView {
 					RoundedRectangle(cornerRadius: NBRadius.large)
 						.fill(Color(uiColor: .quaternarySystemFill))
 				)
-			Text(.localized("Get notified only if a certificate is revoked. No expiry reminders."))
+			Text(verbatim: .localized("Get notified only if a certificate is revoked. No expiry reminders."))
 				.font(.wasm(.footnote))
 				.foregroundStyle(.secondary)
 				.padding(.horizontal)

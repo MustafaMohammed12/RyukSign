@@ -149,7 +149,7 @@ struct ReSignAppsView: View {
 				}
 			}
 		} footer: {
-			Text(.localized("Every selected app is signed again with this certificate, keeping its bundle ID, name, icon, tweaks and signing options."))
+			Text(verbatim: .localized("Every selected app is signed again with this certificate, keeping its bundle ID, name, icon, tweaks and signing options."))
 		}
 	}
 
@@ -157,14 +157,14 @@ struct ReSignAppsView: View {
 	private var _modeSection: some View {
 		NBSection(.localized("After Signing")) {
 			Picker(.localized("After Signing"), selection: $_installsAfterSigning) {
-				Text(.localized("Sign & Install")).tag(true)
-				Text(.localized("Sign Only")).tag(false)
+				Text(verbatim: .localized("Sign & Install")).tag(true)
+				Text(verbatim: .localized("Sign Only")).tag(false)
 			}
 			.pickerStyle(.segmented)
 			.labelsHidden()
 			.listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
 		} footer: {
-			Text(.localized("Installing over the same bundle ID keeps each app's data when the certificate is from the same team. A different team's certificate can't install over the old app; those apps get their own choice below. Data in app-group or team-shared containers, and keychain items tied to the old team, may not carry over."))
+			Text(verbatim: .localized("Installing over the same bundle ID keeps each app's data when the certificate is from the same team. A different team's certificate can't install over the old app; those apps get their own choice below. Data in app-group or team-shared containers, and keychain items tied to the old team, may not carry over."))
 		}
 	}
 
@@ -180,14 +180,14 @@ struct ReSignAppsView: View {
 				.foregroundStyle(.orange)
 
 				Picker(.localized("Different Team"), selection: $_installsAsCopy) {
-					Text(.localized("Install as Copy")).tag(true)
-					Text(.localized("Keep Bundle ID")).tag(false)
+					Text(verbatim: .localized("Install as Copy")).tag(true)
+					Text(verbatim: .localized("Keep Bundle ID")).tag(false)
 				}
 				.pickerStyle(.segmented)
 				.labelsHidden()
 
 				HStack {
-					Text(.localized("Install as Copy"))
+					Text(verbatim: .localized("Install as Copy"))
 					NewTag(setting: "certTransfer")
 				}
 			} footer: {
@@ -227,7 +227,7 @@ struct ReSignAppsView: View {
 				_appRow(for: app)
 			}
 		} footer: {
-			Text(.localized("Apps on a revoked or expired certificate are selected for you. Re-signing them with a working certificate and installing over the top brings them back without losing their data."))
+			Text(verbatim: .localized("Apps on a revoked or expired certificate are selected for you. Re-signing them with a working certificate and installing over the top brings them back without losing their data."))
 		}
 	}
 
@@ -335,7 +335,7 @@ struct ReSignAppsView: View {
 					.lineLimit(1)
 			}
 		} else {
-			Text(.localized("Unknown certificate"))
+			Text(verbatim: .localized("Unknown certificate"))
 				.font(.wasm(.caption))
 				.foregroundStyle(.secondary)
 		}
