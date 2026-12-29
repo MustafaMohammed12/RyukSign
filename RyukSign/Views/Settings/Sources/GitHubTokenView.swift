@@ -22,7 +22,7 @@ struct GitHubTokenView: View {
 			NBSection(.localized("Token")) {
 				if _saved {
 					LabeledContent {
-						Text(.localized("Saved in Keychain"))
+						Text(verbatim: .localized("Saved in Keychain"))
 							.foregroundColor(.secondary)
 					} label: {
 						Label(.localized("Token"), systemImage: "key.fill")
@@ -53,7 +53,7 @@ struct GitHubTokenView: View {
 						_status = .localized("Token removed. GitHub sources use the public 60 requests/hour limit again.")
 						_statusIsError = false
 					} label: {
-						Text(.localized("Remove Token"))
+						Text(verbatim: .localized("Remove Token"))
 					}
 				}
 				if let _status {
@@ -62,7 +62,7 @@ struct GitHubTokenView: View {
 						.foregroundColor(_statusIsError ? .red : .secondary)
 				}
 			} footer: {
-				Text(.localized("Optional. A token raises the GitHub limit from 60 to 5,000 requests/hour and unlocks private repositories as sources. It is stored only in this iPhone's Keychain and sent only to api.github.com."))
+				Text(verbatim: .localized("Optional. A token raises the GitHub limit from 60 to 5,000 requests/hour and unlocks private repositories as sources. It is stored only in this iPhone's Keychain and sent only to api.github.com."))
 			}
 
 			NBSection(.localized("Create a Token")) {
@@ -73,7 +73,7 @@ struct GitHubTokenView: View {
 						  systemImage: "arrow.up.right.square")
 				}
 			} footer: {
-				Text(.localized("Choose a fine-grained token, select the repositories you want as sources, and grant read-only Contents access. That is all WasmSign needs."))
+				Text(verbatim: .localized("Choose a fine-grained token, select the repositories you want as sources, and grant read-only Contents access. That is all WasmSign needs."))
 			}
 		}
 	}

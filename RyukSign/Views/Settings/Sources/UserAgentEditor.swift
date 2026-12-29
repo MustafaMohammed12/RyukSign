@@ -50,7 +50,7 @@ struct UserAgentEditor: View {
 			}
 		} footer: {
 			if let value, UserAgentSettings.validated(value) == nil {
-				Text(.localized("Use printable ASCII characters only."))
+				Text(verbatim: .localized("Use printable ASCII characters only."))
 					.foregroundStyle(.red)
 			} else {
 				Text(footer)
@@ -66,7 +66,7 @@ struct UserAgentEditor: View {
 			}
 			Button(.localized("Cancel"), role: .cancel) {}
 		} message: {
-			Text(.localized("A wrong User-Agent can break sources and downloads."))
+			Text(verbatim: .localized("A wrong User-Agent can break sources and downloads."))
 		}
 	}
 }

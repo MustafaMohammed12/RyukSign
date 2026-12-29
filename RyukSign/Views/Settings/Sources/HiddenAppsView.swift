@@ -106,7 +106,7 @@ struct HiddenAppsView: View {
 				if !id.isEmpty { _collections.setHidden([id], hidden: true) }
 			}
 		} message: {
-			Text(.localized("Hidden in every source."))
+			Text(verbatim: .localized("Hidden in every source."))
 		}
 		.task(id: _collections.hiddenApps) {
 			let bundleIDs = Set(_collections.hiddenApps.map { $0.split(separator: "|").last.map(String.init) ?? $0 })

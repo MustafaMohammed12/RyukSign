@@ -53,12 +53,12 @@ struct SourceHealthView: View {
 				}
 				.disabled(_isRefreshingAll || _sources.isEmpty)
 			} footer: {
-				Text(.localized("Force refresh bypasses the cache and re-downloads every catalog now. A source is stale when its last successful fetch is older than your refresh setting, and broken when it failed to load with no cached copy to show."))
+				Text(verbatim: .localized("Force refresh bypasses the cache and re-downloads every catalog now. A source is stale when its last successful fetch is older than your refresh setting, and broken when it failed to load with no cached copy to show."))
 			}
 
 			NBSection(.localized("Sources")) {
 				if _items.isEmpty {
-					Text(.localized("No sources yet."))
+					Text(verbatim: .localized("No sources yet."))
 						.foregroundStyle(.secondary)
 				}
 				ForEach(_items) { item in
@@ -91,7 +91,7 @@ struct SourceHealthView: View {
 						.font(.wasm(.headline))
 						.lineLimit(1)
 					if item.isGitHub {
-						Text(.localized("GitHub"))
+						Text(verbatim: .localized("GitHub"))
 							.font(.wasm(.caption2).bold())
 							.padding(.horizontal, 6)
 							.padding(.vertical, 2)

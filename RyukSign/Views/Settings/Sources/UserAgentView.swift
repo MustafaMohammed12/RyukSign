@@ -50,7 +50,7 @@ struct UserAgentView: View {
 						.buttonStyle(.plain)
 					}
 				} footer: {
-					Text(.localized("An override replaces the User-Agent for that source only."))
+					Text(verbatim: .localized("An override replaces the User-Agent for that source only."))
 				}
 			}
 		}

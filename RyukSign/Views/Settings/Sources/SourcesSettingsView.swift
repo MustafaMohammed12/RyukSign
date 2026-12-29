@@ -50,7 +50,7 @@ struct SourcesSettingsView: View {
 						Text(verbatim: "\(_collections.hiddenApps.count)")
 					} label: {
 						HStack(spacing: 8) {
-							Text(.localized("Hidden Apps"))
+							Text(verbatim: .localized("Hidden Apps"))
 							NewTag(setting: "hiddenApps")
 						}
 					}
@@ -61,7 +61,7 @@ struct SourcesSettingsView: View {
 				Toggle(.localized("News in All Repositories"), isOn: $_combinedNews)
 					.settingsAnchor(.localized("News in All Repositories"))
 			} footer: {
-				Text(.localized("Default View is what the Sources tab opens to."))
+				Text(verbatim: .localized("Default View is what the Sources tab opens to."))
 			}
 
 			NBSection(.localized("Network")) {
@@ -69,7 +69,7 @@ struct SourcesSettingsView: View {
 					SourceHealthView()
 				} label: {
 					HStack(spacing: 8) {
-						Text(.localized("Source Health"))
+						Text(verbatim: .localized("Source Health"))
 						NewTag(setting: "sourceHealth")
 					}
 				}
@@ -82,7 +82,7 @@ struct SourcesSettingsView: View {
 							? .localized("Saved") : .localized("Optional"))
 							.foregroundColor(.secondary)
 					} label: {
-						Text(.localized("GitHub Token"))
+						Text(verbatim: .localized("GitHub Token"))
 					}
 				}
 				.settingsAnchor(.localized("GitHub Token"))
@@ -111,7 +111,7 @@ struct SourcesSettingsView: View {
 					_cacheSize = 0
 				} label: {
 					HStack {
-						Text(.localized("Clear Cache"))
+						Text(verbatim: .localized("Clear Cache"))
 						Spacer()
 						Text(_cacheSize.formattedFileSize)
 							.foregroundColor(.secondary)
@@ -119,7 +119,7 @@ struct SourcesSettingsView: View {
 				}
 				.disabled(_cacheSize == 0)
 			} footer: {
-				Text(.localized("Sources open instantly from the last copy and refresh in the background."))
+				Text(verbatim: .localized("Sources open instantly from the last copy and refresh in the background."))
 			}
 		}
 		.task {
