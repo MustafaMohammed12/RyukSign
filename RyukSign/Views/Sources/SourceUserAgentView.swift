@@ -29,7 +29,7 @@ struct SourceUserAgentView: View {
 				NBToolbarButton(role: .cancel)
 
 				NBToolbarButton(
-					.localized("Save"),
+					String.localized("Save"),
 					style: .text,
 					placement: .confirmationAction,
 					isDisabled: _value.map { UserAgentSettings.validated($0) == nil } ?? false

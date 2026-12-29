@@ -265,7 +265,7 @@ struct SourcesAddView: View {
 
 		if !_isImporting && !_isAddingRyukRepos && !_isSavingSource {
 			NBToolbarButton(
-				.localized("Save"),
+				String.localized("Save"),
 				style: .text,
 				placement: .confirmationAction,
 				isDisabled: _userAgent.map { UserAgentSettings.validated($0) == nil } ?? false

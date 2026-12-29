@@ -167,7 +167,7 @@ struct SourcesView: View {
 			.tabPage()
 			.toolbar {
 				NBToolbarButton(
-					.localized("Add"),
+					String.localized("Add"),
 					systemImage: "plus",
 					style: .icon,
 					placement: .topBarTrailing
@@ -291,7 +291,7 @@ struct SourcesView: View {
 
 	private func _allRepositoriesItem(isWide: Bool = false) -> some View {
 		_collectionItem(
-			.localized("All Repositories"),
+			String.localized("All Repositories"),
 			subtitle: .localized("See all apps from your sources"),
 			count: _appCount(_nonExcludedSources),
 			previews: Array(_nonExcludedSources.filter { viewModel.sources[$0] != nil }.compactMap(\.iconURL).prefix(3)),
@@ -308,7 +308,7 @@ struct SourcesView: View {
 	private var _collectionItems: some View {
 		if !_collections.favoriteApps.isEmpty {
 			_collectionItem(
-				.localized("Favorite Apps"),
+				String.localized("Favorite Apps"),
 				subtitle: _collections.favoriteScope == nil
 					? .localized("From all sources")
 					: .localized("From %lld sources", arguments: _collections.favoriteSources(_sources).count),
@@ -443,7 +443,7 @@ struct SourcesView: View {
 		if !others.isEmpty {
 			let sectionTitle = _isEditMode ? String.localized("%lld selected", arguments: _selectedSources.count) : "\(others.count)"
 			NBSection(
-				.localized("Repositories"),
+				String.localized("Repositories"),
 				secondary: sectionTitle
 			) {
 				_rows(others)
@@ -549,7 +549,7 @@ struct SourcesView: View {
 			// A search with no matches is not "no repositories":
 			// say so, and do not offer Add Source for it.
 			NBContentUnavailable(
-				.localized("No Results"),
+				String.localized("No Results"),
 				systemImage: "magnifyingglass",
 				description: .localized("No sources match your search.")
 			)
@@ -765,7 +765,7 @@ struct NoRepositoriesView: View {
 
 	var body: some View {
 		NBContentUnavailable(
-			.localized("No Repositories"),
+			String.localized("No Repositories"),
 			systemImage: TabEnum.sources.icon,
 			description: .localized("Get started by adding your first repository.")
 		) {
