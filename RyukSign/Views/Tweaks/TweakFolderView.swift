@@ -80,8 +80,8 @@ struct TweakFolderView: View {
 		.sheet(item: $_sheet) { sheet in _sheetView(sheet) }
 		.alert(.localized("Rename Folder"), isPresented: $_isRenaming) {
 			TextField(.localized("Folder Name"), text: $_renameText)
-			Button(.localized("Cancel"), role: .cancel) {}
-			Button(.localized("Save")) { manager.renameFolder(folderId, to: _renameText) }
+			Button(String.localized("Cancel"), role: .cancel) {}
+			Button(String.localized("Save")) { manager.renameFolder(folderId, to: _renameText) }
 		}
 		.animation(.smooth, value: manager.tweaks)
 		.animation(.smooth, value: _isEditing)
@@ -99,14 +99,14 @@ struct TweakFolderView: View {
 				}
 			}
 			ToolbarItem(placement: .topBarTrailing) {
-				Button(.localized("Done")) { _isEditing = false; _selection.removeAll() }
+				Button(String.localized("Done")) { _isEditing = false; _selection.removeAll() }
 					.fontWeight(.semibold)
 			}
 		} else {
 			ToolbarItem(placement: .topBarTrailing) {
 				Menu {
 					if manager.tweakCount(inFolder: folderId) > 0 {
-						Button(.localized("Select")) { _isEditing = true }
+						Button(String.localized("Select")) { _isEditing = true }
 					}
 					Picker(.localized("Sort By"), selection: $_sortRaw) {
 						ForEach(ItemSortOption.allCases) { option in
@@ -114,15 +114,15 @@ struct TweakFolderView: View {
 						}
 					}
 					Divider()
-					Button { _shareFolder() } label: { Label(.localized("Share Folder"), systemImage: "square.and.arrow.up") }
-					Button { _saveFolder() } label: { Label(.localized("Save Folder to Files"), systemImage: "arrow.down.doc") }
+					Button { _shareFolder() } label: { Label(String.localized("Share Folder"), systemImage: "square.and.arrow.up") }
+					Button { _saveFolder() } label: { Label(String.localized("Save Folder to Files"), systemImage: "arrow.down.doc") }
 					Button {
 						_renameText = _folderName
 						Presentation.afterDismiss { _isRenaming = true }
-					} label: { Label(.localized("Rename Folder"), systemImage: "pencil") }
+					} label: { Label(String.localized("Rename Folder"), systemImage: "pencil") }
 					Button(role: .destructive) {
 						if let folder = manager.folder(folderId) { Confirmation.delete(folder) { dismiss() } }
-					} label: { Label(.localized("Delete Folder"), systemImage: "trash") }
+					} label: { Label(String.localized("Delete Folder"), systemImage: "trash") }
 				} label: {
 					Image(systemName: "ellipsis")
 						.accessibilityLabel(String.localized("More"))

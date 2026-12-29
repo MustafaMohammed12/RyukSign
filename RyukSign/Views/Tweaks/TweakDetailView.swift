@@ -119,7 +119,7 @@ extension TweakDetailView {
 				get: { tweak.isEnabled },
 				set: { v in manager.mutate(tweakId) { $0.isEnabled = v } }
 			)) {
-				Label(.localized("Enabled"), systemImage: "power")
+				Label(String.localized("Enabled"), systemImage: "power")
 			}
 		}
 	}
@@ -140,7 +140,7 @@ extension TweakDetailView {
 			Button {
 				_addVersion()
 			} label: {
-				Label(.localized("Add Version"), systemImage: "plus")
+				Label(String.localized("Add Version"), systemImage: "plus")
 			}
 		}
 	}
@@ -172,12 +172,12 @@ extension TweakDetailView {
 			Button(role: .destructive) {
 				manager.deleteVersion(version.id, from: tweakId)
 			} label: {
-				Label(.localized("Delete"), systemImage: "trash")
+				Label(String.localized("Delete"), systemImage: "trash")
 			}
 			Button {
 				_share(version)
 			} label: {
-				Label(.localized("Share"), systemImage: "square.and.arrow.up")
+				Label(String.localized("Share"), systemImage: "square.and.arrow.up")
 			}
 			.tint(.blue)
 		}
@@ -185,12 +185,12 @@ extension TweakDetailView {
 			Button {
 				_share(version)
 			} label: {
-				Label(.localized("Share"), systemImage: "square.and.arrow.up")
+				Label(String.localized("Share"), systemImage: "square.and.arrow.up")
 			}
 			Button {
 				_exportToFiles(version)
 			} label: {
-				Label(.localized("Save to Files"), systemImage: "folder")
+				Label(String.localized("Save to Files"), systemImage: "folder")
 			}
 			if MenuAction.scanTweak.isShown(in: _hiddenActions) {
 				Button {
@@ -214,7 +214,7 @@ extension TweakDetailView {
 				Button {
 					_addFiles()
 				} label: {
-					Label(.localized("Add File"), systemImage: "plus")
+					Label(String.localized("Add File"), systemImage: "plus")
 				}
 			} footer: {
 				Text(verbatim: .localized("A tweak can bundle several files (e.g. a .deb plus dylibs). Each one can be turned off or given its own injection settings. Add frameworks, bundles and extensions via Extract or Web Manager."))
@@ -227,12 +227,12 @@ extension TweakDetailView {
 		let isInjectable = component.fileType.isInjectable
 		DisclosureGroup(isExpanded: _componentExpansion(component.id)) {
 			Toggle(isOn: _componentEnabled(version: version, component: component)) {
-				Label(.localized("Include When Injecting"), systemImage: "syringe")
+				Label(String.localized("Include When Injecting"), systemImage: "syringe")
 			}
 
 			if isInjectable {
 				Toggle(isOn: _componentOverride(tweak: tweak, version: version, component: component)) {
-					Label(.localized("Custom Settings For This File"), systemImage: "slider.horizontal.3")
+					Label(String.localized("Custom Settings For This File"), systemImage: "slider.horizontal.3")
 				}
 				if component.config != nil {
 					TweakConfigFields(
@@ -259,13 +259,13 @@ extension TweakDetailView {
 					currentConfig: component.config ?? tweak.config
 				)
 			} label: {
-				Label(.localized("File Info & Dependencies"), systemImage: "info.circle")
+				Label(String.localized("File Info & Dependencies"), systemImage: "info.circle")
 			}
 
 			Button(role: .destructive) {
 				manager.deleteComponent(component.id, versionId: version.id, from: tweakId)
 			} label: {
-				Label(.localized("Remove File"), systemImage: "trash")
+				Label(String.localized("Remove File"), systemImage: "trash")
 			}
 		} label: {
 			HStack(spacing: 12) {
@@ -328,7 +328,7 @@ extension TweakDetailView {
 				get: { tweak.injectByDefault },
 				set: { v in manager.mutate(tweakId) { $0.injectByDefault = v } }
 			)) {
-				Label(.localized("Inject Into Every App"), systemImage: "infinity")
+				Label(String.localized("Inject Into Every App"), systemImage: "infinity")
 			}
 		} footer: {
 			Text(verbatim: .localized("When on, this tweak is added to every app you sign (still editable per-sign)."))
@@ -341,7 +341,7 @@ extension TweakDetailView {
 						Button(role: .destructive) {
 							manager.mutate(tweakId) { $0.autoInjectBundleIds.removeAll { $0 == id } }
 						} label: {
-							Label(.localized("Delete"), systemImage: "trash")
+							Label(String.localized("Delete"), systemImage: "trash")
 						}
 					}
 			}
@@ -362,7 +362,7 @@ extension TweakDetailView {
 			Button {
 				Presentation.afterDismiss { _isPickingFromLibrary = true }
 			} label: {
-				Label(.localized("Choose From Library"), systemImage: "apps.iphone")
+				Label(String.localized("Choose From Library"), systemImage: "apps.iphone")
 			}
 		} footer: {
 			Text(tweak.injectByDefault

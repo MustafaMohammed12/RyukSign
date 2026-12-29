@@ -26,7 +26,7 @@ struct TweakInjectConfigView: View {
 		NBList(spec.displayName) {
 			NBSection(.localized("Injection")) {
 				Toggle(isOn: $spec.enabled) {
-					Label(.localized("Inject This Tweak"), systemImage: "syringe")
+					Label(String.localized("Inject This Tweak"), systemImage: "syringe")
 				}
 			} footer: {
 				Text(verbatim: .localized("Turn the whole tweak on or off for this sign. Configure each file below."))
@@ -45,17 +45,17 @@ struct TweakInjectConfigView: View {
 		let type = file.wrappedValue.fileType
 		NBSection(file.wrappedValue.fileName) {
 			Toggle(isOn: file.enabled) {
-				Label(.localized("Include This File"), systemImage: type.systemImage)
+				Label(String.localized("Include This File"), systemImage: type.systemImage)
 			}
 
 			if file.wrappedValue.enabled {
 				switch type {
 				case .appex:
-					Label(.localized("Placed in PlugIns/ and signed with the app."), systemImage: "puzzlepiece.extension")
+					Label(String.localized("Placed in PlugIns/ and signed with the app."), systemImage: "puzzlepiece.extension")
 						.font(.wasm(.footnote))
 						.foregroundStyle(.secondary)
 				case .bundle:
-					Label(.localized("Copied to the app root — no injection needed."), systemImage: "cube")
+					Label(String.localized("Copied to the app root — no injection needed."), systemImage: "cube")
 						.font(.wasm(.footnote))
 						.foregroundStyle(.secondary)
 				default:
@@ -76,7 +76,7 @@ struct TweakInjectConfigView: View {
 						currentConfig: file.config.wrappedValue
 					)
 				} label: {
-					Label(.localized("File Info & Dependencies"), systemImage: "info.circle")
+					Label(String.localized("File Info & Dependencies"), systemImage: "info.circle")
 				}
 			}
 		} footer: {

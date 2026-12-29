@@ -156,10 +156,10 @@ struct TweakLibraryList: View {
 		switch _alert {
 		case .newFolder, .renameFolder:
 			TextField(.localized("Folder Name"), text: $_folderNameField)
-			Button(.localized("Cancel"), role: .cancel) {}
-			Button(.localized("Save")) { _commitFolderAlert() }
+			Button(String.localized("Cancel"), role: .cancel) {}
+			Button(String.localized("Save")) { _commitFolderAlert() }
 		case .confirmImport(let urls):
-			Button(.localized("Cancel"), role: .cancel) {}
+			Button(String.localized("Cancel"), role: .cancel) {}
 			Button(String.localized("Import %lld", arguments: urls.count)) { _importFiles(urls) }
 		case .none:
 			EmptyView()
@@ -295,7 +295,7 @@ extension TweakLibraryList {
 			}
 			// A .bottomBar item hides behind the tab bar
 			ToolbarItem(placement: .topBarTrailing) {
-				Button(.localized("Done")) {
+				Button(String.localized("Done")) {
 					_isEditing = false
 					_selection.removeAll()
 				}
@@ -304,16 +304,16 @@ extension TweakLibraryList {
 		} else {
 			// Kept mounted, a toolbar item inserted during an animation misses taps
 			ToolbarItem(placement: .topBarLeading) {
-				Button(.localized("Select")) { _isEditing = true }
+				Button(String.localized("Select")) { _isEditing = true }
 					.disabled(manager.tweaks.isEmpty)
 			}
 			ToolbarItem(placement: .topBarTrailing) {
 				Menu {
-					Button(.localized("Import File"), systemImage: "doc.badge.plus", action: _pickImport)
-					Button(.localized("Extract from IPA"), systemImage: "shippingbox", action: _pickIPA)
-					Button(.localized("Extract from Library App"), systemImage: "square.grid.2x2") { _show(.extractLibrary) }
+					Button(String.localized("Import File"), systemImage: "doc.badge.plus", action: _pickImport)
+					Button(String.localized("Extract from IPA"), systemImage: "shippingbox", action: _pickIPA)
+					Button(String.localized("Extract from Library App"), systemImage: "square.grid.2x2") { _show(.extractLibrary) }
 					Divider()
-					Button(.localized("New Folder"), systemImage: "folder.badge.plus") {
+					Button(String.localized("New Folder"), systemImage: "folder.badge.plus") {
 						_folderNameField = ""
 						_show(.newFolder)
 					}
@@ -401,7 +401,7 @@ extension TweakLibraryList {
 			Button {
 				_pickImport()
 			} label: {
-				Label(.localized("Import Tweak"), systemImage: "plus")
+				Label(String.localized("Import Tweak"), systemImage: "plus")
 			}
 		}
 	}
@@ -504,13 +504,13 @@ extension TweakLibraryList {
 
 	@ViewBuilder
 	private func _folderMenu(_ folder: TweakFolder) -> some View {
-		Button(.localized("Share Folder"), systemImage: "square.and.arrow.up") { _shareFolder(folder.id) }
-		Button(.localized("Save Folder to Files"), systemImage: "arrow.down.doc") { _saveFolder(folder.id) }
-		Button(.localized("Rename"), systemImage: "pencil") {
+		Button(String.localized("Share Folder"), systemImage: "square.and.arrow.up") { _shareFolder(folder.id) }
+		Button(String.localized("Save Folder to Files"), systemImage: "arrow.down.doc") { _saveFolder(folder.id) }
+		Button(String.localized("Rename"), systemImage: "pencil") {
 			_folderNameField = folder.name
 			_show(.renameFolder(folder.id))
 		}
 		Divider()
-		Button(.localized("Delete Folder"), systemImage: "trash", role: .destructive) { Confirmation.delete(folder) }
+		Button(String.localized("Delete Folder"), systemImage: "trash", role: .destructive) { Confirmation.delete(folder) }
 	}
 }

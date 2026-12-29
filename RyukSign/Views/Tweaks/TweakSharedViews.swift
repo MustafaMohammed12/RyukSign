@@ -40,7 +40,7 @@ struct TweakTargetingPicker: View {
 			Text(verbatim: .localized("All Extensions")).tag(Mode.all)
 			Text(verbatim: .localized("Selected")).tag(Mode.selected)
 		} label: {
-			Label(.localized("Inject Into"), systemImage: "syringe")
+			Label(String.localized("Inject Into"), systemImage: "syringe")
 		}
 		.pickerStyle(.menu)
 
@@ -98,7 +98,7 @@ struct TweakConfigFields: View {
 
 	var body: some View {
 		Toggle(isOn: $config.useCustom) {
-			Label(.localized("Use Custom Settings"), systemImage: "slider.horizontal.3")
+			Label(String.localized("Use Custom Settings"), systemImage: "slider.horizontal.3")
 		}
 
 		if config.useCustom {
@@ -163,23 +163,23 @@ struct TweakLibraryRow: View {
 		.buttonStyle(.plain)
 		.swipeActions(edge: .trailing, allowsFullSwipe: true) {
 			Button(role: Confirmation.deleteTweaks.swipeRole(forOne: true), action: onDelete) {
-				Label(.localized("Delete"), systemImage: "trash")
+				Label(String.localized("Delete"), systemImage: "trash")
 			}
 			.tint(.red)
 			Button(action: onShare) {
-				Label(.localized("Share"), systemImage: "square.and.arrow.up")
+				Label(String.localized("Share"), systemImage: "square.and.arrow.up")
 			}
 			.tint(.blue)
 		}
 		.contextMenu {
 			Button(action: onShare) {
-				Label(.localized("Share"), systemImage: "square.and.arrow.up")
+				Label(String.localized("Share"), systemImage: "square.and.arrow.up")
 			}
 			Button(action: onExport) {
-				Label(.localized("Save to Files"), systemImage: "folder")
+				Label(String.localized("Save to Files"), systemImage: "folder")
 			}
 			Button(action: onMove) {
-				Label(.localized("Move to Folder"), systemImage: "folder")
+				Label(String.localized("Move to Folder"), systemImage: "folder")
 			}
 			if MenuAction.scanTweak.isShown(in: _hiddenActions) {
 				Button {
@@ -190,7 +190,7 @@ struct TweakLibraryRow: View {
 			}
 			Divider()
 			Button(role: .destructive, action: onDelete) {
-				Label(.localized("Delete"), systemImage: "trash")
+				Label(String.localized("Delete"), systemImage: "trash")
 			}
 		}
 	}
@@ -223,15 +223,15 @@ struct TweakFolderPickerView: View {
 						_newFolderName = ""
 						_showNewFolder = true
 					} label: {
-						Label(.localized("New Folder"), systemImage: "folder.badge.plus")
+						Label(String.localized("New Folder"), systemImage: "folder.badge.plus")
 					}
 				}
 			}
 			.toolbar { NBToolbarButton(role: .close) }
 			.alert(.localized("New Folder"), isPresented: $_showNewFolder) {
 				TextField(.localized("Folder Name"), text: $_newFolderName)
-				Button(.localized("Cancel"), role: .cancel) {}
-				Button(.localized("Create")) {
+				Button(String.localized("Cancel"), role: .cancel) {}
+				Button(String.localized("Create")) {
 					let folder = manager.addFolder(name: _newFolderName)
 					onPick(folder.id)
 					dismiss()

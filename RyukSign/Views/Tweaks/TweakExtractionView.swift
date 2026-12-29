@@ -76,7 +76,7 @@ struct TweakExtractionView: View {
 			}
 			.toolbar {
 				ToolbarItem(placement: .topBarLeading) {
-					Button(.localized("Cancel")) { _finish() }
+					Button(String.localized("Cancel")) { _finish() }
 				}
 				if !candidates.isEmpty {
 					ToolbarItem(placement: .topBarTrailing) {
@@ -85,18 +85,18 @@ struct TweakExtractionView: View {
 								Button {
 									_confirmOrImport(combine: false)
 								} label: {
-									Label(.localized("Import as Separate Tweaks"), systemImage: "square.on.square")
+									Label(String.localized("Import as Separate Tweaks"), systemImage: "square.on.square")
 								}
 								Button {
 									_confirmOrImport(combine: true)
 								} label: {
-									Label(.localized("Combine Into One Tweak"), systemImage: "square.stack.3d.down.right")
+									Label(String.localized("Combine Into One Tweak"), systemImage: "square.stack.3d.down.right")
 								}
 							} label: {
 								Text(verbatim: .localized("Import")).fontWeight(.semibold)
 							}
 						} else {
-							Button(.localized("Import")) { _confirmOrImport(combine: false) }
+							Button(String.localized("Import")) { _confirmOrImport(combine: false) }
 								.fontWeight(.semibold)
 								.disabled(_selection.isEmpty)
 						}
@@ -107,12 +107,12 @@ struct TweakExtractionView: View {
 								Button {
 									withAnimation(.smooth) { _expanded = Set(_groups.map { $0.folder }) }
 								} label: {
-									Label(.localized("Expand All"), systemImage: "chevron.down")
+									Label(String.localized("Expand All"), systemImage: "chevron.down")
 								}
 								Button {
 									withAnimation(.smooth) { _expanded = [] }
 								} label: {
-									Label(.localized("Collapse All"), systemImage: "chevron.right")
+									Label(String.localized("Collapse All"), systemImage: "chevron.right")
 								}
 							} label: {
 								Image(systemName: "list.bullet.indent")
@@ -147,7 +147,7 @@ struct TweakExtractionView: View {
 			}
 		}
 		.alert(.localized("Add Tweaks?"), isPresented: $_showImportConfirm) {
-			Button(.localized("Cancel"), role: .cancel) {}
+			Button(String.localized("Cancel"), role: .cancel) {}
 			Button(String.localized("Add %lld", arguments: _selection.count)) { _import(combine: _pendingCombine) }
 		} message: {
 			Text(verbatim: .localized("You're about to add %lld items to your Tweak Manager. Many of these are usually part of the app, not tweaks.", arguments: _selection.count))
@@ -376,7 +376,7 @@ struct TweakIPAExtractView: View {
 				systemImage: "exclamationmark.triangle",
 				description: message
 			) {
-				Button(.localized("Close")) { dismiss() }
+				Button(String.localized("Close")) { dismiss() }
 			}
 		}
 	}
