@@ -63,7 +63,7 @@ struct DownloadsSettingsView: View {
 					}
 				RowButton(.localized("Open Downloads"), systemImage: "arrow.up.forward") { DownloadsNavigator.shared.open() }
 			} footer: {
-				Text(.localized("Failed downloads always stay so you can retry them."))
+				Text(verbatim: .localized("Failed downloads always stay so you can retry them."))
 			}
 		}
 		.animation(.default, value: _display)
@@ -75,7 +75,7 @@ struct DownloadsSettingsView: View {
 			HStack(spacing: 10) {
 				Label {
 					HStack(spacing: 8) {
-						Text(.localized("Icon Size"))
+						Text(verbatim: .localized("Icon Size"))
 						NewTag(setting: DownloadBubble.sizeKey)
 					}
 				} icon: {
@@ -105,7 +105,7 @@ struct DownloadsSettingsView: View {
 		Toggle(isOn: $_fitsMenu) {
 			Label {
 				HStack(spacing: 8) {
-					Text(.localized("Fit Menu to Downloads"))
+					Text(verbatim: .localized("Fit Menu to Downloads"))
 					NewTag(setting: "downloads.glassSheet")
 				}
 			} icon: {
@@ -118,9 +118,9 @@ struct DownloadsSettingsView: View {
 	@ViewBuilder
 	private var _headerOptions: some View {
 		Picker(selection: $_headerState) {
-			Text(.localized("Minimized")).tag(ConditionalDownloadHeaderView.HeaderState.minimized)
-			Text(.localized("Collapsed")).tag(ConditionalDownloadHeaderView.HeaderState.collapsed)
-			Text(.localized("Expanded")).tag(ConditionalDownloadHeaderView.HeaderState.expanded)
+			Text(verbatim: .localized("Minimized")).tag(ConditionalDownloadHeaderView.HeaderState.minimized)
+			Text(verbatim: .localized("Collapsed")).tag(ConditionalDownloadHeaderView.HeaderState.collapsed)
+			Text(verbatim: .localized("Expanded")).tag(ConditionalDownloadHeaderView.HeaderState.expanded)
 		} label: {
 			Label(.localized("Starts As"), systemImage: "rectangle.topthird.inset.filled")
 		}
