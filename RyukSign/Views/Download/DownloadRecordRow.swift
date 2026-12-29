@@ -13,16 +13,16 @@ struct DownloadRecordRow: View {
 	var body: some View {
 		HStack(spacing: 10) {
 			Image(systemName: "exclamationmark.circle.fill")
-				.font(.title3)
+				.font(.wasm(.title3))
 				.foregroundStyle(.red)
 
 			VStack(alignment: .leading, spacing: 2) {
 				Text(record.fileName)
-					.font(.subheadline.weight(.semibold))
+					.font(.wasm(.subheadline).weight(.semibold))
 					.lineLimit(1)
 
 				Text(record.error ?? .localized("Failed"))
-					.font(.caption)
+					.font(.wasm(.caption))
 					.foregroundColor(.secondary)
 					.lineLimit(2)
 			}
@@ -64,7 +64,7 @@ struct DownloadRecordRow: View {
 		Button(action: action) {
 			Image(systemName: systemImage)
 				.accessibilityLabel(title)
-				.font(.caption.weight(.semibold))
+				.font(.wasm(.caption).weight(.semibold))
 				.foregroundStyle(tint)
 				.frame(width: 28, height: 28)
 				.background(tint.opacity(0.15))

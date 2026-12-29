@@ -106,7 +106,7 @@ struct DownloadPhaseRing: View {
 		ZStack {
 			Circle().stroke(tint.opacity(0.18), lineWidth: lineWidth)
 			if isWaiting, !_reducesMotion {
-				TimelineView(.animation) { context in
+				TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
 					Circle()
 						.trim(from: 0, to: 0.28)
 						.stroke(tint, style: _stroke)

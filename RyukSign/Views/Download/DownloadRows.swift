@@ -52,9 +52,9 @@ struct ActiveDownloadRow: View {
 			.frame(width: Metrics.slot)
 
 			VStack(alignment: .leading, spacing: 3) {
-				Text(download.fileName).font(.headline).lineLimit(1)
+				Text(download.fileName).font(.wasm(.headline)).lineLimit(1)
 				Text(_status)
-					.font(.subheadline)
+					.font(.wasm(.subheadline))
 					.foregroundStyle(_model.phase == .paused ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
 					.monospacedDigit()
 					.lineLimit(1)
@@ -144,9 +144,9 @@ struct DownloadHistoryRow: View {
 				.frame(width: Metrics.slot)
 
 			VStack(alignment: .leading, spacing: 3) {
-				Text(record.fileName).font(.headline).lineLimit(1)
+				Text(record.fileName).font(.wasm(.headline)).lineLimit(1)
 				Text(_subtitle)
-					.font(.subheadline)
+					.font(.wasm(.subheadline))
 					.foregroundStyle(record.failed ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
 					.lineLimit(_showsFullError ? nil : record.failed ? 2 : 1)
 			}
@@ -157,11 +157,11 @@ struct DownloadHistoryRow: View {
 				} else {
 					VStack(alignment: .trailing, spacing: 4) {
 						Text(record.date, format: .dateTime.hour().minute())
-							.font(.footnote)
+							.font(.wasm(.footnote))
 							.foregroundStyle(.secondary)
 							.monospacedDigit()
 						if isInLibrary {
-							Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+							Image(systemName: "chevron.forward").font(.wasm(.footnote).weight(.semibold)).foregroundStyle(.tertiary)
 						}
 					}
 				}
@@ -199,7 +199,7 @@ struct DownloadHistoryRow: View {
 		case .failed: ("exclamationmark", .red)
 		}
 		return Image(systemName: symbol)
-			.font(.system(size: 9, weight: .heavy))
+			.font(.wasm(size: 9, weight: .heavy))
 			.foregroundStyle(.white)
 			.frame(width: 18, height: 18)
 			.background(tint, in: Circle())
@@ -247,6 +247,7 @@ struct DownloadIcon: View {
 			LazyImage(url: url) { state in
 				(state.image ?? Image("App_Unknown")).appIconStyle(size: size)
 			}
+			.processors([.resize(width: size * 3)])
 		}
 	}
 }
@@ -254,7 +255,7 @@ struct DownloadIcon: View {
 struct RoundButton: View {
 	let title: String
 	let systemImage: String
-	var tint = Color.accentColor
+	var tint = Color.wasmAction
 	let action: () -> Void
 
 	var body: some View {
@@ -269,10 +270,10 @@ struct RoundButton: View {
 
 		var body: some View {
 			Image(systemName: systemImage)
-				.font(.subheadline.weight(.bold))
+				.font(.wasm(.subheadline).weight(.bold))
 				.foregroundStyle(tint)
 				.frame(width: 36, height: 36)
-				.background(Color(.quaternarySystemFill), in: Circle())
+				.modifier(ClearGlassCircle())
 				.contentShape(Circle())
 				.accessibilityLabel(title)
 		}

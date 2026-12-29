@@ -16,7 +16,7 @@ struct FailedDownloadsHeaderView: View {
 		VStack(spacing: 4) {
 			HStack {
 				Text(.localized("Failed"))
-					.font(.caption.weight(.semibold))
+					.font(.wasm(.caption).weight(.semibold))
 					.foregroundColor(.secondary)
 
 				Spacer()
@@ -24,11 +24,11 @@ struct FailedDownloadsHeaderView: View {
 				Button(.localized("Clear")) {
 					downloadManager.dismissRecent(failed)
 				}
-				.font(.caption.weight(.semibold))
+				.font(.wasm(.caption).weight(.semibold))
 				.buttonStyle(.borderless)
 
 				Button(.localized("Show All")) { DownloadsNavigator.shared.open() }
-					.font(.caption.weight(.semibold))
+					.font(.wasm(.caption).weight(.semibold))
 					.buttonStyle(.borderless)
 					.padding(.leading, 10)
 			}

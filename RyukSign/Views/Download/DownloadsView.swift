@@ -320,13 +320,13 @@ private struct DownloadFilterBar: View {
 							Text(filter.title)
 							Text(verbatim: "\(count(filter))")
 								.monospacedDigit()
-								.foregroundStyle(isSelected ? AnyShapeStyle(.white.opacity(0.75)) : AnyShapeStyle(.secondary))
+								.foregroundStyle(Color.wasmAction.opacity(isSelected ? 0.65 : 0.55))
 						}
-						.font(.subheadline.weight(.semibold))
-						.foregroundStyle(isSelected ? .white : .primary)
+						.font(.wasm(.subheadline).weight(.semibold))
+						.foregroundStyle(Color.wasmAction)
 						.padding(.horizontal, 14)
 						.frame(height: 34)
-						.background(isSelected ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Color(.secondarySystemFill)), in: Capsule())
+						.wasmGlassButton(corner: 17, emphasized: isSelected)
 						.contentShape(Capsule())
 					}
 					.buttonStyle(.plain)

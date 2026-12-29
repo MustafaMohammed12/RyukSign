@@ -140,16 +140,16 @@ struct DownloadBubbleFace: View {
 			if let _percent, _shownLook.symbol == "arrow.down" {
 				VStack(spacing: 0) {
 					Text(verbatim: "\(_percent)")
-						.font(.system(size: 12.5 * _scale, weight: .semibold, design: .rounded).monospacedDigit())
-						.foregroundStyle(.primary)
+						.font(.wasm(size: 12.5 * _scale, weight: .semibold).monospacedDigit())
+						.foregroundStyle(Color.wasmAction)
 					Image(systemName: "arrow.down")
-						.font(.system(size: 7.5 * _scale, weight: .heavy))
+						.font(.wasm(size: 7.5 * _scale, weight: .heavy))
 						.foregroundStyle(_shownLook.tint)
 				}
 				.transaction { $0.animation = nil }
 			} else {
 				Image(systemName: _shownLook.symbol)
-					.font(.system(size: 14 * _scale, weight: .bold))
+					.font(.wasm(size: 14 * _scale, weight: .bold))
 					.foregroundStyle(_shownLook.tint)
 					.id(_shownLook.symbol)
 					.transition(.opacity)
@@ -160,7 +160,7 @@ struct DownloadBubbleFace: View {
 		.overlay(alignment: .topTrailing) {
 			if _badge > 1 {
 				Text(verbatim: "\(_badge)")
-					.font(.system(size: 11, weight: .bold, design: .rounded))
+					.font(.wasm(size: 11, weight: .bold))
 					.foregroundStyle(.white)
 					.padding(.horizontal, 5)
 					.frame(minWidth: 18, minHeight: 18)

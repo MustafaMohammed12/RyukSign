@@ -86,7 +86,7 @@ struct DownloadsPageLink: View {
 				Text(title)
 				Image(systemName: "chevron.forward").imageScale(.small)
 			}
-			.font(.caption.weight(.semibold))
+			.font(.wasm(.caption).weight(.semibold))
 			.foregroundStyle(.secondary)
 			.contentShape(Rectangle())
 		}

@@ -66,11 +66,11 @@ struct DownloadMenu: View {
 				Button(action: _openPage) {
 					VStack(alignment: .leading, spacing: 2) {
 						HStack(spacing: 5) {
-							Text(.localized("Downloads")).font(.title3.bold())
-							Image(systemName: "chevron.forward").font(.footnote.bold()).foregroundStyle(.secondary)
+							Text(.localized("Downloads")).font(.wasm(.title3).bold())
+							Image(systemName: "chevron.forward").font(.wasm(.footnote).bold()).foregroundStyle(.secondary)
 						}
 						Text(_status)
-							.font(.subheadline)
+							.font(.wasm(.subheadline))
 							.foregroundStyle(.secondary)
 							.monospacedDigit()
 					}
@@ -89,9 +89,9 @@ struct DownloadMenu: View {
 					}
 				}
 				Menu { _menu } label: {
-					RoundButton.Face(title: .localized("Options"), systemImage: "ellipsis", tint: .secondary)
+					RoundButton.Face(title: .localized("Options"), systemImage: "ellipsis", tint: .wasmAction)
 				}
-				RoundButton(title: .localized("Close"), systemImage: "xmark", tint: .secondary) { isPresented = false }
+				RoundButton(title: .localized("Close"), systemImage: "xmark", tint: .wasmAction) { isPresented = false }
 			}
 
 			if _manager.downloads.count > 1 {
@@ -128,7 +128,7 @@ struct DownloadMenu: View {
 
 			if !_manager.recent.isEmpty {
 				Text(.localized("Recent"))
-					.font(.subheadline.weight(.semibold))
+					.font(.wasm(.subheadline).weight(.semibold))
 					.foregroundStyle(.secondary)
 					.padding(.leading, 4)
 					.frame(maxWidth: .infinity, alignment: .leading)
