@@ -96,13 +96,13 @@ enum TweakAnalyzer {
 		var notes: [String] = []
 		if needsSubstrate {
 			if let app = appURL, _appHasSubstrate(app) {
-				notes.append(.localized("Hooks via CydiaSubstrate — the app already includes it."))
+				notes.append(String.localized("Hooks via CydiaSubstrate — the app already includes it."))
 			} else {
-				notes.append(.localized("Hooks via CydiaSubstrate. The app doesn't include it, so RyukSign adds ElleKit (a Substrate replacement) automatically when signing."))
+				notes.append(String.localized("Hooks via CydiaSubstrate. The app doesn't include it, so WasmSign adds ElleKit (a Substrate replacement) automatically when signing."))
 			}
 		}
 		if loads.isEmpty {
-			warnings.append(.localized("Couldn't read this binary's load commands (it may be encrypted or not a Mach-O)."))
+			warnings.append(String.localized("Couldn't read this binary's load commands (it may be encrypted or not a Mach-O)."))
 		}
 
 		let kind = type == .framework ? String.localized("Framework") : String.localized("Dynamic library")
@@ -262,12 +262,12 @@ enum TweakAnalyzer {
 			? String.localized("Debian package (%@).", arguments: contents)
 			: String.localized("%@", arguments: packageDesc)
 
-		var notes: [String] = [.localized("RyukSign unpacks the .deb and injects each dylib/framework and copies bundles automatically.")]
+		var notes: [String] = [.localized("WasmSign unpacks the .deb and injects each dylib/framework and copies bundles automatically.")]
 		if needsSubstrate {
 			if let app = appURL, _appHasSubstrate(app) {
-				notes.append(.localized("Needs CydiaSubstrate — the app already includes it."))
+				notes.append(String.localized("Needs CydiaSubstrate — the app already includes it."))
 			} else {
-				notes.append(.localized("Needs CydiaSubstrate. The app doesn't include it, so RyukSign adds ElleKit automatically when signing."))
+				notes.append(String.localized("Needs CydiaSubstrate. The app doesn't include it, so WasmSign adds ElleKit automatically when signing."))
 			}
 		}
 

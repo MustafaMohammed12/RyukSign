@@ -58,7 +58,7 @@ final class SigningHandler: NSObject {
 
 		try _fileManager.copyItem(at: appUrl, to: movedAppURL)
 		_movedAppPath = movedAppURL
-		SigningLog.shared.info(.localized("Copied app bundle"))
+		SigningLog.shared.info(String.localized("Copied app bundle"))
 
 		// Capture the original bundle id BEFORE any modifications (PPQ protection, etc.).
 		if let bundle = Bundle(url: movedAppURL) {
@@ -82,7 +82,7 @@ final class SigningHandler: NSObject {
 			throw SigningFileHandlerError.infoPlistNotFound
 		}
 		
-		SigningLog.shared.info(.localized("Applying modifications"))
+		SigningLog.shared.info(String.localized("Applying modifications"))
 
 		// Ground truth from the bundle itself, not database fields:
 		// every route (manual, batch, re-sign, self-update, auto)
@@ -125,7 +125,7 @@ final class SigningHandler: NSObject {
 			let identifier = _options.appIdentifier,
 			let oldIdentifier = infoDictionary["CFBundleIdentifier"] as? String
 		{
-			SigningLog.shared.info(.localized("Changing bundle identifier to %@", arguments: identifier))
+			SigningLog.shared.info(String.localized("Changing bundle identifier to %@", arguments: identifier))
 			try await _modifyPluginIdentifiers(old: oldIdentifier, new: identifier, for: movedAppPath)
 		}
 
@@ -137,21 +137,21 @@ final class SigningHandler: NSObject {
 		}
 
 		if let version = _options.appVersion {
-			SigningLog.shared.info(.localized("Setting version to %@", arguments: version))
+			SigningLog.shared.info(String.localized("Setting version to %@", arguments: version))
 		}
 
 		if let icon = appIcon {
-			SigningLog.shared.info(.localized("Replacing app icon"))
+			SigningLog.shared.info(String.localized("Replacing app icon"))
 			try await _modifyDict(using: infoDictionary, for: icon, to: movedAppPath)
 		}
 
 		if let name = _options.appName {
-			SigningLog.shared.info(.localized("Renaming app to %@", arguments: name))
+			SigningLog.shared.info(String.localized("Renaming app to %@", arguments: name))
 			try await _modifyLocalesForName(name, for: movedAppPath)
 		}
 
 		if !_options.removeFiles.isEmpty {
-			SigningLog.shared.info(.localized("Removing bundled files"))
+			SigningLog.shared.info(String.localized("Removing bundled files"))
 			try await _removeFiles(for: movedAppPath, from: _options.removeFiles)
 		}
 
@@ -160,28 +160,28 @@ final class SigningHandler: NSObject {
 
 		// RyukSign needs its own extensions, the VPN is one
 		if _options.removeExtensions, !BuiltInTunnel.isBundled(in: movedAppPath) {
-			SigningLog.shared.info(.localized("Removing app extensions"))
+			SigningLog.shared.info(String.localized("Removing app extensions"))
 			try await _removeFiles(for: movedAppPath, from: ["PlugIns", "Extensions", "Watch"])
 		}
 
 		if _options.experiment_supportLiquidGlass {
-			SigningLog.shared.info(.localized("Patching for Liquid Glass"))
+			SigningLog.shared.info(String.localized("Patching for Liquid Glass"))
 			try await _locateMachosAndChangeToSDK26(for: movedAppPath)
 		}
 
 		// Must run after Liquid Glass, which lowers the SDK to 26.0.
 		if _options.experiment_supportIPhoneDuo {
-			SigningLog.shared.info(.localized("Patching for iPhone Duo"))
+			SigningLog.shared.info(String.localized("Patching for iPhone Duo"))
 			try await _locateMachosAndChangeForIPhoneDuo(for: movedAppPath)
 		}
 
 		let hasTweakSpecs = !(_options.tweakInjections ?? []).filter { $0.enabled }.isEmpty
 		if _options.experiment_replaceSubstrateWithEllekit {
-			SigningLog.shared.info(.localized("Injecting tweaks"))
+			SigningLog.shared.info(String.localized("Injecting tweaks"))
 			try await _inject(for: movedAppPath, with: _options)
 		} else {
 			if !_options.injectionFiles.isEmpty || hasTweakSpecs || _options.fixFilePicker || _options.blockSandboxEscape {
-				SigningLog.shared.info(.localized("Injecting tweaks"))
+				SigningLog.shared.info(String.localized("Injecting tweaks"))
 				try await _inject(for: movedAppPath, with: _options)
 			}
 		}
@@ -213,10 +213,10 @@ final class SigningHandler: NSObject {
 			let cert = appCertificate
 		{
 			let certName = cert.nickname ?? Storage.shared.getProvisionFileDecoded(for: cert)?.Name ?? .localized("certificate")
-			SigningLog.shared.info(.localized("Signing with %@", arguments: certName))
+			SigningLog.shared.info(String.localized("Signing with %@", arguments: certName))
 			try await handler.sign()
 		} else if _options.signingOption == .onlyModify {
-			SigningLog.shared.info(.localized("Modifying without signing"))
+			SigningLog.shared.info(String.localized("Modifying without signing"))
 		} else {
 			throw SigningFileHandlerError.missingCertifcate
 		}
@@ -313,7 +313,7 @@ extension SigningHandler {
 
 		try _useEntitlements(merged)
 
-		SigningLog.shared.info(.localized("Merged the app's entitlements"))
+		SigningLog.shared.info(String.localized("Merged the app's entitlements"))
 	}
 
 	private func _replacingWildcards(in value: Any, with bundleId: String) -> Any {
@@ -345,7 +345,7 @@ extension SigningHandler {
 		entitlements["keychain-access-groups"] = isolated
 		try _useEntitlements(entitlements)
 
-		SigningLog.shared.info(.localized("Isolating keychain to %@", arguments: isolated.joined(separator: ", ")))
+		SigningLog.shared.info(String.localized("Isolating keychain to %@", arguments: isolated.joined(separator: ", ")))
 	}
 
 	private func _removeAppGroups() throws {
@@ -355,7 +355,7 @@ extension SigningHandler {
 		entitlements.removeObject(forKey: key)
 		try _useEntitlements(entitlements)
 
-		SigningLog.shared.info(.localized("Removed App Group entitlements"))
+		SigningLog.shared.info(String.localized("Removed App Group entitlements"))
 	}
 
 	private func _useEntitlements(_ entitlements: NSDictionary) throws {
@@ -466,7 +466,7 @@ extension SigningHandler {
 
 	private func _modifyDict(using infoDictionary: NSMutableDictionary, with options: Options, to app: URL) async throws {
 		if options.infoPlistChangeCount > 0 {
-			SigningLog.shared.info(.localized("Applying custom Info.plist changes"))
+			SigningLog.shared.info(String.localized("Applying custom Info.plist changes"))
 		}
 
 		InfoPlistPlan.apply(options, to: infoDictionary)
