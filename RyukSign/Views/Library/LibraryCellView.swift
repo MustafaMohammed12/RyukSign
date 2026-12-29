@@ -143,7 +143,7 @@ struct LibraryCellView: View {
 			}
 		}
 		.alert(.localized("Couldn't open that app"), isPresented: Binding(get: { _openFailure != nil }, set: { if !$0 { _openFailure = nil } })) {
-			Button(.localized("OK"), role: .cancel) {}
+			Button(String.localized("OK"), role: .cancel) {}
 		} message: {
 			Text(_openFailure ?? "")
 		}
@@ -154,7 +154,7 @@ struct LibraryCellView: View {
 		}
 		.swipeActions(edge: .trailing) {
 			if !isEditing {
-				Button(.localized("Delete"), systemImage: "trash", role: Confirmation.deleteApps.swipeRole(forOne: true)) {
+				Button(String.localized("Delete"), systemImage: "trash", role: Confirmation.deleteApps.swipeRole(forOne: true)) {
 					Confirmation.delete([app])
 				}
 				.tint(.red)
@@ -300,28 +300,28 @@ extension LibraryCellView {
 	private func _actions(for app: AppInfoPresentable) -> some View {
 		if _offload.contains(app) {
 			if _offload.canDownload(app) {
-				Button(.localized("Download Again"), systemImage: "arrow.down.circle") { _offload.download(app) }.tint(.blue)
+				Button(String.localized("Download Again"), systemImage: "arrow.down.circle") { _offload.download(app) }.tint(.blue)
 			}
 		} else if app.isSigned {
-			Button(.localized("Re-sign"), systemImage: "signature") {
+			Button(String.localized("Re-sign"), systemImage: "signature") {
 				selectedSigningAppPresenting = AnyApp(base: app)
 			}
 			.tint(.indigo)
 		} else if _isInstalled {
-			Button(.localized("Open"), systemImage: "app.badge.checkmark") {
+			Button(String.localized("Open"), systemImage: "app.badge.checkmark") {
 				AppOpener.open(entries: [app]) { failure in
 					if let failure { _openFailure = failure.message }
 				}
 			}
 			.tint(.green)
 		} else {
-			Button(.localized("Install"), systemImage: "square.and.arrow.down") {
+			Button(String.localized("Install"), systemImage: "square.and.arrow.down") {
 				InstallQueue.shared.enqueue(app)
 			}
 			.tint(.blue)
 		}
 
-		Button(.localized("Get Info"), systemImage: "info.circle") {
+		Button(String.localized("Get Info"), systemImage: "info.circle") {
 			selectedInfoAppPresenting = AnyApp(base: app)
 		}
 		.tint(.gray)

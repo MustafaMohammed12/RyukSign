@@ -169,7 +169,7 @@ struct LibraryView: View {
                         UpdatePickerView(route: route)
                             .toolbar {
                                 ToolbarItem(placement: .cancellationAction) {
-                                    Button(.localized("Done")) { _updateRoute = nil }
+                                    Button(String.localized("Done")) { _updateRoute = nil }
                                 }
                             }
                     }
@@ -179,7 +179,7 @@ struct LibraryView: View {
                         InstallHistoryView()
                             .toolbar {
                                 ToolbarItem(placement: .cancellationAction) {
-                                    Button(.localized("Done")) { _isHistoryPresenting = false }
+                                    Button(String.localized("Done")) { _isHistoryPresenting = false }
                                 }
                             }
                     }
@@ -545,8 +545,8 @@ struct LibraryView: View {
     private var _sortRow: some View {
         Menu {
             Picker(.localized("Sort By"), selection: $_sortRaw) {
-                Label(.localized("Manual"), systemImage: "hand.draw").tag("")
-                Label(.localized("Updates First"), systemImage: "arrow.down.circle").tag(Self._updatesFirst)
+                Label(String.localized("Manual"), systemImage: "hand.draw").tag("")
+                Label(String.localized("Updates First"), systemImage: "arrow.down.circle").tag(Self._updatesFirst)
                 ForEach(ItemSortOption.allCases) { option in
                     Label(option.label, systemImage: option.systemImage).tag(option.rawValue)
                 }
@@ -554,19 +554,19 @@ struct LibraryView: View {
             .pickerStyle(.menu)
             Section {
                 Toggle(isOn: $_showsUpdates) {
-                    Label(.localized("Show Updates"), systemImage: "arrow.down.circle")
+                    Label(String.localized("Show Updates"), systemImage: "arrow.down.circle")
                 }
                 Toggle(isOn: $_expiringOnly) {
-                    Label(.localized("Expiring"), systemImage: "clock.badge.exclamationmark")
+                    Label(String.localized("Expiring"), systemImage: "clock.badge.exclamationmark")
                 }
             }
             Section {
-                Button(.localized("Refresh"), systemImage: "arrow.clockwise") {
+                Button(String.localized("Refresh"), systemImage: "arrow.clockwise") {
                     Task { await _refresh() }
                 }
             }
             Section {
-                Button(.localized("History"), systemImage: "clock") {
+                Button(String.localized("History"), systemImage: "clock") {
                     _isHistoryPresenting = true
                 }
             }
@@ -660,7 +660,7 @@ struct LibraryView: View {
             Menu {
                 importMenuActions
             } label: {
-                Label(.localized("Import"), systemImage: "square.and.arrow.down")
+                Label(String.localized("Import"), systemImage: "square.and.arrow.down")
                     .font(.wasm(.headline))
                     .padding(.horizontal, 22)
                     .padding(.vertical, 12)
@@ -742,10 +742,10 @@ struct LibraryView: View {
     // MARK: Import Menu Actions
     @ViewBuilder
     private var importMenuActions: some View {
-        Button(.localized("Import from Files"), systemImage: "folder") {
+        Button(String.localized("Import from Files"), systemImage: "folder") {
             FR.importAppsFromFiles()
         }
-        Button(.localized("Import from URL"), systemImage: "globe") {
+        Button(String.localized("Import from URL"), systemImage: "globe") {
             Presentation.afterDismiss { _isDownloadingPresenting = true }
         }
     }
