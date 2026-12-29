@@ -72,7 +72,7 @@ struct HiddenAppsView: View {
 		.overlay {
 			if _collections.hiddenApps.isEmpty {
 				NBContentUnavailable(
-					.localized("No Hidden Apps"),
+					String.localized("No Hidden Apps"),
 					systemImage: "eye.slash",
 					description: .localized("Hold an app in a source and choose Hide App, or add a bundle ID.")
 				)
