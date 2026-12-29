@@ -30,6 +30,8 @@ struct SourceAppsDetailView: View {
 	@State private var _moreFromDeveloper: [RelatedApp] = []
 	@State private var _watchNotificationsDenied = false
 	@State private var _watchSettingsOff = false
+	private var _currentVer: String? { app.currentVersion ?? _metadata.version }
+	private var _whatsNewDesc: String? { app.currentAppVersion?.localizedDescription ?? _metadata.releaseNotes }
 
 	/// An app from another (or the same) source, for "More by …" rows.
 	struct RelatedApp: Identifiable, Sendable {
@@ -218,8 +220,8 @@ struct SourceAppsDetailView: View {
 				}
 
 				if
-					let currentVer = app.currentVersion ?? _metadata.version,
-					let whatsNewDesc = app.currentAppVersion?.localizedDescription ?? _metadata.releaseNotes
+					let currentVer = _currentVer,
+					let whatsNewDesc = _whatsNewDesc
 				{
 					NBSection(String.localized("What's New")) {
 						AppVersionInfo(
