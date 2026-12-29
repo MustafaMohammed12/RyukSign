@@ -63,7 +63,7 @@ struct FileCompressView: View {
 			.toolbar {
 				NBToolbarButton(role: .cancel)
 				NBToolbarButton(
-					.localized("Compress"),
+					String.localized("Compress"),
 					style: .text,
 					placement: .confirmationAction,
 					isDisabled: _request.name.trimmingCharacters(in: .whitespaces).isEmpty || !_isPasswordValid

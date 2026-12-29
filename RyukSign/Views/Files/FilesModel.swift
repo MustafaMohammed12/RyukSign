@@ -189,7 +189,7 @@ final class FilesModel: ObservableObject {
 		guard !deletable.isEmpty else { return }
 
 		Confirmation.deleteFiles.ask(
-			.localized("Delete %lld", arguments: deletable.count),
+			String.localized("Delete %lld", arguments: deletable.count),
 			message: deletable.allSatisfy(\.isMeasured) ? deletable.reduce(0) { $0 + $1.size }.formattedFileSize : ""
 		) {
 			let trash = Trash(deletable.map(\.url))
