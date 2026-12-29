@@ -20,7 +20,7 @@ struct InstallationView: View {
 	
 	// MARK: Body
     var body: some View {
-		NBList(.localized("Installation")) {
+		NBList(String.localized("Installation")) {
 			Section {
 				Picker(selection: $_installationMethod) {
 					ForEach(_installationMethods.indices, id: \.description) { index in
@@ -36,7 +36,7 @@ struct InstallationView: View {
 						Image(systemName: "arrow.down.app")
 					}
 				}
-				.settingsAnchor(.localized("Installation Type"))
+				.settingsAnchor(String.localized("Installation Type"))
 			} footer: {
 				Text(_installationMethod == 0
 					? .localized("Installs through a local server. Recommended for most people. Your choice never changes on its own.")
@@ -53,7 +53,7 @@ struct InstallationView: View {
 			guard newValue == 1 else { return }
 			_showMethodChangedAlert = true
 		}
-		.alert(.localized("Advanced Installation Method"), isPresented: $_showMethodChangedAlert) {
+		.alert(String.localized("Advanced Installation Method"), isPresented: $_showMethodChangedAlert) {
 			Button(String.localized("Switch Back"), role: .destructive) {
 				_installationMethod = 0
 			}
