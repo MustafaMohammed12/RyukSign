@@ -81,7 +81,7 @@ struct BatchSignView: View {
 						Button {
 							_isAddingCertificate = true
 						} label: {
-							Label(.localized("Add Certificate"), systemImage: "plus.circle")
+							Label(String.localized("Add Certificate"), systemImage: "plus.circle")
 						}
 					}
 				}
@@ -98,9 +98,9 @@ struct BatchSignView: View {
 							options: $_options,
 							temporaryOptions: .batchBase
 						)}
-						.navigationTitle(.localized("Properties"))
+						.navigationTitle(String.localized("Properties"))
 					} label: {
-						Label(.localized("Properties"), systemImage: "slider.horizontal.3")
+						Label(String.localized("Properties"), systemImage: "slider.horizontal.3")
 					}
 				} footer: {
 					Text(verbatim: .localized("These apply to every app in the batch."))

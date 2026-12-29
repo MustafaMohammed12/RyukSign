@@ -180,7 +180,7 @@ struct BatchProgressView: View {
 			.frame(maxWidth: .infinity, alignment: .leading)
 
 			if isInstalling {
-				Button(.localized("Skip"), action: runner.skipCurrentInstall)
+				Button(String.localized("Skip"), action: runner.skipCurrentInstall)
 					.font(.wasm(.subheadline).weight(.medium))
 					.buttonStyle(.wasmGlass(corner: 12))
 			} else {
