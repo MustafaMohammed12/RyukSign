@@ -183,7 +183,7 @@ struct EscapeScanView: View {
 		}
 
 		if !report.encrypted.isEmpty {
-			NBSection(.localized("Partly Scanned")) {
+			NBSection(String.localized("Partly Scanned")) {
 				ForEach(report.encrypted) { binary in
 					Text(binary.path).font(.wasm(.footnote).monospaced())
 				}

@@ -14,7 +14,7 @@ struct HeldAppsView: View {
 	@State private var _reviewing: HeldApps.Item?
 
 	var body: some View {
-		NBNavigationView(.localized("Needs Review"), displayMode: .inline) {
+		NBNavigationView(String.localized("Needs Review"), displayMode: .inline) {
 			List {
 				Section {
 					ForEach(_held.items) { item in
@@ -29,7 +29,7 @@ struct HeldAppsView: View {
 			}
 			.animation(.smooth, value: _held.items)
 			.toolbar {
-				NBToolbarButton(.localized("Done"), style: .text, placement: .topBarTrailing) { _dismiss() }
+				NBToolbarButton(String.localized("Done"), style: .text, placement: .topBarTrailing) { _dismiss() }
 			}
 		}
 		.sheet(item: $_reviewing) { item in

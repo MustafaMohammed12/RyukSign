@@ -16,8 +16,8 @@ struct EscapeScanSettingsView: View {
 	@ObservedObject private var _trustedApps = EscapeTrustedApps.shared
 
 	var body: some View {
-		NBList(.localized("Escape Scan")) {
-			NBSection(.localized("Scan")) {
+		NBList(String.localized("Escape Scan")) {
+			NBSection(String.localized("Scan")) {
 				SigningOptionsView.picker(
 					.localized("Binaries"),
 					systemImage: "square.stack.3d.up",
@@ -28,12 +28,12 @@ struct EscapeScanSettingsView: View {
 				Toggle(isOn: $_rawSyscalls) {
 					Label(String.localized("Raw Syscalls"), systemImage: "cpu")
 				}
-				.settingsAnchor(.localized("Raw Syscalls"))
+				.settingsAnchor(String.localized("Raw Syscalls"))
 			} footer: {
 				Text(verbatim: .localized("Raw syscalls can bypass the guard, but anti-debugging code uses them too."))
 			}
 
-			NBSection(.localized("Before Signing")) {
+			NBSection(String.localized("Before Signing")) {
 				SigningOptionsView.picker(
 					.localized("When Found"),
 					systemImage: "exclamationmark.shield",
@@ -44,7 +44,7 @@ struct EscapeScanSettingsView: View {
 				Text(verbatim: .localized("Batches and auto sign hold flagged apps for review instead of asking. Turn on Scan Before Signing in Signing Options."))
 			}
 
-			NBSection(.localized("Trusted Apps"), secondary: "\(_trustedApps.entries.count)") {
+			NBSection(String.localized("Trusted Apps"), secondary: "\(_trustedApps.entries.count)") {
 				HStack {
 					Label(String.localized("Trust This App"), systemImage: "checkmark.shield.fill")
 					Spacer()
@@ -67,7 +67,7 @@ struct EscapeScanSettingsView: View {
 				Text(verbatim: .localized("Trusted apps never show the escape scan warning when you sign or install them again. Swipe to remove one and it will be scanned and warned about again."))
 			}
 
-			NBSection(.localized("Allowed"), secondary: "\(_allowList.entries.count)") {
+			NBSection(String.localized("Allowed"), secondary: "\(_allowList.entries.count)") {
 				ForEach(_allowList.entries) { entry in
 					VStack(alignment: .leading, spacing: 2) {
 						Text(entry.name)
