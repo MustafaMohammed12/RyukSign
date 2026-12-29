@@ -20,7 +20,7 @@ struct LanguageSettingsView: View {
 	}
 
 	var body: some View {
-		NBList(.localized("Language")) {
+		NBList(String.localized("Language")) {
 			Section {
 				ForEach(_choices, id: \.rawValue) { language in
 					Button {
