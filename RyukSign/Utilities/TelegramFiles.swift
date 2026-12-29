@@ -152,7 +152,7 @@ struct TelegramChatSummary: Identifiable, Hashable, Codable {
 	let id: Int64
 	let title: String
 	let isChannel: Bool
-	let fileCount: Int
+	var fileCount: Int
 	var photoPath: String? = nil   // cached original channel photo (small variant)
 }
 
