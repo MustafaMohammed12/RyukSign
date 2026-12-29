@@ -137,16 +137,16 @@ struct CertificateHealthView: View {
 						}
 						LabeledContent(.localized("Revocation (OCSP)"), value: result.revokedText)
 							.foregroundStyle(result.isRevoked ? .red : .primary)
-					} header: { Text(.localized("Validity")) }
+					} header: { Text(verbatim: .localized("Validity")) }
 					Section {
 						Text(result.teamText)
-					} header: { Text(.localized("Team")) }
+					} header: { Text(verbatim: .localized("Team")) }
 					Section {
 						Text(result.entitlementsText)
-					} header: { Text(.localized("Entitlements")) }
+					} header: { Text(verbatim: .localized("Entitlements")) }
 					Section {
 						Text(result.filesText)
-					} header: { Text(.localized("Files")) }
+					} header: { Text(verbatim: .localized("Files")) }
 					Section {
 						Button(.localized("Check Again"), systemImage: "arrow.clockwise") { _run() }
 							.disabled(_checking)
@@ -155,7 +155,7 @@ struct CertificateHealthView: View {
 					Section {
 						HStack(spacing: 12) {
 							ProgressView()
-							Text(.localized("Checking certificate health…"))
+							Text(verbatim: .localized("Checking certificate health…"))
 						}
 					}
 				}
