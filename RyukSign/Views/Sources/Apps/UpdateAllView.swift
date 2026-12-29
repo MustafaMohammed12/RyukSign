@@ -143,17 +143,17 @@ struct UpdateAllView: View {
 
 		return HStack(spacing: 12) {
 			Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-				.font(.title2)
+				.font(.wasm(.title2))
 				.foregroundStyle(isSelected ? Color.accentColor : Color.secondary.opacity(0.5))
 
 			UpdateIcon(update: update, size: 48)
 
 			VStack(alignment: .leading, spacing: 2) {
 				Text(update.name)
-					.font(.headline)
+					.font(.wasm(.headline))
 					.lineLimit(1)
 				Text(verbatim: "\(update.installedVersion) → \((choice ?? update.best).version)")
-					.font(.subheadline)
+					.font(.wasm(.subheadline))
 					.foregroundStyle(.secondary)
 					.lineLimit(1)
 				if download == nil {
@@ -188,9 +188,9 @@ struct UpdateAllView: View {
 				Text(choice?.sourceName ?? .localized("Choose Source"))
 					.lineLimit(1)
 				Image(systemName: "chevron.right")
-					.font(.caption2.weight(.semibold))
+					.font(.wasm(.caption2).weight(.semibold))
 			}
-			.font(.footnote.weight(choice == nil ? .semibold : .regular))
+			.font(.wasm(.footnote).weight(choice == nil ? .semibold : .regular))
 			.foregroundStyle(choice == nil ? Color.accentColor : Color.secondary)
 		}
 		.buttonStyle(.borderless)

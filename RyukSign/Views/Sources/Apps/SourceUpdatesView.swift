@@ -77,13 +77,13 @@ struct SourceUpdatesView: View {
 	private var _updateAllHeader: some View {
 		HStack {
 			Text(verbatim: .localized("%lld Updates", arguments: updates.count))
-				.font(.headline)
+				.font(.wasm(.headline))
 			Spacer()
 			Button(.localized("Update All")) {
 				NBHaptic.tap()
 				_isUpdatingAll = true
 			}
-			.font(.headline)
+			.font(.wasm(.headline))
 			.buttonStyle(.borderless)
 		}
 		.listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 0, trailing: 16))
@@ -105,7 +105,7 @@ struct SourceUpdatesView: View {
 			} header: {
 				if let title = section.title {
 					Text(title)
-						.font(.headline)
+						.font(.wasm(.headline))
 				}
 			}
 		}
@@ -156,6 +156,7 @@ struct UpdateIcon: View {
 			LazyImage(url: update.best.app.iconURL) { state in
 				(state.image ?? Image("App_Unknown")).appIconStyle(size: size)
 			}
+			.processors([.resize(width: size * 3)])
 		}
 	}
 }
@@ -355,11 +356,11 @@ struct UpdatePickerView: View {
 					ForEach(section.items) { _row($0, key: update.id) }
 				} header: {
 					Text(section.title ?? .localized("Available"))
-						.font(.headline)
+						.font(.wasm(.headline))
 				} footer: {
 					if pinned.isEmpty, section.id == sections.last?.id {
 						Text(.localized("Pin a source to update from it automatically."))
-							.font(.footnote)
+							.font(.wasm(.footnote))
 							.foregroundStyle(.secondary)
 					}
 				}

@@ -454,12 +454,12 @@ struct SourceAppsView: View {
     private var _emptyStateView: some View {
         VStack(spacing: 12) {
             Image(systemName: "exclamationmark.arrow.triangle.2.circlepath")
-                .font(.system(size: 42))
+                .font(.wasm(size: 42))
                 .foregroundStyle(.secondary)
             Text(.localized("Couldn't load apps"))
-                .font(.headline)
+                .font(.wasm(.headline))
             Text(.localized("The source returned no data. If this is a premium source, your access may have expired or failed to authenticate."))
-                .font(.subheadline)
+                .font(.wasm(.subheadline))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             Button {
@@ -473,7 +473,7 @@ struct SourceAppsView: View {
                 Text(.localized("Retry"))
                     .fontWeight(.medium)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.wasmGlass(emphasized: true))
             .padding(.top, 4)
         }
         .padding(40)
