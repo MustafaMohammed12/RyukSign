@@ -34,14 +34,14 @@ struct SigningPresetsView: View {
 		.overlay {
 			if _manager.presets.isEmpty {
 				NBContentUnavailable(
-					.localized("No Presets"),
+					String.localized("No Presets"),
 					systemImage: "square.stack",
-					description: .localized("Save signing settings from the Presets menu.")
+					description: String.localized("Save signing settings from the Presets menu.")
 				)
 			}
 		}
 		.alert(
-			.localized("Rename"),
+			String.localized("Rename"),
 			isPresented: Binding(get: { _renaming != nil }, set: { if !$0 { _renaming = nil } })
 		) {
 			TextField(String.localized("Name"), text: $_name)
