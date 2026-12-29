@@ -93,7 +93,7 @@ extension SigningTweaksView {
 					Text(spec.wrappedValue.displayName)
 						.lineLimit(1)
 					Text(_specSummary(spec.wrappedValue))
-						.font(.caption)
+						.font(.wasm(.caption))
 						.foregroundStyle(.secondary)
 				}
 			}
@@ -116,7 +116,7 @@ extension SigningTweaksView {
 				}
 			} else {
 				Text(verbatim: .localized("No files chosen. Use + to add one just for this sign."))
-					.font(.footnote)
+					.font(.wasm(.footnote))
 					.foregroundColor(.disabled())
 			}
 
@@ -281,7 +281,7 @@ private struct SigningLibraryTweakPicker: View {
 						.disabled(_available.isEmpty)
 						Spacer()
 						Text(verbatim: .localized("%lld selected", arguments: _selection.count))
-							.font(.footnote)
+							.font(.wasm(.footnote))
 							.foregroundStyle(Color.primary.opacity(0.6))
 					}
 				}
@@ -295,7 +295,7 @@ private struct SigningLibraryTweakPicker: View {
 			NBSection(.localized("Results"), secondary: "\(_available.count)") {
 				if _available.isEmpty {
 					Text(verbatim: .localized("No matches."))
-						.font(.footnote)
+						.font(.wasm(.footnote))
 						.foregroundColor(.disabled())
 				} else {
 					ForEach(_available) { _row($0) }
@@ -313,7 +313,7 @@ private struct SigningLibraryTweakPicker: View {
 			NBSection(.localized("Tweaks"), secondary: loose.isEmpty ? nil : "\(loose.count)") {
 				if loose.isEmpty {
 					Text(verbatim: .localized("Nothing here. Tweaks you add land here unless filed in a folder."))
-						.font(.footnote)
+						.font(.wasm(.footnote))
 						.foregroundColor(.disabled())
 				} else {
 					ForEach(loose) { _row($0) }

@@ -118,19 +118,19 @@ struct SigningPropertiesView: View {
 				FRAppIconView(app: identity.app, size: 36)
 				VStack(alignment: .leading, spacing: 2) {
 					Text(identity.identifier)
-						.font(.subheadline)
+						.font(.wasm(.subheadline))
 						.foregroundStyle(Color.primary)
 						.lineLimit(1)
 						.truncationMode(.middle)
 					Text(details.compactMap { $0 }.joined(separator: " • "))
-						.font(.caption)
+						.font(.wasm(.caption))
 						.foregroundStyle(Color.secondary)
 						.lineLimit(1)
 				}
 				Spacer(minLength: 8)
 				if text == identity.identifier {
 					Image(systemName: "checkmark")
-						.font(.body.weight(.semibold))
+						.font(.wasm(.body).weight(.semibold))
 						.foregroundStyle(.tint)
 				}
 			}

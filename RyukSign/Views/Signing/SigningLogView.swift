@@ -20,7 +20,7 @@ struct SigningLogView: View {
 				.overlay {
 					if _log.lines.isEmpty {
 						Text(.localized("No logs yet"))
-							.font(.footnote)
+							.font(.wasm(.footnote))
 							.foregroundStyle(.secondary)
 					}
 				}
