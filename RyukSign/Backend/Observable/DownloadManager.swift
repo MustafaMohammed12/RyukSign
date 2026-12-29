@@ -881,7 +881,7 @@ class DownloadManager: NSObject, ObservableObject {
 			switch result {
 			case .success:
 				self.report(.finished, for: download, status: .localized("Signed")) {
-					Toast.success(.localized("Signed successfully"), systemImage: "checkmark.seal.fill")
+					Toast.success(String.localized("Signed successfully"), systemImage: "checkmark.seal.fill")
 				}
 			case .failure(let held as EscapeScanGate.Held):
 				HeldApps.shared.add(app, report: held.report, installs: action == .install)

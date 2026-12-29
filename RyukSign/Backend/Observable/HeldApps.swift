@@ -86,7 +86,7 @@ final class HeldApps: ObservableObject {
 			case .success(let signed):
 				DownloadHistory.shared.markSigned(item.id, as: signed.uuid)
 				DownloadAlert.reportSigning(signed: [name])
-				Toast.success(.localized("Signed successfully"), systemImage: "checkmark.seal.fill")
+				Toast.success(String.localized("Signed successfully"), systemImage: "checkmark.seal.fill")
 			case .failure(let error):
 				DownloadAlert.reportSigning(failed: [name])
 				Toast.error(error.localizedDescription, duration: .sticky)

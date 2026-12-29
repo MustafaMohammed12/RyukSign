@@ -146,7 +146,7 @@ final class AppInstaller: ObservableObject {
 			throw Self.error(LoopbackVPN.mobileDataMessage)
 		}
 		FileLogger.log("blocked on mobile data, using the server method", category: "install")
-		Toast.info(.localized("IDevice installs need Wi-Fi, using Server instead"), systemImage: "antenna.radiowaves.left.and.right")
+		Toast.info(String.localized("IDevice installs need Wi-Fi, using Server instead"), systemImage: "antenna.radiowaves.left.and.right")
 		_installationMethod = 0
 		viewModel.isIDevice = false
 		_server = try ServerInstaller(app: app, viewModel: viewModel)
@@ -194,7 +194,7 @@ final class AppInstaller: ObservableObject {
 
 	private func _serveForOTA(_ packageUrl: URL) async {
 		guard let server = _server else {
-			_finish(.failure(Self.error(.localized("Could not build the installation link, check your connection and try again."))))
+			_finish(.failure(Self.error(String.localized("Could not build the installation link, check your connection and try again."))))
 			return
 		}
 
@@ -256,7 +256,7 @@ final class AppInstaller: ObservableObject {
 
 	private func _openInstall(_ link: String?) {
 		guard let link, let url = URL(string: link) else {
-			_finish(.failure(Self.error(.localized("Could not build the installation link, check your connection and try again."))))
+			_finish(.failure(Self.error(String.localized("Could not build the installation link, check your connection and try again."))))
 			return
 		}
 

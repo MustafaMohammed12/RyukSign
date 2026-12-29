@@ -228,7 +228,7 @@ extension Confirmation {
 	}
 
 	static func delete(_ group: SourceGroup) {
-		deleteSourceGroups.ask(.localized("Delete %@?", arguments: group.name), message: .localized("Its repositories stay.")) {
+		deleteSourceGroups.ask(String.localized("Delete %@?", arguments: group.name), message: .localized("Its repositories stay.")) {
 			SourceCollections.shared.delete(group)
 		}
 	}

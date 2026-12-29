@@ -413,7 +413,7 @@ final class SelfUpdateManager: NSObject, ObservableObject {
 	@MainActor
 	func performUpdate(to release: SelfUpdateRelease) async {
 		guard let certificate = resolvedCertificate() else {
-			phase = .failed(.localized("No signing certificate selected. Choose one in Update settings."))
+			phase = .failed(String.localized("No signing certificate selected. Choose one in Update settings."))
 			return
 		}
 
