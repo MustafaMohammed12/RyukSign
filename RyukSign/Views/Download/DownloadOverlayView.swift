@@ -120,12 +120,12 @@ struct DownloadMenu: View {
 
 	@ViewBuilder
 	private var _menu: some View {
-		Button(.localized("Show All"), systemImage: "list.bullet", action: _openPage)
+		Button(String.localized("Show All"), systemImage: "list.bullet", action: _openPage)
 		if !_manager.recent.isEmpty {
-			Button(.localized("Clear Recent"), systemImage: "checkmark.circle") { _manager.clearRecent() }
+			Button(String.localized("Clear Recent"), systemImage: "checkmark.circle") { _manager.clearRecent() }
 		}
 		if _manager.downloads.contains(where: \.canCancel) {
-			Button(.localized("Cancel All"), systemImage: "xmark.circle", role: .destructive) {
+			Button(String.localized("Cancel All"), systemImage: "xmark.circle", role: .destructive) {
 				Confirmation.cancelDownloads.ask(.localized("Cancel All"), button: .localized("Proceed")) {
 					_manager.downloads.filter(\.canCancel).forEach(_manager.cancelDownload)
 				}

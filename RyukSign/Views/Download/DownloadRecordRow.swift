@@ -45,16 +45,16 @@ struct DownloadRecordRow: View {
 		.contentShape(Rectangle())
 		.contextMenu {
 			if record.canRetry {
-				Button(.localized("Retry"), systemImage: "arrow.clockwise") {
+				Button(String.localized("Retry"), systemImage: "arrow.clockwise") {
 					DownloadManager.shared.restart(record)
 				}
 			}
 			if let error = record.error {
-				Button(.localized("Copy"), systemImage: "doc.on.doc") {
+				Button(String.localized("Copy"), systemImage: "doc.on.doc") {
 					UIPasteboard.general.string = error
 				}
 			}
-			Button(.localized("Remove"), systemImage: "trash", role: .destructive) {
+			Button(String.localized("Remove"), systemImage: "trash", role: .destructive) {
 				DownloadManager.shared.dismissRecent([record])
 			}
 		}

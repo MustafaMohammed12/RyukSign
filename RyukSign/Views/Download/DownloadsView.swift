@@ -176,21 +176,21 @@ private extension DownloadsView {
 		ToolbarItem(placement: .topBarLeading) {
 			if _isEditing {
 				HStack(spacing: 12) {
-					Button(.localized("Done"), action: _endEditing)
+					Button(String.localized("Done"), action: _endEditing)
 					Button(_isAllSelected ? .localized("Deselect All") : .localized("Select All")) {
 						_selection = _isAllSelected ? [] : _visibleIDs
 					}
 				}
 			} else if !_isEmpty {
-				Button(.localized("Edit")) { _editMode = .active }
+				Button(String.localized("Edit")) { _editMode = .active }
 			}
 		}
 
 		ToolbarItem(placement: .topBarTrailing) {
 			if !_isEditing {
 				Menu {
-					Button(.localized("Import from Files"), systemImage: "folder") { FR.importAppsFromFiles() }
-					Button(.localized("Import from URL"), systemImage: "globe") { _isAddingURL = true }
+					Button(String.localized("Import from Files"), systemImage: "folder") { FR.importAppsFromFiles() }
+					Button(String.localized("Import from URL"), systemImage: "globe") { _isAddingURL = true }
 				} label: {
 					Image(systemName: "plus").accessibilityLabel(String.localized("Add"))
 				}
@@ -213,26 +213,26 @@ private extension DownloadsView {
 
 		Section {
 			if failed.contains(where: \.canRetry) {
-				Button(.localized("Retry All Failed"), systemImage: "arrow.clockwise") {
+				Button(String.localized("Retry All Failed"), systemImage: "arrow.clockwise") {
 					failed.filter(\.canRetry).forEach(_manager.restart)
 				}
 			}
 		}
 		Section {
 			if !finished.isEmpty {
-				Button(.localized("Clear Completed"), systemImage: "checkmark.circle") { _remove(finished) }
+				Button(String.localized("Clear Completed"), systemImage: "checkmark.circle") { _remove(finished) }
 			}
 			if !failed.isEmpty {
-				Button(.localized("Clear Failed"), systemImage: "exclamationmark.circle") { _remove(failed) }
+				Button(String.localized("Clear Failed"), systemImage: "exclamationmark.circle") { _remove(failed) }
 			}
 			if !finished.isEmpty, !failed.isEmpty {
-				Button(.localized("Clear History"), systemImage: "trash", role: .destructive) {
+				Button(String.localized("Clear History"), systemImage: "trash", role: .destructive) {
 					Confirmation.clearHistory.ask(.localized("Clear History"), button: .localized("Clear")) { _remove(_history.records) }
 				}
 			}
 		}
 		Section {
-			Button(.localized("Settings"), systemImage: "gearshape") {
+			Button(String.localized("Settings"), systemImage: "gearshape") {
 				Presentation.afterDismiss { AppNavigationManager.shared.open(.downloadSettings, in: .settings) }
 			}
 		}

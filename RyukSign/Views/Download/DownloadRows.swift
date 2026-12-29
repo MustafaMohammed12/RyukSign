@@ -76,7 +76,7 @@ struct ActiveDownloadRow: View {
 		.contextMenu { _menu }
 		.swipeActions(edge: .trailing) {
 			if download.canCancel {
-				Button(.localized("Cancel"), systemImage: "xmark", role: .destructive, action: _cancel)
+				Button(String.localized("Cancel"), systemImage: "xmark", role: .destructive, action: _cancel)
 			}
 		}
 		.swipeActions(edge: .leading) {
@@ -97,18 +97,18 @@ struct ActiveDownloadRow: View {
 			Button(_model.isPaused ? .localized("Resume") : .localized("Pause"), systemImage: _model.isPaused ? "play" : "pause", action: _toggle)
 		}
 		if !download.url.isFileURL {
-			Button(.localized("Copy Download URL"), systemImage: "link") { UIPasteboard.general.string = download.url.absoluteString }
+			Button(String.localized("Copy Download URL"), systemImage: "link") { UIPasteboard.general.string = download.url.absoluteString }
 		}
 		if !download.isManual, !download.onlyArchiving {
-			Button(.localized("Show in Sources"), systemImage: TabEnum.sources.icon) {
+			Button(String.localized("Show in Sources"), systemImage: TabEnum.sources.icon) {
 				leave { AppNavigationManager.shared.navigateToApp(appId: download.id, appName: download.fileName, sourceIdentifier: download.origin?.source) }
 			}
 		}
 		if let onSelect {
-			Button(.localized("Select"), systemImage: "checkmark.circle", action: onSelect)
+			Button(String.localized("Select"), systemImage: "checkmark.circle", action: onSelect)
 		}
 		if download.canCancel {
-			Button(.localized("Cancel"), systemImage: "xmark", role: .destructive, action: _cancel)
+			Button(String.localized("Cancel"), systemImage: "xmark", role: .destructive, action: _cancel)
 		}
 	}
 }
@@ -175,7 +175,7 @@ struct DownloadHistoryRow: View {
 		}
 		.contextMenu { _menu }
 		.swipeActions(edge: .trailing) {
-			Button(.localized("Remove"), systemImage: "trash", role: .destructive, action: onRemove)
+			Button(String.localized("Remove"), systemImage: "trash", role: .destructive, action: onRemove)
 		}
 		.swipeActions(edge: .leading) {
 			if record.canRestart {
@@ -211,26 +211,26 @@ struct DownloadHistoryRow: View {
 	@ViewBuilder
 	private var _menu: some View {
 		if isInLibrary {
-			Button(.localized("Show in Library"), systemImage: TabEnum.library.icon, action: _reveal)
+			Button(String.localized("Show in Library"), systemImage: TabEnum.library.icon, action: _reveal)
 		}
 		if record.canRestart {
 			Button(record.failed ? .localized("Retry") : .localized("Download Again"), systemImage: "arrow.clockwise", action: _restart)
 		}
 		if record.isFromSource {
-			Button(.localized("Show in Sources"), systemImage: TabEnum.sources.icon) {
+			Button(String.localized("Show in Sources"), systemImage: TabEnum.sources.icon) {
 				leave { AppNavigationManager.shared.navigateToApp(appId: record.downloadID, appName: record.fileName, sourceIdentifier: record.origin?.source) }
 			}
 		}
 		if !record.url.isFileURL {
-			Button(.localized("Copy Download URL"), systemImage: "link") { UIPasteboard.general.string = record.url.absoluteString }
+			Button(String.localized("Copy Download URL"), systemImage: "link") { UIPasteboard.general.string = record.url.absoluteString }
 		}
 		if let error = record.error {
-			Button(.localized("Copy Error"), systemImage: "doc.on.doc") { UIPasteboard.general.string = error }
+			Button(String.localized("Copy Error"), systemImage: "doc.on.doc") { UIPasteboard.general.string = error }
 		}
 		if let onSelect {
-			Button(.localized("Select"), systemImage: "checkmark.circle", action: onSelect)
+			Button(String.localized("Select"), systemImage: "checkmark.circle", action: onSelect)
 		}
-		Button(.localized("Remove"), systemImage: "trash", role: .destructive, action: onRemove)
+		Button(String.localized("Remove"), systemImage: "trash", role: .destructive, action: onRemove)
 	}
 }
 
