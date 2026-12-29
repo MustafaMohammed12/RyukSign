@@ -26,7 +26,7 @@ struct ImportFoldersView: View {
 					}
 				}
 			} footer: {
-				Text(.localized("Give a type its own folder and its picker always opens there. Anything left unset reopens wherever you last browsed, which iOS shares across every picker. Swipe a row to clear it."))
+				Text(verbatim: .localized("Give a type its own folder and its picker always opens there. Anything left unset reopens wherever you last browsed, which iOS shares across every picker. Swipe a row to clear it."))
 			}
 
 			if !_names.isEmpty {
@@ -38,7 +38,7 @@ struct ImportFoldersView: View {
 						Label(.localized("Clear All Folders"), systemImage: "xmark.circle")
 					}
 				} footer: {
-					Text(.localized("Puts every type back to reopening where you last browsed."))
+					Text(verbatim: .localized("Puts every type back to reopening where you last browsed."))
 				}
 			}
 		}
