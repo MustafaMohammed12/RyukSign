@@ -79,7 +79,7 @@ struct SourcesSettingsView: View {
 				} label: {
 					LabeledContent {
 						Text(GitHubTokenStore.isConfigured
-							? .localized("Saved") : String.localized("Optional"))
+							? String.localized("Saved") : String.localized("Optional"))
 							.foregroundColor(.secondary)
 					} label: {
 						Text(verbatim: .localized("GitHub Token"))
