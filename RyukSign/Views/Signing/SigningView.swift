@@ -171,7 +171,7 @@ extension SigningView {
 				{
 					LabeledContent(
 						.localized("Certificate"),
-						value: cert.nickname ?? Storage.shared.getProvisionFileDecoded(for: cert)?.Name ?? .localized("Unknown")
+						value: cert.nickname ?? Storage.shared.getProvisionFileDecoded(for: cert)?.Name ?? String.localized("Unknown")
 					)
 				}
 				let tweakCount = (last.options.tweakInjections?.count ?? 0) + last.options.injectionFiles.count
@@ -309,7 +309,7 @@ extension SigningView {
 		NBHaptic.tap()
 		_isSigning = true
 		if _autoShowLogs { _isLogPresenting = true }
-		let name = _temporaryOptions.appName ?? app.name ?? .localized("Unknown")
+		let name = _temporaryOptions.appName ?? app.name ?? String.localized("Unknown")
 		JobActivity.shared.begin(.signing, name)
 
 		FR.signPackageFile(

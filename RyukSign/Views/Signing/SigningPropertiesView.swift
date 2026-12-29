@@ -106,7 +106,7 @@ struct SigningPropertiesView: View {
 	private func _identityRow(_ identity: AppIdentity) -> some View {
 		let details = [
 			identity.isInstalled ? String.localized("Installed") : nil,
-			identity.app.isSigned ? .localized("Signed") : .localized("Imported"),
+			identity.app.isSigned ? String.localized("Signed") : String.localized("Imported"),
 			identity.app.version,
 			identity.app.name == identitiesOf?.name ? nil : identity.app.name
 		]

@@ -188,7 +188,7 @@ extension SigningTweaksView {
 			: String.localized("%lld files", arguments: files.count)
 		let targetings = Set(files.filter { $0.enabled && $0.fileType.isInjectable }.map { _targetingLabel($0.config.targeting) })
 		guard let target = targetings.first else { return fileText }
-		let targetText = targetings.count == 1 ? target : .localized("mixed targets")
+		let targetText = targetings.count == 1 ? target : String.localized("mixed targets")
 		return "\(fileText) · \(targetText)"
 	}
 
@@ -265,7 +265,7 @@ private struct SigningLibraryTweakPicker: View {
 					Button(String.localized("Cancel")) { dismiss() }
 				}
 				ToolbarItem(placement: .topBarTrailing) {
-					Button(_selection.isEmpty ? .localized("Add") : String.localized("Add %lld", arguments: _selection.count)) {
+					Button(_selection.isEmpty ? String.localized("Add") : String.localized("Add %lld", arguments: _selection.count)) {
 						_addSelected()
 					}
 					.fontWeight(.semibold)
@@ -273,7 +273,7 @@ private struct SigningLibraryTweakPicker: View {
 				}
 				ToolbarItem(placement: .bottomBar) {
 					HStack {
-						Button(_selection == _allIds && !_allIds.isEmpty ? .localized("Deselect All") : .localized("Select All")) {
+						Button(_selection == _allIds && !_allIds.isEmpty ? String.localized("Deselect All") : String.localized("Select All")) {
 							withAnimation(.smooth) {
 								_selection = (_selection == _allIds) ? [] : _allIds
 							}
