@@ -125,7 +125,7 @@ struct ExtendedTabbarView: View {
 
             if horizontalSizeClass != .compact {
             TabSection("Sources") {
-                Tab(.localized("All Repositories"), systemImage: TabEnum.sources.icon, value: TabSelection.allRepositories) {
+                Tab(String.localized("All Repositories"), systemImage: TabEnum.sources.icon, value: TabSelection.allRepositories) {
                     NavigationStack {
                         if _sources.isEmpty {
                             NoRepositoriesView { _isAddingPresenting = true }
@@ -136,7 +136,7 @@ struct ExtendedTabbarView: View {
                     }
                 }
 
-                Tab(.localized("Favorite Apps"), systemImage: "star", value: TabSelection.favorites) {
+                Tab(String.localized("Favorite Apps"), systemImage: "star", value: TabSelection.favorites) {
                     NavigationStack {
                         _sourceApps(_collections.favoriteSources(_sources), title: .localized("Favorite Apps"), favoritesOnly: true)
                     }
