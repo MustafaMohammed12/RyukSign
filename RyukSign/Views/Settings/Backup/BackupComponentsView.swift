@@ -63,7 +63,7 @@ struct BackupComponentsView: View {
 						}
 					}
 
-					Button(.localized("Select All")) {
+					Button(String.localized("Select All")) {
 						_selection = available
 					}
 					.disabled(_selection == available)

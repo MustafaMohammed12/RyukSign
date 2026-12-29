@@ -27,7 +27,7 @@ struct BackupView: View {
 					_pendingExport = nil
 					_showExportPicker = true
 				} label: {
-					Label(.localized("Create Backup"), systemImage: "square.and.arrow.up")
+					Label(String.localized("Create Backup"), systemImage: "square.and.arrow.up")
 				}
 				.settingsAnchor(.localized("Create Backup"))
 			} footer: {
@@ -47,7 +47,7 @@ struct BackupView: View {
 						}
 					}
 				} label: {
-					Label(.localized("Restore from Backup"), systemImage: "square.and.arrow.down")
+					Label(String.localized("Restore from Backup"), systemImage: "square.and.arrow.down")
 				}
 				.settingsAnchor(.localized("Restore from Backup"))
 			} footer: {
@@ -88,8 +88,8 @@ struct BackupView: View {
 		}
 		.alert(.localized("Backup Password"), isPresented: $_showRestorePassword) {
 			SecureField(.localized("Password"), text: $_password)
-			Button(.localized("Cancel"), role: .cancel) {}
-			Button(.localized("Continue")) { _openBackup() }
+			Button(String.localized("Cancel"), role: .cancel) {}
+			Button(String.localized("Continue")) { _openBackup() }
 		} message: {
 			Text(verbatim: .localized("Enter the password this backup was encrypted with."))
 		}
