@@ -9,6 +9,7 @@ import SwiftUI
 import Combine
 import AltSourceKit
 import NimbleViews
+import NimbleExtensions
 import NukeUI
 
 // MARK: - SourceAppsDetailView

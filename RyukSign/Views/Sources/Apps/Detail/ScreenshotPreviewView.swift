@@ -137,7 +137,7 @@ struct ScreenshotPreviewView: View {
         initialIndex: Int = 0
     ) {
         self.screenshotURLs = screenshotURLs
-        self._currentIndex = State(
+        self.__currentIndex = State(
             initialValue: min(max(initialIndex, 0), max(screenshotURLs.count - 1, 0))
         )
     }
