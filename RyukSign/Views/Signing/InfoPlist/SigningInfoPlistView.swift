@@ -120,7 +120,7 @@ extension SigningInfoPlistView {
 	@ToolbarContentBuilder
 	private func _toolbar(for merged: MergedInfoPlist) -> some ToolbarContent {
 		ToolbarItem(placement: .topBarLeading) {
-			Button(_editMode.isEditing ? .localized("Done") : .localized("Select")) {
+			Button(_editMode.isEditing ? String.localized("Done") : String.localized("Select")) {
 				_toggleSelectMode()
 			}
 		}
