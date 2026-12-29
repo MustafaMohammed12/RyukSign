@@ -22,7 +22,7 @@ struct SigningAlternativeIconView: View {
 
 	// MARK: Body
 	var body: some View {
-		NBList(.localized("Alternative Icons"), displayMode: .inline, type: .list) {
+		NBList(String.localized("Alternative Icons"), displayMode: .inline, type: .list) {
 			Section {
 				if let icons = _icons {
 					if icons.isEmpty {
@@ -49,7 +49,7 @@ struct SigningAlternativeIconView: View {
 			}
 
 			if isModifing {
-				NBSection(.localized("Library")) {
+				NBSection(String.localized("Library")) {
 					if let library = _library {
 						ForEach(library) { other in
 							_AppIconStrip(app: other, onPick: _pick)
@@ -199,7 +199,7 @@ struct AppIconVariant: Identifiable {
 		let icons = (info["CFBundleIcons"] as? [String: Any]) ?? (info["CFBundleIcons~ipad"] as? [String: Any]) ?? [:]
 		var entries: [(String, [String: Any])] = []
 		if let primary = icons["CFBundlePrimaryIcon"] as? [String: Any] {
-			entries.append((.localized("Default"), primary))
+			entries.append((String.localized("Default"), primary))
 		}
 		let alternates = (icons["CFBundleAlternateIcons"] as? [String: [String: Any]]) ?? [:]
 		entries += alternates.sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }.map { ($0.key, $0.value) }

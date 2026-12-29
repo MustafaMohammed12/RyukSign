@@ -18,7 +18,7 @@ struct SigningOptionsView: View {
 	// MARK: Body
 	var body: some View {
 		if (temporaryOptions == nil) {
-			NBSection(.localized("Protection")) {
+			NBSection(String.localized("Protection")) {
 				Self.picker(
 					.localized("PPQ Protection"),
 					systemImage: "shield",
@@ -30,7 +30,7 @@ struct SigningOptionsView: View {
 			}
 		}
 
-		NBSection(.localized("Entitlements")) {
+		NBSection(String.localized("Entitlements")) {
 			_toggle(
 				.localized("Merge Entitlements"),
 				systemImage: "doc.badge.plus",
@@ -49,7 +49,7 @@ struct SigningOptionsView: View {
 			Text(verbatim: _entitlementsFooter)
 		}
 
-		NBSection(.localized("Sandbox Escape")) {
+		NBSection(String.localized("Sandbox Escape")) {
 			_toggle(
 				.localized("Block Sandbox Escape"),
 				systemImage: "lock.shield",
@@ -83,7 +83,7 @@ struct SigningOptionsView: View {
 			}
 		}
 
-		NBSection(.localized("General")) {
+		NBSection(String.localized("General")) {
 			Self.picker(
 				.localized("Appearance"),
 				systemImage: "paintpalette",
@@ -109,7 +109,7 @@ struct SigningOptionsView: View {
 		}
 		
 		if (temporaryOptions == nil) {
-			NBSection(.localized("Tweaks")) {
+			NBSection(String.localized("Tweaks")) {
 				Self.picker(
 					.localized("Injection Path"),
 					systemImage: "doc.badge.gearshape",
@@ -142,7 +142,7 @@ struct SigningOptionsView: View {
 			}
 		}
 
-		NBSection(.localized("App Features")) {
+		NBSection(String.localized("App Features")) {
 			_toggle(
 				.localized("File Sharing"),
 				systemImage: "folder.badge.person.crop",
@@ -188,7 +188,7 @@ struct SigningOptionsView: View {
 			Text(verbatim: .localized("Injects a small fix for apps whose file picker does nothing when you choose a file. Picked files are copied into the app's own folder first, so it can read them without the sandbox permissions it's missing."))
 		}
 		
-		NBSection(.localized("Removal")) {
+		NBSection(String.localized("Removal")) {
 			_toggle(
 				.localized("Remove URL Scheme"),
 				systemImage: "ellipsis.curlybraces",
@@ -216,7 +216,7 @@ struct SigningOptionsView: View {
 		
 		
 		if (temporaryOptions == nil) {
-			NBSection(.localized("Pre Signing")) {
+			NBSection(String.localized("Pre Signing")) {
 				_toggle(
 					.localized("Auto Sign"),
 					systemImage: "wand.and.rays",
@@ -234,7 +234,7 @@ struct SigningOptionsView: View {
 			}
 		}
 
-		NBSection(.localized("Post Signing")) {
+		NBSection(String.localized("Post Signing")) {
 			_toggle(
 				.localized("Install After Signing"),
 				systemImage: "arrow.down.circle",
@@ -256,7 +256,7 @@ struct SigningOptionsView: View {
 			}
 		}
 		
-		NBSection(.localized("Experiments")) {
+		NBSection(String.localized("Experiments")) {
 			_toggle(
 				.localized("Replace Substrate with ElleKit"),
 				systemImage: "pencil",
@@ -316,9 +316,9 @@ struct SigningOptionsView: View {
 			.localized("Keychain Isolation gives each app its own keychain group so sideloaded apps can't read each other's entries.")
 		]
 		if options.appEntitlementsFile != nil {
-			lines.append(.localized("Merging is off while a custom entitlements file is selected."))
+			lines.append(String.localized("Merging is off while a custom entitlements file is selected."))
 		} else if options.mergeEntitlements && options.keychainIsolation {
-			lines.append(.localized("With both on, the app keeps its own groups and saves new items to a private one."))
+			lines.append(String.localized("With both on, the app keeps its own groups and saves new items to a private one."))
 		}
 		return lines.joined(separator: " ")
 	}

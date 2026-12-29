@@ -137,12 +137,12 @@ struct PlistEntryEditView: View {
 		NBList(originalKey == nil ? .localized("New Entry") : .localized("Edit Entry")) {
 			Section {
 				if keyEditing {
-					TextField(.localized("Key"), text: $_key)
+					TextField(String.localized("Key"), text: $_key)
 						.textInputAutocapitalization(.never)
 						.autocorrectionDisabled()
 				}
 
-				Picker(.localized("Type"), selection: $_kind) {
+				Picker(String.localized("Type"), selection: $_kind) {
 					ForEach(PlistValueKind.allCases) { kind in
 						Text(kind.title).tag(kind)
 					}
@@ -201,12 +201,12 @@ extension PlistEntryEditView {
 	private var _valueField: some View {
 		switch _kind {
 		case .string:
-			TextField(.localized("Value"), text: $_stringValue)
+			TextField(String.localized("Value"), text: $_stringValue)
 				.textInputAutocapitalization(.never)
 		case .boolean:
-			Toggle(.localized("Value"), isOn: $_boolValue)
+			Toggle(String.localized("Value"), isOn: $_boolValue)
 		case .number:
-			TextField(.localized("Value"), text: $_numberValue)
+			TextField(String.localized("Value"), text: $_numberValue)
 				.keyboardType(.numbersAndPunctuation)
 		case .stringList:
 			TextEditor(text: $_listValue)

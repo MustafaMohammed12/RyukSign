@@ -23,7 +23,7 @@ struct SigningDylibView: View {
 	}
 
 	var body: some View {
-		NBList(.localized("Dylibs"), type: .list) {
+		NBList(String.localized("Dylibs"), type: .list) {
 			Section {
 				ForEach(_filteredDylibs, id: \.self) { dylib in
 					SigningToggleCellView(
@@ -36,7 +36,7 @@ struct SigningDylibView: View {
 			}
 			.disabled(options == nil)
 
-			NBSection(.localized("Hidden")) {
+			NBSection(String.localized("Hidden")) {
 				Text(verbatim: .localized("%lld required system dylibs not shown.", arguments: _hiddenDylibCount))
 					.font(.wasm(.footnote))
 					.foregroundColor(.disabled())

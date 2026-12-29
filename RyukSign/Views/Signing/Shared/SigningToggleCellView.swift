@@ -48,7 +48,7 @@ struct SigningToggleCellView<T>: View {
 		Button {
 			guard let fileURL = _exportableURL else { return }
 			TweakManager.shared.addTweak(name: fileURL.lastPathComponent, from: fileURL)
-			Toast.info(.localized("Added to Tweak Manager"))
+			Toast.info(String.localized("Added to Tweak Manager"))
 		} label: {
 			Label(String.localized("Send to Tweak Manager"), systemImage: TabEnum.tweaks.icon)
 		}

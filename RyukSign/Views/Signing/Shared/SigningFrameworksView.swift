@@ -31,7 +31,7 @@ struct SigningFrameworksView: View {
 
 	// MARK: Body
 	var body: some View {
-		NBList(.localized("Frameworks & PlugIns")) {
+		NBList(String.localized("Frameworks & PlugIns")) {
 			Group {
 				if !_filteredFrameworks.isEmpty {
 					NBSection(_frameworksPath) {

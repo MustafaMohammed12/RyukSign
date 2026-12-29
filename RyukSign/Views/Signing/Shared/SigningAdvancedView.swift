@@ -43,7 +43,7 @@ struct SigningAdvancedView: View {
 
 	// MARK: Body
 	var body: some View {
-		NBSection(.localized("Advanced")) {
+		NBSection(String.localized("Advanced")) {
 			NavigationLink {
 				SigningTweaksView(app: app, options: $options)
 			} label: {
