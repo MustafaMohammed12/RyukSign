@@ -116,7 +116,7 @@ private extension StorageView {
 		Section {
 			Button(role: .destructive) {
 				Confirmation.freeUpSpace.ask(
-					.localized("Free Up Space"),
+					String.localized("Free Up Space"),
 					message: .localized("Clears caches, logs, temp files and leftovers. Your apps, tweaks and certificates stay."),
 					button: .localized("Free Up Space")
 				) {

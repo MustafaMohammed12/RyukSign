@@ -187,7 +187,7 @@ private extension StorageDetailView {
 			Button(role: .destructive) {
 				let picked = _all.filter { _selection.contains($0.id) }
 				Confirmation.deleteFiles.ask(
-					.localized("Delete %lld", arguments: picked.count),
+					String.localized("Delete %lld", arguments: picked.count),
 					message: picked.allSatisfy(\.isMeasured) ? picked.reduce(0) { $0 + $1.size }.formattedFileSize : ""
 				) {
 					_delete(picked)
