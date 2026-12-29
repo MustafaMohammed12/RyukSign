@@ -39,7 +39,7 @@ struct AboutView: View {
 					FRAppIconView(size: 72)
 
 					Text(Bundle.main.name)
-						.font(.largeTitle)
+						.font(.wasm(.largeTitle))
 						.bold()
 						.foregroundStyle(Color.accentColor)
 
@@ -47,7 +47,7 @@ struct AboutView: View {
 						Text(.localized("Version"))
 						Text(Bundle.main.version)
 					}
-					.font(.footnote)
+					.font(.wasm(.footnote))
 					.foregroundStyle(.secondary)
 				}
 			}
