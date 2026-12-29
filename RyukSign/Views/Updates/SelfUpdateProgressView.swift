@@ -103,7 +103,7 @@ struct SelfUpdateProgressView: View {
 
 	private var _hint: String? {
 		guard _manager.phase == .installing || _manager.phase == .signedReady else { return nil }
-		return _manager.phase == .signedReady ? .localized("Signed and ready in the Library.")
+		return _manager.phase == .signedReady ? String.localized("Signed and ready in the Library.")
 			: _manager.method == .server && _manager.installProgress == 0
 			? .localized("Tap Install when iOS asks.")
 			: .localized("WasmSign closes when it's done.")

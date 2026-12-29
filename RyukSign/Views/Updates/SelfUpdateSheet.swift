@@ -459,13 +459,13 @@ struct SelfUpdateSheet: View {
 						.foregroundStyle(_watusiGreen)
 				}
 			} else if let cert = _manager.resolvedCertificate() {
-				Text(String.localized("Signing certificate: %@", arguments: cert.nickname ?? .localized("Selected certificate")))
+				Text(verbatim: String.localized("Signing certificate: %@", arguments: cert.nickname ?? String.localized("Selected certificate")))
 					.font(.wasm(.footnote))
 					.foregroundStyle(.secondary)
 					.multilineTextAlignment(.center)
 			}
 
-			_WatusiGreenPill(title: _failure == nil ? _actionTitle : .localized("Try Again")) {
+			_WatusiGreenPill(title: _failure == nil ? _actionTitle : String.localized("Try Again")) {
 				_manager.beginUpdate(to: release)
 			}
 

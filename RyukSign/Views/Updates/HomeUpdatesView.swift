@@ -285,7 +285,7 @@ struct HomeUpdatesView: View {
 		if !_general.newVersions.isEmpty {
 			parts.append(String(format: .localized("%d new versions"), _general.newVersions.count))
 		}
-		return parts.isEmpty ? .localized("Everything is up to date") : parts.joined(separator: " · ")
+		return parts.isEmpty ? String.localized("Everything is up to date") : parts.joined(separator: " · ")
 	}
 
 	// MARK: Installed updates
@@ -377,7 +377,7 @@ struct HomeUpdatesView: View {
 								Circle().fill(Color.accentColor).frame(width: 8, height: 8)
 							}
 							Text(item.app.currentName).font(.wasm(.headline)).lineLimit(1)
-							_tag(item.isGitHub ? .localized("GITHUB") : .localized("NEW"),
+							_tag(item.isGitHub ? String.localized("GITHUB") : String.localized("NEW"),
 								 color: item.isGitHub ? .purple : .blue)
 						}
 						Text(_metaLine(app: item.app, version: item.app.currentVersion ?? ""))
