@@ -201,7 +201,7 @@ struct TunnelView: View {
 			if _isConnecting {
 				ProgressView()
 			} else {
-				Button(_tunnel.status == .connected ? .localized("Disconnect") : .localized("Connect"), action: _toggleConnection)
+				Button(_tunnel.status == .connected ? String.localized("Disconnect") : String.localized("Connect"), action: _toggleConnection)
 					.buttonStyle(.borderless)
 			}
 		}
@@ -218,7 +218,7 @@ struct TunnelView: View {
 	}
 
 	private func _idleTitle(_ timeout: TimeInterval) -> String {
-		timeout == 0 ? .localized("Never") : .localized("After %lld min", arguments: Int(timeout / 60))
+		timeout == 0 ? String.localized("Never") : String.localized("After %lld min", arguments: Int(timeout / 60))
 	}
 
 	@ViewBuilder
