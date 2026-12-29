@@ -22,8 +22,8 @@ struct HeldAppsView: View {
 					}
 				} footer: {
 					VStack(alignment: .leading, spacing: 4) {
-						Text(.localized("Held apps contain code that can be used for sandbox escapes. Tap one to review it."))
-						Text(.localized("Skipped apps stay in your Library unsigned."))
+						Text(verbatim: .localized("Held apps contain code that can be used for sandbox escapes. Tap one to review it."))
+						Text(verbatim: .localized("Skipped apps stay in your Library unsigned."))
 					}
 				}
 			}

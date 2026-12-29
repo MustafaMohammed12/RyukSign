@@ -30,7 +30,7 @@ struct EscapeScanSettingsView: View {
 				}
 				.settingsAnchor(.localized("Raw Syscalls"))
 			} footer: {
-				Text(.localized("Raw syscalls can bypass the guard, but anti-debugging code uses them too."))
+				Text(verbatim: .localized("Raw syscalls can bypass the guard, but anti-debugging code uses them too."))
 			}
 
 			NBSection(.localized("Before Signing")) {
@@ -41,7 +41,7 @@ struct EscapeScanSettingsView: View {
 					values: EscapeScanSettings.Action.allCases
 				)
 			} footer: {
-				Text(.localized("Batches and auto sign hold flagged apps for review instead of asking. Turn on Scan Before Signing in Signing Options."))
+				Text(verbatim: .localized("Batches and auto sign hold flagged apps for review instead of asking. Turn on Scan Before Signing in Signing Options."))
 			}
 
 			NBSection(.localized("Trusted Apps"), secondary: "\(_trustedApps.entries.count)") {
@@ -51,7 +51,7 @@ struct EscapeScanSettingsView: View {
 					NewTag(setting: "escape.trustedApps")
 				}
 				if _trustedApps.entries.isEmpty {
-					Text(.localized("No trusted apps yet."))
+					Text(verbatim: .localized("No trusted apps yet."))
 						.foregroundStyle(.secondary)
 				}
 				ForEach(_trustedApps.entries) { entry in
@@ -64,7 +64,7 @@ struct EscapeScanSettingsView: View {
 				}
 				.onDelete(perform: _trustedApps.remove(atOffsets:))
 			} footer: {
-				Text(.localized("Trusted apps never show the escape scan warning when you sign or install them again. Swipe to remove one and it will be scanned and warned about again."))
+				Text(verbatim: .localized("Trusted apps never show the escape scan warning when you sign or install them again. Swipe to remove one and it will be scanned and warned about again."))
 			}
 
 			NBSection(.localized("Allowed"), secondary: "\(_allowList.entries.count)") {
@@ -78,7 +78,7 @@ struct EscapeScanSettingsView: View {
 				}
 				.onDelete(perform: _allowList.remove(atOffsets:))
 			} footer: {
-				Text(.localized("Matched by contents, so a fake with the same name is still scanned. WasmSign's guard and ElleKit are always allowed. Hold a binary in a scan to add it."))
+				Text(verbatim: .localized("Matched by contents, so a fake with the same name is still scanned. WasmSign's guard and ElleKit are always allowed. Hold a binary in a scan to add it."))
 			}
 		}
 	}

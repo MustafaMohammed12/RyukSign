@@ -103,7 +103,7 @@ struct EscapeScanView: View {
 			Button(.localized("Allow")) { model.allow(binary) }
 			Button(.localized("Cancel"), role: .cancel) {}
 		} message: { _ in
-			Text(.localized("It won't be flagged again. Only this exact file is allowed, so a fake with the same name is still scanned."))
+			Text(verbatim: .localized("It won't be flagged again. Only this exact file is allowed, so a fake with the same name is still scanned."))
 		}
 	}
 
@@ -138,7 +138,7 @@ struct EscapeScanView: View {
 			} else {
 				HStack(spacing: 10) {
 					ProgressView()
-					Text(.localized("Finding binaries"))
+					Text(verbatim: .localized("Finding binaries"))
 				}
 			}
 		}
@@ -162,7 +162,7 @@ struct EscapeScanView: View {
 		} footer: {
 			VStack(alignment: .leading, spacing: 4) {
 				if !report.isClean {
-					Text(.localized("Can be used, not necessarily is. Hold a binary to allow it."))
+					Text(verbatim: .localized("Can be used, not necessarily is. Hold a binary to allow it."))
 				}
 				if !report.weak.isEmpty {
 					Text(verbatim: .localized("%lld binaries only had signs common in normal apps", arguments: report.weak.count))
@@ -188,7 +188,7 @@ struct EscapeScanView: View {
 					Text(binary.path).font(.wasm(.footnote).monospaced())
 				}
 			} footer: {
-				Text(.localized("Encrypted binaries hide their code. Only their unencrypted parts were checked."))
+				Text(verbatim: .localized("Encrypted binaries hide their code. Only their unencrypted parts were checked."))
 			}
 		}
 
@@ -201,7 +201,7 @@ struct EscapeScanView: View {
 					Label(.localized("Trust This App"), systemImage: "checkmark.shield.fill")
 				}
 			} footer: {
-				Text(.localized("Future installs of this app won't show the escape scan warning again. You can remove it in Settings, Escape Scan, Trusted Apps."))
+				Text(verbatim: .localized("Future installs of this app won't show the escape scan warning again. You can remove it in Settings, Escape Scan, Trusted Apps."))
 			}
 		}
 
