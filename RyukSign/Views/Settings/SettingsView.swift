@@ -199,14 +199,14 @@ extension SettingsView {
             if let cert = selectedCertificate {
                 CertificatesCellView(cert: cert)
             } else {
-                Text(.localized("No Certificate"))
+                Text(verbatim: .localized("No Certificate"))
                     .font(.wasm(.footnote))
                     .foregroundColor(.secondary)
             }
             _link(.certificates)
             _link(.reSignApps)
         } footer: {
-            Text(.localized("Add and manage certificates used for signing applications."))
+            Text(verbatim: .localized("Add and manage certificates used for signing applications."))
         }
 
         NBSection(.localized("Signing")) {
@@ -272,7 +272,7 @@ extension SettingsView {
                         Text(verbatim: WasmProfileStore.displayName.isEmpty ? .localized("Profile") : WasmProfileStore.displayName)
                             .font(.wasm(.title3).weight(.semibold))
                             .foregroundStyle(.primary)
-                        Text(.localized("Tap to edit your profile"))
+                        Text(verbatim: .localized("Tap to edit your profile"))
                             .font(.wasm(.subheadline))
                             .foregroundStyle(.secondary)
                     }

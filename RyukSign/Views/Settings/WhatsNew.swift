@@ -146,7 +146,7 @@ struct NewTag: View {
 
 	var body: some View {
 		if _isNew {
-			Text(.localized("NEW"))
+			Text(verbatim: .localized("NEW"))
 				.font(.wasm(.caption2).weight(.heavy))
 				.foregroundStyle(.white)
 				.padding(.horizontal, 6)

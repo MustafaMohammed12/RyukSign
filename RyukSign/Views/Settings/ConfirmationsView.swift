@@ -28,7 +28,7 @@ struct ConfirmationsView: View {
 				}
 				.settingsAnchor(.localized("Single Items"))
 			} footer: {
-				Text(.localized("Also asks when you delete one app, repository or tweak. Those can always be undone. Resets always ask."))
+				Text(verbatim: .localized("Also asks when you delete one app, repository or tweak. Those can always be undone. Resets always ask."))
 			}
 		}
 	}

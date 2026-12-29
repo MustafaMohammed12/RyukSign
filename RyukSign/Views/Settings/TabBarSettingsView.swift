@@ -85,7 +85,7 @@ struct TabBarSettingsView: View {
 				}
 				.settingsAnchor(.localized("Long-Press Home for Settings"))
 			} footer: {
-				Text(.localized("Settings opens only from the profile button or by long-pressing the Home tab. There is no Settings tab, so the Home tab always stays and at least one shortcut stays on."))
+				Text(verbatim: .localized("Settings opens only from the profile button or by long-pressing the Home tab. There is no Settings tab, so the Home tab always stays and at least one shortcut stays on."))
 			}
 
 			NBSection(.localized("Tabs")) {
@@ -97,7 +97,7 @@ struct TabBarSettingsView: View {
 					_prefs.move(from: source, to: destination)
 				}
 			} footer: {
-				Text(.localized("Hold a tab and drag to reorder. Five tabs sit in the native bar; with Separate Tab on, a sixth sits in its own round button beside the bar. Hide one before showing another."))
+				Text(verbatim: .localized("Hold a tab and drag to reorder. Five tabs sit in the native bar; with Separate Tab on, a sixth sits in its own round button beside the bar. Hide one before showing another."))
 			}
 
 			if !_offBarTabs.isEmpty {
@@ -109,13 +109,13 @@ struct TabBarSettingsView: View {
 							HStack {
 								Label(tab.title, systemImage: tab.icon)
 								Spacer()
-								Text(.localized("Open")).foregroundStyle(.secondary)
+								Text(verbatim: .localized("Open")).foregroundStyle(.secondary)
 							}
 						}
 						.settingsAnchor(tab.title)
 					}
 				} footer: {
-					Text(.localized("Tabs that are off stay here: turn one on above to swap it into the bar, or open it directly."))
+					Text(verbatim: .localized("Tabs that are off stay here: turn one on above to swap it into the bar, or open it directly."))
 				}
 			}
 
