@@ -110,7 +110,7 @@ struct ReSignAppsView: View {
 				BatchProgressView(runner: runner)
 			}
 		}
-		.alert(.localized("Re-sign Apps"), isPresented: $_showConfirmation) {
+		.alert(String.localized("Re-sign Apps"), isPresented: $_showConfirmation) {
 			Button(String.localized("Cancel"), role: .cancel) {}
 			Button(_installsAfterSigning ? .localized("Re-sign & Install") : .localized("Re-sign")) {
 				_start()
@@ -124,7 +124,7 @@ struct ReSignAppsView: View {
 
 	@ViewBuilder
 	private var _targetSection: some View {
-		NBSection(.localized("Move To Certificate")) {
+		NBSection(String.localized("Move To Certificate")) {
 			if let cert = _targetCert() {
 				NavigationLink {
 					CertificatesView(selectedCert: $_targetCertificate)
@@ -155,8 +155,8 @@ struct ReSignAppsView: View {
 
 	@ViewBuilder
 	private var _modeSection: some View {
-		NBSection(.localized("After Signing")) {
-			Picker(.localized("After Signing"), selection: $_installsAfterSigning) {
+		NBSection(String.localized("After Signing")) {
+			Picker(String.localized("After Signing"), selection: $_installsAfterSigning) {
 				Text(verbatim: .localized("Sign & Install")).tag(true)
 				Text(verbatim: .localized("Sign Only")).tag(false)
 			}
@@ -171,7 +171,7 @@ struct ReSignAppsView: View {
 	@ViewBuilder
 	private var _transferSection: some View {
 		if !_mismatchedApps.isEmpty {
-			NBSection(.localized("Different Team")) {
+			NBSection(String.localized("Different Team")) {
 				Label(
 					.localized("%lld selected apps are installed under a different team. iOS refuses to install over them with this certificate, and their data can't be moved automatically.", arguments: _mismatchedApps.count),
 					systemImage: "exclamationmark.triangle.fill"
@@ -179,7 +179,7 @@ struct ReSignAppsView: View {
 				.font(.wasm(.footnote))
 				.foregroundStyle(.orange)
 
-				Picker(.localized("Different Team"), selection: $_installsAsCopy) {
+				Picker(String.localized("Different Team"), selection: $_installsAsCopy) {
 					Text(verbatim: .localized("Install as Copy")).tag(true)
 					Text(verbatim: .localized("Keep Bundle ID")).tag(false)
 				}
@@ -320,14 +320,14 @@ struct ReSignAppsView: View {
 	private func _statusLine(for app: Signed) -> some View {
 		if _installsAfterSigning,
 		   CertTransfer.isTeamMismatch(identifier: app.identifier, targetTeamID: CertTransfer.teamID(for: _targetCert())) {
-			_badge(.localized("Different team installed"), color: .orange)
+			_badge(String.localized("Different team installed"), color: .orange)
 		} else if let cert = app.certificate {
 			if cert.revoked {
-				_badge(.localized("Revoked certificate"), color: .red)
+				_badge(String.localized("Revoked certificate"), color: .red)
 			} else if let expiration = cert.expiration, expiration < Date() {
-				_badge(.localized("Expired certificate"), color: .orange)
+				_badge(String.localized("Expired certificate"), color: .orange)
 			} else if cert.uuid != nil, cert.uuid == _targetCert()?.uuid {
-				_badge(.localized("Already on this certificate"), color: .secondary)
+				_badge(String.localized("Already on this certificate"), color: .secondary)
 			} else {
 				Text(_certName(cert))
 					.font(.wasm(.caption))

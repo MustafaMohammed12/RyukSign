@@ -94,7 +94,7 @@ struct CertificatesView: View {
 					Button {
 						_isAddingPresenting = true
 					} label: {
-						NBButton(.localized("Import"), style: .text)
+						NBButton(String.localized("Import"), style: .text)
 					}
 				}
 			}
@@ -135,8 +135,8 @@ struct CertificatesView: View {
 		.onChange(of: _remindersEnabled) { _ in
 			CertificateReminders.reschedule()
 		}
-		.alert(.localized("Change Nickname"), isPresented: $_isRenamingPresenting, presenting: _certToRename) { cert in
-			TextField(.localized("Nickname"), text: $_newNickname)
+		.alert(String.localized("Change Nickname"), isPresented: $_isRenamingPresenting, presenting: _certToRename) { cert in
+			TextField(String.localized("Nickname"), text: $_newNickname)
 			Button(String.localized("Cancel"), role: .cancel) { }
 			Button(String.localized("OK")) {
 				cert.nickname = _newNickname.isEmpty ? nil : _newNickname
@@ -224,7 +224,7 @@ extension CertificatesView {
 					NewTag(setting: "certificates.revocationAlerts")
 				}
 			}
-			.settingsAnchor(.localized("Revocation Alerts"))
+			.settingsAnchor(String.localized("Revocation Alerts"))
 				.padding()
 				.background(
 					RoundedRectangle(cornerRadius: NBRadius.large)
@@ -290,7 +290,7 @@ extension CertificatesView {
 			if let zip = CertificateExporter.makeZip(for: cert) {
 				UIActivityViewController.show(activityItems: [zip])
 			} else {
-				Toast.error(.localized("Couldn't export certificate"))
+				Toast.error(String.localized("Couldn't export certificate"))
 			}
 		}
 		Divider()
