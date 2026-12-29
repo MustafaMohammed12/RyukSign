@@ -82,7 +82,7 @@ struct SigningAdvancedView: View {
 					if _modifyActivityCount > 0 {
 						Spacer()
 						Text("\(_modifyActivityCount)")
-							.font(.footnote)
+							.font(.wasm(.footnote))
 							.foregroundStyle(.secondary)
 					}
 				}

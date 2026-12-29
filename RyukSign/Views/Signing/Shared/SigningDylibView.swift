@@ -38,7 +38,7 @@ struct SigningDylibView: View {
 
 			NBSection(.localized("Hidden")) {
 				Text(verbatim: .localized("%lld required system dylibs not shown.", arguments: _hiddenDylibCount))
-					.font(.footnote)
+					.font(.wasm(.footnote))
 					.foregroundColor(.disabled())
 			}
 		}

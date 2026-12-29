@@ -27,7 +27,7 @@ struct SigningAlternativeIconView: View {
 				if let icons = _icons {
 					if icons.isEmpty {
 						Text(.localized("No Icons Found."))
-							.font(.footnote)
+							.font(.wasm(.footnote))
 							.foregroundColor(.disabled())
 					} else {
 						ForEach(icons) { icon in
@@ -37,7 +37,7 @@ struct SigningAlternativeIconView: View {
 								HStack(spacing: 12) {
 									Image(uiImage: icon.thumbnail).appIconStyle(size: 32)
 									Text(icon.name)
-										.font(.headline)
+										.font(.wasm(.headline))
 										.foregroundColor(.primary)
 								}
 								.padding(.vertical, 4)
@@ -56,7 +56,7 @@ struct SigningAlternativeIconView: View {
 						}
 						if library.isEmpty {
 							Text(.localized("No Icons Found."))
-								.font(.footnote)
+								.font(.wasm(.footnote))
 								.foregroundColor(.disabled())
 						}
 					} else if _isLoadingLibrary {
@@ -119,7 +119,7 @@ private struct _AppIconStrip: View {
 	var body: some View {
 		VStack(alignment: .leading, spacing: 8) {
 			Text(app.name)
-				.font(.subheadline.weight(.semibold))
+				.font(.wasm(.subheadline).weight(.semibold))
 
 			ScrollView(.horizontal, showsIndicators: false) {
 				HStack(alignment: .top, spacing: 14) {
@@ -131,7 +131,7 @@ private struct _AppIconStrip: View {
 								VStack(spacing: 4) {
 									Image(uiImage: icon.thumbnail).appIconStyle(size: 52)
 									Text(icon.name)
-										.font(.caption2)
+										.font(.wasm(.caption2))
 										.foregroundStyle(.secondary)
 										.lineLimit(1)
 								}
