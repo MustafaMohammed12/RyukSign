@@ -211,18 +211,18 @@ struct BatchSignView: View {
 
 			VStack(alignment: .leading, spacing: 2) {
 				Text((passthrough ? app.name : resolved.appName ?? app.name) ?? .localized("Unknown"))
-					.font(.headline)
+					.font(.wasm(.headline))
 
 				if isRenamed, let original = app.identifier {
 					Text(original)
-						.font(.caption)
+						.font(.wasm(.caption))
 						.foregroundStyle(.tertiary)
 						.strikethrough()
 						.lineLimit(1)
 				}
 
 				Text(identifier ?? .localized("Unknown"))
-					.font(.caption)
+					.font(.wasm(.caption))
 					.foregroundStyle(isRenamed ? Color.accentColor : .secondary)
 					.lineLimit(1)
 			}
@@ -230,7 +230,7 @@ struct BatchSignView: View {
 
 			if passthrough {
 				Text(mode.installs ? .localized("Install Only") : .localized("Skipped"))
-					.font(.caption.weight(.medium))
+					.font(.wasm(.caption).weight(.medium))
 					.foregroundStyle(.secondary)
 					.padding(.horizontal, 8)
 					.padding(.vertical, 3)
@@ -238,14 +238,14 @@ struct BatchSignView: View {
 			} else {
 				if _injectionCount(resolved) > 0 {
 					Label(_injectionCount(resolved).description, systemImage: "syringe")
-						.font(.caption)
+						.font(.wasm(.caption))
 						.foregroundStyle(.secondary)
 						.labelStyle(.titleAndIcon)
 				}
 
 				if isCustomized {
 					Image(systemName: "pencil")
-						.font(.caption)
+						.font(.wasm(.caption))
 						.foregroundStyle(.secondary)
 				}
 			}
@@ -351,11 +351,11 @@ struct BatchSignView: View {
 			.padding(.top, 8)
 
 			Text(_summaryTitle)
-				.font(.title3.weight(.semibold))
+				.font(.wasm(.title3).weight(.semibold))
 
 			if let caption = _summaryCaption {
 				Text(caption)
-					.font(.footnote)
+					.font(.wasm(.footnote))
 					.foregroundStyle(.secondary)
 			}
 		}

@@ -82,7 +82,7 @@ struct BatchProgressView: View {
 						.transition(.opacity)
 				} else {
 					Image(systemName: _summaryIcon)
-						.font(.system(size: 34, weight: .semibold))
+						.font(.wasm(size: 34, weight: .semibold))
 						.foregroundStyle(_accent)
 						.transition(.scale(scale: 0.6).combined(with: .opacity))
 				}
@@ -92,10 +92,10 @@ struct BatchProgressView: View {
 			.padding(.top, 8)
 
 			Text(_headline)
-				.font(.headline)
+				.font(.wasm(.headline))
 
 			Text(_detail)
-				.font(.subheadline)
+				.font(.wasm(.subheadline))
 				.foregroundStyle(.secondary)
 				.multilineTextAlignment(.center)
 				.lineLimit(1)
@@ -165,14 +165,14 @@ struct BatchProgressView: View {
 
 			VStack(alignment: .leading, spacing: 4) {
 				Text(item.installable.name ?? .localized("Unknown"))
-					.font(.headline)
+					.font(.wasm(.headline))
 					.lineLimit(1)
 
 				if isInstalling, let installer = runner.currentInstaller {
 					BatchInstallStatusView(installer: installer)
 				} else {
 					Text(_subtitle(for: item))
-						.font(.subheadline)
+						.font(.wasm(.subheadline))
 						.foregroundStyle(_isFailed(item) ? Color.red : item.state == .held ? .orange : .secondary)
 						.lineLimit(_expanded.contains(item.id) ? nil : 2)
 				}
@@ -181,9 +181,8 @@ struct BatchProgressView: View {
 
 			if isInstalling {
 				Button(.localized("Skip"), action: runner.skipCurrentInstall)
-					.font(.subheadline.weight(.medium))
-					.buttonStyle(.bordered)
-					.controlSize(.small)
+					.font(.wasm(.subheadline).weight(.medium))
+					.buttonStyle(.wasmGlass(corner: 12))
 			} else {
 				_stateIcon(for: item)
 			}
@@ -270,7 +269,7 @@ private struct BatchInstallStatusView: View {
 				installer.isAwaitingVPN ? LoopbackVPN.connectingTitle : viewModel.statusLabel,
 				systemImage: installer.isAwaitingVPN ? "network" : viewModel.statusImage
 			)
-				.font(.subheadline)
+				.font(.wasm(.subheadline))
 				.foregroundStyle(.secondary)
 				.labelStyle(.titleAndIcon)
 				.lineLimit(1)
