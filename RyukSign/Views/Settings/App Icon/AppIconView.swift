@@ -269,7 +269,7 @@ extension AppIconView {
 						ProgressView()
 					} else {
 						Image(systemName: "checkmark.circle.fill")
-							.font(.title3)
+							.font(.wasm(.title3))
 							.foregroundStyle(Color.accentColor)
 							.opacity(_currentIcon == icon.key ? 1 : 0)
 							.scaleEffect(_currentIcon == icon.key ? 1 : 0.6)
