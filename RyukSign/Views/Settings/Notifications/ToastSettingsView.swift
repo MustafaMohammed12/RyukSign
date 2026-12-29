@@ -40,7 +40,7 @@ struct ToastSettingsView: View {
 						.settingsAnchor(alert.title)
 				}
 			} footer: {
-				Text(.localized("Notifications about downloads, imports and signing while WasmSign isn't open. Live Activities stay on."))
+				Text(verbatim: .localized("Notifications about downloads, imports and signing while WasmSign isn't open. Live Activities stay on."))
 			}
 
 			NBSection(.localized("In the App")) {
@@ -92,7 +92,7 @@ struct ToastSettingsView: View {
 						.settingsAnchor(kind.title)
 				}
 			} footer: {
-				Text(.localized("Hidden toasts still go to History. With Undo off, deletes are instant."))
+				Text(verbatim: .localized("Hidden toasts still go to History. With Undo off, deletes are instant."))
 			}
 
 			NBSection(.localized("Look")) {
@@ -122,7 +122,7 @@ struct ToastSettingsView: View {
 				Toggle(.localized("Haptics"), systemImage: "waveform", isOn: $_haptics)
 					.settingsAnchor(.localized("Haptics"))
 			} footer: {
-				Text(.localized("Replace swaps the current toast for the newest one."))
+				Text(verbatim: .localized("Replace swaps the current toast for the newest one."))
 			}
 
 			Section {
