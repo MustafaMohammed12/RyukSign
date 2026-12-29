@@ -14,7 +14,7 @@ struct SigningLogView: View {
 
 	// MARK: Body
 	var body: some View {
-		NBNavigationView(.localized("Signing Logs"), displayMode: .inline) {
+		NBNavigationView(String.localized("Signing Logs"), displayMode: .inline) {
 			LogConsoleView(entries: _log.lines, showCategory: true, style: .transparent)
 				.background(Color(uiColor: .systemBackground))
 				.overlay {
@@ -33,7 +33,7 @@ struct SigningLogView: View {
 						isDisabled: _log.lines.isEmpty
 					) {
 						UIPasteboard.general.string = _log.exportText()
-						Toast.success(.localized("Copied"))
+						Toast.success(String.localized("Copied"))
 					}
 				}
 		}

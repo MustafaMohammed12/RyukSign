@@ -142,7 +142,7 @@ extension SigningView {
 
 	@ViewBuilder
 	private func _lastSettingsSection() -> some View {
-		NBSection(.localized("Last Time")) {
+		NBSection(String.localized("Last Time")) {
 			Toggle(isOn: Binding(
 				get: { _useLastSettings && _lastSettings != nil },
 				set: { on in
@@ -164,7 +164,7 @@ extension SigningView {
 			.disabled(_lastSettings == nil)
 
 			if let last = _lastSettings {
-				LabeledContent(.localized("Saved"), value: last.savedAt.formatted(date: .abbreviated, time: .shortened))
+				LabeledContent(String.localized("Saved"), value: last.savedAt.formatted(date: .abbreviated, time: .shortened))
 				if
 					let uuid = LastSigningSettingsStore.shared.certificateUUID(for: app),
 					let cert = certificates.first(where: { $0.uuid == uuid })
@@ -176,10 +176,10 @@ extension SigningView {
 				}
 				let tweakCount = (last.options.tweakInjections?.count ?? 0) + last.options.injectionFiles.count
 				if tweakCount > 0 {
-					LabeledContent(.localized("Tweaks"), value: "\(tweakCount)")
+					LabeledContent(String.localized("Tweaks"), value: "\(tweakCount)")
 				}
 				if let identifier = last.options.appIdentifier {
-					LabeledContent(.localized("Bundle ID"), value: identifier)
+					LabeledContent(String.localized("Bundle ID"), value: identifier)
 				}
 			}
 		} footer: {
@@ -263,7 +263,7 @@ extension SigningView {
 
 	@ViewBuilder
 	private func _cert() -> some View {
-		NBSection(.localized("Signing")) {
+		NBSection(String.localized("Signing")) {
 			if let cert = _selectedCert() {
 				NavigationLink {
 					CertificatesView(selectedCert: $_temporaryCertificate)
@@ -341,7 +341,7 @@ extension SigningView {
 				_isSigning = false
 				JobActivity.shared.finish(.signing, .done)
 				DownloadAlert.reportSigning(signed: [name])
-				Toast.success(.localized("Signed successfully"), systemImage: "checkmark.seal.fill")
+				Toast.success(String.localized("Signed successfully"), systemImage: "checkmark.seal.fill")
 
 				let finish = {
 					if

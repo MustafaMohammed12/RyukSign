@@ -25,7 +25,7 @@ struct SigningDescriptionView: View {
 	// MARK: Body
 	var body: some View {
 		NBList(title) {
-			TextField(.localized("Description"), text: $text, axis: .vertical)
+			TextField(String.localized("Description"), text: $text, axis: .vertical)
 				.lineLimit(1...50)
 				.textInputAutocapitalization(.none)
 		}

@@ -25,7 +25,7 @@ struct SigningTweaksView: View {
 
 	// MARK: Body
 	var body: some View {
-		NBList(.localized("Tweaks")) {
+		NBList(String.localized("Tweaks")) {
 			_librarySection
 			_manualSection
 			_defaultsSection
@@ -109,7 +109,7 @@ extension SigningTweaksView {
 
 	@ViewBuilder
 	private var _manualSection: some View {
-		NBSection(.localized("Manual Tweaks")) {
+		NBSection(String.localized("Manual Tweaks")) {
 			if !options.injectionFiles.isEmpty {
 				ForEach(options.injectionFiles, id: \.absoluteString) { tweak in
 					_file(tweak: tweak)
@@ -130,7 +130,7 @@ extension SigningTweaksView {
 
 	@ViewBuilder
 	private var _defaultsSection: some View {
-		NBSection(.localized("Defaults")) {
+		NBSection(String.localized("Defaults")) {
 			SigningOptionsView.picker(
 				.localized("Injection Path"),
 				systemImage: "doc.badge.gearshape",
@@ -243,7 +243,7 @@ private struct SigningLibraryTweakPicker: View {
 	private var _allIds: Set<UUID> { Set(_available.map { $0.id }) }
 
 	var body: some View {
-		NBNavigationView(.localized("Add From Library")) {
+		NBNavigationView(String.localized("Add From Library")) {
 			Group {
 				if manager.injectableTweaks.allSatisfy({ existingIds.contains($0.id) }) {
 					NBContentUnavailable(
@@ -254,7 +254,7 @@ private struct SigningLibraryTweakPicker: View {
 					.frame(maxWidth: .infinity, maxHeight: .infinity)
 					.background(Color(.systemGroupedBackground).ignoresSafeArea())
 				} else {
-					NBList(.localized("Add From Library")) {
+					NBList(String.localized("Add From Library")) {
 						_pickerContent
 					}
 					.searchable(text: $_query, placement: .navigationBarDrawer(displayMode: .automatic), prompt: Text(verbatim: .localized("Search tweaks")))
@@ -292,7 +292,7 @@ private struct SigningLibraryTweakPicker: View {
 	@ViewBuilder
 	private var _pickerContent: some View {
 		if _isSearching {
-			NBSection(.localized("Results"), secondary: "\(_available.count)") {
+			NBSection(String.localized("Results"), secondary: "\(_available.count)") {
 				if _available.isEmpty {
 					Text(verbatim: .localized("No matches."))
 						.font(.wasm(.footnote))
@@ -310,7 +310,7 @@ private struct SigningLibraryTweakPicker: View {
 			}
 
 			let loose = _inFolder(nil)
-			NBSection(.localized("Tweaks"), secondary: loose.isEmpty ? nil : "\(loose.count)") {
+			NBSection(String.localized("Tweaks"), secondary: loose.isEmpty ? nil : "\(loose.count)") {
 				if loose.isEmpty {
 					Text(verbatim: .localized("Nothing here. Tweaks you add land here unless filed in a folder."))
 						.font(.wasm(.footnote))
