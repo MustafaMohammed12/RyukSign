@@ -209,7 +209,7 @@ struct SearchTabView: View {
 					SourceAppsDetailView(source: entry.source, app: entry.app)
 				}
 			}
-			.navigationTitle(.localized("Search"))
+			.navigationTitle(String.localized("Search"))
 			.navigationBarTitleDisplayMode(.large)
 			.toolbarBackground(.hidden, for: .navigationBar)
 			.sheet(item: $_librarySheet) { sheet in
@@ -362,7 +362,7 @@ struct SearchTabView: View {
 			ScrollView(.horizontal, showsIndicators: false) {
 				HStack(spacing: 8) {
 					Menu {
-						Button(.localized("All Categories")) { _category = nil }
+						Button(String.localized("All Categories")) { _category = nil }
 						ForEach(_categories) { category in
 							Button {
 								_category = category.name
@@ -380,7 +380,7 @@ struct SearchTabView: View {
 					}
 
 					Menu {
-						Button(.localized("All Sources")) { _sourceKey = nil }
+						Button(String.localized("All Sources")) { _sourceKey = nil }
 						ForEach(Array(_sources), id: \.objectID) { alt in
 							Button {
 								_sourceKey = _key(for: alt)
@@ -458,7 +458,7 @@ struct SearchTabView: View {
 				Text(verbatim: .localized("Recent Searches"))
 					.font(.wasm(.title3).weight(.bold))
 				Spacer()
-				Button(.localized("Clear")) {
+				Button(String.localized("Clear")) {
 					_recents = []
 					UserDefaults.standard.removeObject(forKey: Self._recentsKey)
 				}
@@ -513,7 +513,7 @@ struct SearchTabView: View {
 		}
 
 		_glassCard {
-			Label(.localized("Search every app in your sources, your Library and Telegram — by name, bundle ID, developer or category."),
+			Label(String.localized("Search every app in your sources, your Library and Telegram — by name, bundle ID, developer or category."),
 				  systemImage: "magnifyingglass")
 				.font(.wasm(.subheadline))
 				.foregroundStyle(.secondary)
@@ -611,7 +611,7 @@ struct SearchTabView: View {
 			&& (_scope == .apps || _scope == .sources || _scope == .library
 				|| (_scope == .all && _telegramMatches.isEmpty && _telegramFileMatches.isEmpty)) {
 			_glassCard {
-				Label(.localized("No results. Try a name, bundle ID, developer or category."),
+				Label(String.localized("No results. Try a name, bundle ID, developer or category."),
 					  systemImage: "magnifyingglass")
 					.foregroundStyle(.secondary)
 			}
@@ -873,7 +873,7 @@ struct SearchTabView: View {
 			Button {
 				UIPasteboard.general.string = file.filename
 			} label: {
-				Label(.localized("Copy filename"), systemImage: "doc.on.doc")
+				Label(String.localized("Copy filename"), systemImage: "doc.on.doc")
 			}
 		}
 	}
@@ -940,14 +940,14 @@ struct SearchTabView: View {
 		if _scope == .telegram && _telegramMatches.isEmpty && _telegramFileMatches.isEmpty && !_isSearching {
 			_glassCard {
 				if _telegram.isConnected || !_telegram.chats.isEmpty {
-					Label(.localized("No Telegram channels or files match."),
+					Label(String.localized("No Telegram channels or files match."),
 						  systemImage: "paperplane")
 						.foregroundStyle(.secondary)
 				} else {
 					NavigationLink {
 						TelegramFilesView()
 					} label: {
-						Label(.localized("Connect Telegram to search its channels and files"),
+						Label(String.localized("Connect Telegram to search its channels and files"),
 							  systemImage: "paperplane")
 					}
 					.buttonStyle(.plain)

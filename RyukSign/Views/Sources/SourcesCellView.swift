@@ -73,7 +73,7 @@ struct SourcesCellView: View {
 						_deleteAction()
 					}
 					Divider()
-					Button(.localized("User-Agent"), systemImage: "network") {
+					Button(String.localized("User-Agent"), systemImage: "network") {
 						_isEditingUserAgent = true
 					}
 				}
@@ -150,22 +150,22 @@ extension SourcesCellView {
 					}
 				}
 			}
-			Button(.localized("New Group"), systemImage: "plus") {
+			Button(String.localized("New Group"), systemImage: "plus") {
 				_isCreatingGroup = true
 			}
 		} label: {
-			Label(.localized("Add to Group"), systemImage: "rectangle.stack")
+			Label(String.localized("Add to Group"), systemImage: "rectangle.stack")
 		}
 	}
 
 	private func _deleteAction(role: ButtonRole? = .destructive) -> some View {
-		Button(.localized("Delete"), systemImage: "trash", role: role) {
+		Button(String.localized("Delete"), systemImage: "trash", role: role) {
 			Confirmation.delete([source])
 		}
 	}
 
 	private func _copyAction() -> some View {
-		Button(.localized("Copy"), systemImage: "doc.on.clipboard") {
+		Button(String.localized("Copy"), systemImage: "doc.on.clipboard") {
 			UIPasteboard.general.string = source.sourceURL?.absoluteString
 		}
 	}

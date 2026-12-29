@@ -334,11 +334,11 @@ struct SourcesView: View {
 			}
 			.contextMenu { _groupMenu(group) }
 			.swipeActions {
-				Button(.localized("Delete"), systemImage: "trash", role: Confirmation.deleteSourceGroups.swipeRole()) {
+				Button(String.localized("Delete"), systemImage: "trash", role: Confirmation.deleteSourceGroups.swipeRole()) {
 					Confirmation.delete(group)
 				}
 				.tint(.red)
-				Button(.localized("Edit"), systemImage: "pencil") {
+				Button(String.localized("Edit"), systemImage: "pencil") {
 					_groupEditor = GroupEditor(group: group)
 				}
 			}
@@ -383,24 +383,24 @@ struct SourcesView: View {
 
 	@ViewBuilder
 	private var _favoritesMenu: some View {
-		Button(.localized("Choose Sources"), systemImage: "line.3.horizontal.decrease") {
+		Button(String.localized("Choose Sources"), systemImage: "line.3.horizontal.decrease") {
 			_isChoosingFavoriteSources = true
 		}
 		_homeToggle(.favorites)
 		Divider()
-		Button(.localized("Clear Favorites"), systemImage: "star.slash", role: .destructive) {
+		Button(String.localized("Clear Favorites"), systemImage: "star.slash", role: .destructive) {
 			Confirmation.clearFavorites.ask(.localized("Clear Favorites"), button: .localized("Clear"), then: _collections.clearFavoriteApps)
 		}
 	}
 
 	@ViewBuilder
 	private func _groupMenu(_ group: SourceGroup) -> some View {
-		Button(.localized("Edit"), systemImage: "pencil") {
+		Button(String.localized("Edit"), systemImage: "pencil") {
 			_groupEditor = GroupEditor(group: group)
 		}
 		_homeToggle(.group(group.id))
 		Divider()
-		Button(.localized("Delete"), systemImage: "trash", role: .destructive) {
+		Button(String.localized("Delete"), systemImage: "trash", role: .destructive) {
 			Confirmation.delete(group)
 		}
 	}
@@ -410,7 +410,7 @@ struct SourcesView: View {
 			get: { _collections.home == home },
 			set: { _collections.home = $0 ? home : .list }
 		)) {
-			Label(.localized("Open by Default"), systemImage: "house")
+			Label(String.localized("Open by Default"), systemImage: "house")
 		}
 	}
 
@@ -641,11 +641,11 @@ struct SourcesView: View {
 			Section {
 				SourcesHomePicker(isInMenu: true)
 					.pickerStyle(.menu)
-				Button(.localized("New Group"), systemImage: "rectangle.stack.badge.plus") {
+				Button(String.localized("New Group"), systemImage: "rectangle.stack.badge.plus") {
 					_groupEditor = GroupEditor()
 				}
 				if !_collections.hiddenApps.isEmpty {
-					Button(.localized("Hidden Apps"), systemImage: "eye.slash") {
+					Button(String.localized("Hidden Apps"), systemImage: "eye.slash") {
 						_isShowingHiddenApps = true
 					}
 				}

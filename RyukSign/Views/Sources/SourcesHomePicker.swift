@@ -14,8 +14,8 @@ struct SourcesLayoutPicker: View {
 
 	var body: some View {
 		Picker(selection: $_isGrid.animation()) {
-			Label(.localized("List"), systemImage: "list.bullet").tag(false)
-			Label(.localized("Grid"), systemImage: "square.grid.2x2").tag(true)
+			Label(String.localized("List"), systemImage: "list.bullet").tag(false)
+			Label(String.localized("Grid"), systemImage: "square.grid.2x2").tag(true)
 		} label: {
 			HStack(spacing: 8) {
 				Text(verbatim: .localized("Layout"))
@@ -31,15 +31,15 @@ struct SourcesHomePicker: View {
 
 	var body: some View {
 		Picker(selection: $_collections.home) {
-			Label(.localized("Repositories"), systemImage: "list.bullet").tag(SourcesHome.list)
-			Label(.localized("All Repositories"), systemImage: "square.stack").tag(SourcesHome.all)
-			Label(.localized("Favorite Apps"), systemImage: "star").tag(SourcesHome.favorites)
+			Label(String.localized("Repositories"), systemImage: "list.bullet").tag(SourcesHome.list)
+			Label(String.localized("All Repositories"), systemImage: "square.stack").tag(SourcesHome.all)
+			Label(String.localized("Favorite Apps"), systemImage: "star").tag(SourcesHome.favorites)
 			ForEach(_collections.groups) { group in
 				Label(group.name, systemImage: "rectangle.stack").tag(SourcesHome.group(group.id))
 			}
 		} label: {
 			if isInMenu {
-				Label(.localized("Default View"), systemImage: "house")
+				Label(String.localized("Default View"), systemImage: "house")
 			} else {
 				HStack(spacing: 8) {
 					Text(verbatim: .localized("Default View"))

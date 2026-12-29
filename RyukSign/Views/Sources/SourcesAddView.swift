@@ -112,7 +112,7 @@ struct SourcesAddView: View {
 				Form {
 					UserAgentOverrideSections(value: $_userAgent)
 				}
-				.navigationTitle(.localized("User-Agent"))
+				.navigationTitle(String.localized("User-Agent"))
 			} label: {
 				LabeledContent(String.localized("User-Agent"), value: _userAgent == nil ? String.localized("Default") : .localized("Custom"))
 			}
@@ -124,7 +124,7 @@ struct SourcesAddView: View {
 	@ViewBuilder
 	var importExportSection: some View {
 		Section {
-			Button(.localized("Import"), systemImage: "square.and.arrow.down") {
+			Button(String.localized("Import"), systemImage: "square.and.arrow.down") {
 				_isImporting = true
 				_fetchImportedRepositories(UIPasteboard.general.string) { success, count in
 					_isImporting = false
@@ -136,7 +136,7 @@ struct SourcesAddView: View {
 				}
 			}
 
-			Button(.localized("Export"), systemImage: "doc.on.doc") {
+			Button(String.localized("Export"), systemImage: "doc.on.doc") {
 				let sources = Storage.shared.getSources()
 				if sources.isEmpty {
 					Toast.error(.localized("No sources to export"), duration: .sticky)
