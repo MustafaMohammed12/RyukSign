@@ -37,7 +37,7 @@ struct SourceGroupEditorView: View {
 	}
 
 	var body: some View {
-		NBNavigationView(_group == nil ? .localized("New Group") : .localized("Edit Group"), displayMode: .inline) {
+		NBNavigationView(_group == nil ? String.localized("New Group") : String.localized("Edit Group"), displayMode: .inline) {
 			Form {
 				Section {
 					TextField(String.localized("Name"), text: $_name)
@@ -83,7 +83,7 @@ struct SourceSelectRow: View {
 		Button(action: toggle) {
 			HStack {
 				FRIconCellView(
-					title: source.name ?? .localized("Unknown"),
+					title: source.name ?? String.localized("Unknown"),
 					subtitle: source.sourceURL?.host ?? "",
 					iconUrl: source.iconURL,
 					size: 36

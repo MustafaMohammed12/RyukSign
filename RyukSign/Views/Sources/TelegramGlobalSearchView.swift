@@ -71,7 +71,7 @@ struct TelegramGlobalSearchView: View {
 						HStack {
 							Spacer()
 							if isSearching { ProgressView() }
-							Text(String.localized("Load more")).font(.wasm(.subheadline).weight(.semibold))
+							Text(verbatim: String.localized("Load more")).font(.wasm(.subheadline).weight(.semibold))
 							Spacer()
 						}.padding(.vertical, 12).telegramGlass(corner: 18)
 					}
@@ -87,7 +87,7 @@ struct TelegramGlobalSearchView: View {
 		.navigationTitle(String.localized("Search all channels"))
 		.navigationBarTitleDisplayMode(.inline)
 		.searchable(text: $query, placement: .navigationBarDrawer(displayMode: .automatic),
-		            prompt: Text(String.localized("Search files in all channels")))
+		            prompt: Text(verbatim: String.localized("Search files in all channels")))
 		.navigationDestination(isPresented: Binding(
 			get: { openChat != nil },
 			set: { if !$0 { openChat = nil } }

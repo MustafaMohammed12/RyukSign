@@ -81,7 +81,7 @@ struct SourcesAddView: View {
 						}
 					}
 				} message: {
-					Text(ryukReposFetchError ?? .localized("An unknown error occurred"))
+					Text(verbatim: ryukReposFetchError ?? String.localized("An unknown error occurred"))
 				}
 				.task {
 					await _fetchRecommendedRepositories()
@@ -114,10 +114,10 @@ struct SourcesAddView: View {
 				}
 				.navigationTitle(String.localized("User-Agent"))
 			} label: {
-				LabeledContent(String.localized("User-Agent"), value: _userAgent == nil ? String.localized("Default") : .localized("Custom"))
+				LabeledContent(String.localized("User-Agent"), value: _userAgent == nil ? String.localized("Default") : String.localized("Custom"))
 			}
 		} footer: {
-			Text((try? AttributedString(markdown: .localized("AltStore repositories and GitHub repositories (github.com/owner/repo or just owner/repo) are supported. GitHub sources list IPA assets from Releases.") + " [\(String.localized("Learn more about how to setup a repository..."))](https://faq.altstore.io/developers/make-a-source)")) ?? AttributedString())
+			Text(verbatim: (try? AttributedString(markdown: .localized("AltStore repositories and GitHub repositories (github.com/owner/repo or just owner/repo) are supported. GitHub sources list IPA assets from Releases.") + " [\(String.localized("Learn more about how to setup a repository..."))](https://faq.altstore.io/developers/make-a-source)")) ?? AttributedString())
 		}
 	}
 
@@ -129,7 +129,7 @@ struct SourcesAddView: View {
 				_fetchImportedRepositories(UIPasteboard.general.string) { success, count in
 					_isImporting = false
 					if success {
-						Toast.success(count == 1 ? .localized("Successfully imported 1 source") : .localized("Successfully imported %lld sources", arguments: count))
+						Toast.success(count == 1 ? String.localized("Successfully imported 1 source") : String.localized("Successfully imported %lld sources", arguments: count))
 					} else {
 						Toast.error(String.localized("No valid sources found in clipboard"), duration: .sticky)
 					}
@@ -144,7 +144,7 @@ struct SourcesAddView: View {
 					UIPasteboard.general.string = sources.map {
 						$0.sourceURL!.absoluteString
 					}.joined(separator: "\n")
-					Toast.success(sources.count == 1 ? .localized("Successfully exported 1 source to clipboard") : .localized("Successfully exported %lld sources to clipboard", arguments: sources.count))
+					Toast.success(sources.count == 1 ? String.localized("Successfully exported 1 source to clipboard") : String.localized("Successfully exported %lld sources to clipboard", arguments: sources.count))
 				}
 			}
 		} footer: {
@@ -234,7 +234,7 @@ struct SourcesAddView: View {
 				ForEach(_filteredRecommendedSourcesData, id: \.url) { (url, source) in
 					HStack(spacing: 2) {
 						FRIconCellView(
-							title: source.name ?? .localized("Unknown"),
+							title: source.name ?? String.localized("Unknown"),
 							subtitle: url.absoluteString,
 							iconUrl: source.currentIconURL
 						)
@@ -244,7 +244,7 @@ struct SourcesAddView: View {
 								if let error = error {
 									Toast.error(error.localizedDescription, duration: .sticky)
 								} else {
-									let sourceName = source.name ?? .localized("Repository")
+									let sourceName = source.name ?? String.localized("Repository")
 									Toast.success(String.localized("Successfully added %@", arguments: sourceName))
 								}
 							}

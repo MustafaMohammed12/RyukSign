@@ -94,7 +94,7 @@ struct TelegramFilesView: View {
 						Spacer()
 						Menu {
 							Picker("Sort", selection: $sort) {
-								ForEach(ChannelSort.allCases, id: \.self) { Text(String.localized($0.rawValue)).tag($0) }
+								ForEach(ChannelSort.allCases, id: \.self) { Text(verbatim: String.localized($0.rawValue)).tag($0) }
 							}
 						} label: {
 							Label(String.localized(sort.rawValue), systemImage: "arrow.up.arrow.down")
@@ -267,7 +267,7 @@ struct TelegramFilesView: View {
 			.animation(.spring(response: 0.45, dampingFraction: 0.7), value: model.isConnected)
 			VStack(alignment: .leading, spacing: 2) {
 				Text("Telegram Files").font(.wasm(.title2).bold())
-				Text(model.isConnected ? String.localized("%lld channels & groups", arguments: model.chats.count) : model.isRestoring ? String.localized("Restoring your session…") : String.localized("Your channels, your files"))
+				Text(verbatim: model.isConnected ? String.localized("%lld channels & groups", arguments: model.chats.count) : model.isRestoring ? String.localized("Restoring your session…") : String.localized("Your channels, your files"))
 					.font(.wasm(.subheadline)).foregroundStyle(.secondary)
 			}
 			Spacer()
@@ -409,7 +409,7 @@ struct TelegramChatFilesView: View {
 					Spacer()
 					Menu {
 						Picker("Sort", selection: $sort) {
-							ForEach(FileSort.allCases, id: \.self) { Text(String.localized($0.rawValue)).tag($0) }
+							ForEach(FileSort.allCases, id: \.self) { Text(verbatim: String.localized($0.rawValue)).tag($0) }
 						}
 					} label: { Image(systemName: "arrow.up.arrow.down.circle.fill").font(.wasm(.title2)) }
 				}.telegramRow()

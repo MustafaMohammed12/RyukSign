@@ -37,14 +37,14 @@ struct TelegramJoinChannelView: View {
 					Button { Task { await check() } } label: {
 						HStack {
 							if isWorking && preview == nil { ProgressView() }
-							Text(String.localized("Check")).font(.wasm(.headline))
+							Text(verbatim: String.localized("Check")).font(.wasm(.headline))
 						}
 						.frame(maxWidth: .infinity).padding(.vertical, 11)
 					}
 					.buttonStyle(.wasmGlass(corner: 14, padded: false, emphasized: true))
 					.disabled(target == nil || isWorking || !model.isConnected)
 				}
-				Text(String.localized("Examples: t.me/+AbCdEf…, t.me/channelname or @channelname. Joining adds your Telegram account as a member."))
+				Text(verbatim: String.localized("Examples: t.me/+AbCdEf…, t.me/channelname or @channelname. Joining adds your Telegram account as a member."))
 					.font(.wasm(.caption)).foregroundStyle(.secondary)
 					.frame(maxWidth: .infinity, alignment: .leading)
 			}

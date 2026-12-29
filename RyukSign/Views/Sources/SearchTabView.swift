@@ -376,7 +376,7 @@ struct SearchTabView: View {
 							}
 						}
 					} label: {
-						_menuLabel(_category ?? .localized("Category"), active: _category != nil)
+						_menuLabel(_category ?? String.localized("Category"), active: _category != nil)
 					}
 
 					Menu {
@@ -387,14 +387,14 @@ struct SearchTabView: View {
 								if _scope != .all { _scope = .apps }
 							} label: {
 								if _sourceKey == _key(for: alt) {
-									Label(alt.name ?? .localized("Unknown"), systemImage: "checkmark")
+									Label(alt.name ?? String.localized("Unknown"), systemImage: "checkmark")
 								} else {
-									Text(alt.name ?? .localized("Unknown"))
+									Text(verbatim: alt.name ?? String.localized("Unknown"))
 								}
 							}
 						}
 					} label: {
-						_menuLabel(_selectedSourceName ?? .localized("Source"), active: _sourceKey != nil)
+						_menuLabel(_selectedSourceName ?? String.localized("Source"), active: _sourceKey != nil)
 					}
 
 					Menu {
@@ -581,7 +581,7 @@ struct SearchTabView: View {
 								VStack(alignment: .leading, spacing: 2) {
 									Text(entry.name).font(.wasm(.headline)).lineLimit(1)
 									Text([entry.identifier, entry.version.map { "v\($0)" },
-										  entry.isSigned ? .localized("Signed") : .localized("Imported")]
+										  entry.isSigned ? String.localized("Signed") : String.localized("Imported")]
 										.compactMap { $0 }.joined(separator: " · "))
 										.font(.wasm(.caption)).foregroundStyle(.secondary).lineLimit(1)
 								}
@@ -904,7 +904,7 @@ struct SearchTabView: View {
 								.background(Color.cyan.opacity(0.15), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
 							VStack(alignment: .leading, spacing: 2) {
 								Text(chat.title).font(.wasm(.headline)).lineLimit(1)
-								Text(chat.isChannel ? .localized("Channel") : .localized("Group"))
+								Text(verbatim: chat.isChannel ? String.localized("Channel") : String.localized("Group"))
 									.font(.wasm(.caption)).foregroundStyle(.secondary)
 							}
 							Spacer()
@@ -961,7 +961,7 @@ struct SearchTabView: View {
 	private func _refreshLibrary() {
 		_library = Storage.shared.getAllApps().compactMap { app in
 			guard let uuid = app.uuid else { return nil }
-			let name = app.name ?? app.identifier ?? .localized("Unknown")
+			let name = app.name ?? app.identifier ?? String.localized("Unknown")
 			return LibraryEntry(
 				uuid: uuid,
 				name: name,
@@ -1052,7 +1052,7 @@ struct SearchTabView: View {
 		let sourceEntries: [SourceEntry] = _sourcesVM.sources.map { alt, repo in
 			SourceEntry(
 				key: _key(for: alt),
-				name: alt.name ?? repo.name ?? .localized("Unknown"),
+				name: alt.name ?? repo.name ?? String.localized("Unknown"),
 				subtitle: repo.subtitle,
 				iconURL: repo.currentIconURL ?? alt.iconURL,
 				appCount: repo.apps.count,

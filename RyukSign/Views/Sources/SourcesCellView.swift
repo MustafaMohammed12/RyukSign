@@ -92,7 +92,7 @@ extension SourcesCellView {
 	private var _content: some View {
 		if _isGrid {
 			CollectionTile(
-				title: source.name ?? .localized("Unknown"),
+				title: source.name ?? String.localized("Unknown"),
 				caption: _count.map(ASRepository.countTitle) ?? _host,
 				badge: isEditMode ? nil : _badge,
 				previews: isEditMode && isWide ? [] : _repository?.previewIcons ?? [],
@@ -103,7 +103,7 @@ extension SourcesCellView {
 		} else {
 			HStack {
 				FRIconCellView(
-					title: source.name ?? .localized("Unknown"),
+					title: source.name ?? String.localized("Unknown"),
 					subtitle: _host,
 					iconUrl: source.iconURL
 				)
@@ -131,7 +131,7 @@ extension SourcesCellView {
 			_collections.toggleFavorite(source)
 		} label: {
 			Label(
-				isFavorite ? .localized("Unfavorite") : .localized("Favorite"),
+				isFavorite ? String.localized("Unfavorite") : String.localized("Favorite"),
 				systemImage: isFavorite ? "star.slash" : "star"
 			)
 		}
@@ -177,7 +177,7 @@ extension SourcesCellView {
 			_isExcluded = newValue
 		} label: {
 			Label(
-				_isExcluded ? .localized("Show in All") : .localized("Hide from All"),
+				_isExcluded ? String.localized("Show in All") : String.localized("Hide from All"),
 				systemImage: _isExcluded ? "eye" : "eye.slash"
 			)
 		}

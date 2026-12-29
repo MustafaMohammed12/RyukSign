@@ -441,7 +441,7 @@ struct SourcesView: View {
 		}
 
 		if !others.isEmpty {
-			let sectionTitle = _isEditMode ? .localized("%lld selected", arguments: _selectedSources.count) : "\(others.count)"
+			let sectionTitle = _isEditMode ? String.localized("%lld selected", arguments: _selectedSources.count) : "\(others.count)"
 			NBSection(
 				.localized("Repositories"),
 				secondary: sectionTitle
@@ -893,10 +893,10 @@ struct TelegramChannelsShelf: View {
 						VStack(alignment: .leading, spacing: 2) {
 							Text(verbatim: .localized("IPAs from Telegram")).font(.wasm(.headline))
 							Text(_telegram.isRestoring
-							     ? .localized("Loading channels…")
+							     ? String.localized("Loading channels…")
 							     : _telegram.isConnected
-							     ? .localized("Pin channels to see them here")
-							     : .localized("Connect to browse channel files"))
+							     ? String.localized("Pin channels to see them here")
+							     : String.localized("Connect to browse channel files"))
 								.font(.wasm(.subheadline)).foregroundStyle(.secondary)
 						}
 						Spacer()
