@@ -191,9 +191,9 @@ struct ReSignAppsView: View {
 					NewTag(setting: "certTransfer")
 				}
 			} footer: {
-				Text(_installsAsCopy
-					? .localized("Install as Copy gives those apps a new bundle ID, so they install beside the old ones. The old app and its data stay untouched; the copy starts fresh. Move anything the app lets you export, then delete the old one yourself.")
-					: .localized("Keep Bundle ID only works if you delete the old app yourself first, and its data is lost with it. Without deleting, iOS will refuse the install."))
+				Text(verbatim: _installsAsCopy
+					? String.localized("Install as Copy gives those apps a new bundle ID, so they install beside the old ones. The old app and its data stay untouched; the copy starts fresh. Move anything the app lets you export, then delete the old one yourself.")
+					: String.localized("Keep Bundle ID only works if you delete the old app yourself first, and its data is lost with it. Without deleting, iOS will refuse the install."))
 			}
 		}
 	}
@@ -247,8 +247,8 @@ struct ReSignAppsView: View {
 
 	private var _startTitle: String {
 		_installsAfterSigning
-			? .localized("Re-sign & Install %lld Apps", arguments: _selectedApps.count)
-			: .localized("Re-sign %lld Apps", arguments: _selectedApps.count)
+			? String.localized("Re-sign & Install %lld Apps", arguments: _selectedApps.count)
+			: String.localized("Re-sign %lld Apps", arguments: _selectedApps.count)
 	}
 
 	private var _confirmationMessage: String {
@@ -260,8 +260,8 @@ struct ReSignAppsView: View {
 			_installsAfterSigning
 				? " " + .localized("Each one installs over itself, so its data stays. App-group, team-shared and old-team keychain data may not carry over.")
 					+ (_mismatchedApps.isEmpty ? "" : " " + (_installsAsCopy
-						? .localized("%lld apps are on a different team and will install as copies beside the old ones, starting fresh.", arguments: _mismatchedApps.count)
-						: .localized("%lld apps are on a different team: delete the old copies yourself first or iOS will refuse them.", arguments: _mismatchedApps.count)))
+						? String.localized("%lld apps are on a different team and will install as copies beside the old ones, starting fresh.", arguments: _mismatchedApps.count)
+						: String.localized("%lld apps are on a different team: delete the old copies yourself first or iOS will refuse them.", arguments: _mismatchedApps.count)))
 				: ""
 		)
 	}
