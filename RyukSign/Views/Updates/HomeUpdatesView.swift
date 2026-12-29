@@ -266,7 +266,7 @@ struct HomeUpdatesView: View {
 			.frame(width: 56, height: 56)
 
 			VStack(alignment: .leading, spacing: 2) {
-				Text(.localized("Updates"))
+				Text(verbatim: .localized("Updates"))
 					.font(.wasm(.title2).weight(.bold))
 				Text(_summary)
 					.font(.wasm(.subheadline))
@@ -354,7 +354,7 @@ struct HomeUpdatesView: View {
 	private var _newVersionsSection: some View {
 		VStack(alignment: .leading, spacing: 0) {
 			_sectionHeader(title: .localized("New Versions")) {
-				Text(.localized("Last 14 days"))
+				Text(verbatim: .localized("Last 14 days"))
 					.font(.wasm(.caption)).foregroundStyle(.secondary)
 			}
 			ForEach(Array(_general.newVersions.enumerated()), id: \.element.id) { index, item in
@@ -414,7 +414,7 @@ struct HomeUpdatesView: View {
 				NavigationLink {
 					TelegramFilesView()
 				} label: {
-					Text(.localized("See All")).font(.wasm(.subheadline).weight(.semibold))
+					Text(verbatim: .localized("See All")).font(.wasm(.subheadline).weight(.semibold))
 				}
 			}
 			ForEach(Array(_channels.enumerated()), id: \.element.id) { index, chat in
@@ -498,8 +498,8 @@ struct HomeUpdatesView: View {
 		VStack(spacing: 10) {
 			Image(systemName: "checkmark.circle.fill")
 				.font(.wasm(.largeTitle)).foregroundStyle(.green)
-			Text(.localized("Up to Date")).font(.wasm(.headline))
-			Text(.localized("No updates or new versions in your sources, GitHub or Telegram."))
+			Text(verbatim: .localized("Up to Date")).font(.wasm(.headline))
+			Text(verbatim: .localized("No updates or new versions in your sources, GitHub or Telegram."))
 				.font(.wasm(.subheadline)).foregroundStyle(.secondary)
 				.multilineTextAlignment(.center)
 		}
