@@ -89,7 +89,7 @@ struct ReSignAppsView: View {
 		.overlay {
 			if _signedApps.isEmpty {
 				NBContentUnavailable(
-					.localized("No Signed Apps"),
+					String.localized("No Signed Apps"),
 					systemImage: "signature",
 					description: .localized("Sign an app first, then you can move it to another certificate here.")
 				)
@@ -173,7 +173,7 @@ struct ReSignAppsView: View {
 		if !_mismatchedApps.isEmpty {
 			NBSection(String.localized("Different Team")) {
 				Label(
-					.localized("%lld selected apps are installed under a different team. iOS refuses to install over them with this certificate, and their data can't be moved automatically.", arguments: _mismatchedApps.count),
+					String.localized("%lld selected apps are installed under a different team. iOS refuses to install over them with this certificate, and their data can't be moved automatically.", arguments: _mismatchedApps.count),
 					systemImage: "exclamationmark.triangle.fill"
 				)
 				.font(.wasm(.footnote))
@@ -201,7 +201,7 @@ struct ReSignAppsView: View {
 	@ViewBuilder
 	private var _appsSection: some View {
 		NBSection(
-			.localized("Apps"),
+			String.localized("Apps"),
 			secondary: .localized("%lld of %lld selected", arguments: _selectedApps.count, _signedApps.count)
 		) {
 			HStack {

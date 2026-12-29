@@ -87,7 +87,7 @@ struct CertificatesView: View {
 		.overlay {
 			if _certificates.isEmpty {
 				NBContentUnavailable(
-					.localized("No Certificates"),
+					String.localized("No Certificates"),
 					systemImage: "questionmark.folder.fill",
 					description: .localized("Get started signing by importing your first certificate.")
 				) {
@@ -102,7 +102,7 @@ struct CertificatesView: View {
 		.toolbar {
 			if _certificates.count > 1 {
 				NBToolbarButton(
-					.localized(_isReordering ? "Done" : "Edit"),
+					String.localized(_isReordering ? "Done" : "Edit"),
 					systemImage: _isReordering ? "checkmark" : "line.3.horizontal",
 					style: .icon,
 					placement: .topBarTrailing
@@ -113,7 +113,7 @@ struct CertificatesView: View {
 			}
 			if _bindingSelectedCert == nil && !_isReordering {
 				NBToolbarButton(
-					.localized("Add"),
+					String.localized("Add"),
 					systemImage: "plus",
 					style: .icon,
 					placement: .topBarTrailing
@@ -265,7 +265,7 @@ extension CertificatesView {
 	private func _actions(for cert: CertificatePair) -> some View {
 		Button(String.localized("Delete"), systemImage: "trash", role: .destructive) {
 			Confirmation.deleteCertificates.ask(
-				.localized("Delete Certificate"),
+				String.localized("Delete Certificate"),
 				message: cert.nickname ?? Storage.shared.getProvisionFileDecoded(for: cert)?.Name ?? ""
 			) {
 				Storage.shared.deleteCertificate(for: cert)
