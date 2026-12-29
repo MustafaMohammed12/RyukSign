@@ -45,7 +45,7 @@ struct SigningInfoPlistBackgroundModesView: View {
 
 	// MARK: Body
 	var body: some View {
-		NBList(.localized("Background Modes")) {
+		NBList(String.localized("Background Modes")) {
 			Section {
 				ForEach(_modes, id: \.id) { mode in
 					Toggle(isOn: _binding(for: mode.id)) {

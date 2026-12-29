@@ -41,7 +41,7 @@ struct SigningInfoPlistView: View {
 		// Reading the overrides parses a plist blob, so the whole screen renders off one snapshot.
 		let merged = MergedInfoPlist(original: _original, options: options)
 
-		NBList(.localized("Info.plist")) {
+		NBList(String.localized("Info.plist")) {
 			Section {
 				NavigationLink {
 					SigningInfoPlistBackgroundModesView(options: $options, original: _original)
@@ -201,7 +201,7 @@ extension SigningInfoPlistView {
 		Button(String.localized("Add Array"), systemImage: "list.bullet") {
 			_presentDraft(kind: .array)
 		}
-		Menu(.localized("Common Keys")) {
+		Menu(String.localized("Common Keys")) {
 			ForEach(InfoPlistCommonKeys.groups, id: \.title) { group in
 				Menu(group.title) {
 					ForEach(group.keys.filter { merged.value(for: $0.key) == nil }) { entry in
