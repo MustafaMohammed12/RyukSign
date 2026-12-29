@@ -46,7 +46,7 @@ final class WatchlistManager: ObservableObject {
 	@Published private(set) var entries: [Entry] = []
 
 	private static let _defaultsKey = "RyukSign.watchlist"
-	private static let _maxIndividual = 8
+	private static let _maxIndividual = 3
 	private var _cancellables = Set<AnyCancellable>()
 	private var _isChecking = false
 
@@ -138,6 +138,7 @@ final class WatchlistManager: ObservableObject {
 		guard !catalogs.isEmpty else { return }
 
 		var posted = 0
+		var overflow = 0
 		var changed = false
 
 		for index in entries.indices {
@@ -156,19 +157,39 @@ final class WatchlistManager: ObservableObject {
 			}
 
 			guard AppUpdateChecker.isNewerVersion(version, than: lastSeen) else { continue }
-			guard posted < Self._maxIndividual else { break }
 			// Library/source alerts for this exact version already went
 			// out: advance silently instead of posting a duplicate.
-			guard UpdateNotifications.claimAppVersion(bundleID: entry.bundleID, version: version) else {
+			guard UpdateNotifications.claimAppVersion(bundleID: entry.bundleID, version: version, fallbackName: entry.name) else {
 				entries[index].lastSeenVersion = version
 				changed = true
 				continue
 			}
 
-			_post(entry: entry, version: version, sourceName: match.sourceName ?? entry.sourceName ?? "", appID: match.app.currentUniqueId, sourceID: match.sourceID ?? entry.sourceID)
+			// Baseline advances for every newer version in this check;
+			// beyond the cap they collapse into one summary instead of
+			// staying pending and flooding the next refresh.
 			entries[index].lastSeenVersion = version
 			changed = true
-			posted += 1
+			if posted < Self._maxIndividual {
+				_post(entry: entry, version: version, sourceName: match.sourceName ?? entry.sourceName ?? "", appID: match.app.currentUniqueId, sourceID: match.sourceID ?? entry.sourceID)
+				posted += 1
+			} else {
+				overflow += 1
+			}
+		}
+
+		if overflow > 0 {
+			let content = UNMutableNotificationContent()
+			content.title = .localized("Watched App Updated")
+			content.body = .localized(
+				"%lld more apps have updates waiting.",
+				arguments: overflow
+			)
+			content.sound = .default
+			NotificationRouter.configure(content, kind: .watchlist, route: .updates)
+			UNUserNotificationCenter.current().add(
+				UNNotificationRequest(identifier: "watchlist.summary", content: content, trigger: nil)
+			)
 		}
 
 		if changed { _save() }
