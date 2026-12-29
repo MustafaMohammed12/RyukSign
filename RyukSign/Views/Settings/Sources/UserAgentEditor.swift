@@ -34,7 +34,7 @@ struct UserAgentEditor: View {
 
 			if let text = value {
 				TextField(fallback, text: Binding(get: { text }, set: { value = $0 }), axis: .vertical)
-					.font(.footnote.monospaced())
+					.font(.wasm(.footnote).monospaced())
 					.textInputAutocapitalization(.never)
 					.autocorrectionDisabled()
 
@@ -95,7 +95,7 @@ struct UserAgentText: View {
 
 	var body: some View {
 		Text(value)
-			.font(.footnote.monospaced())
+			.font(.wasm(.footnote).monospaced())
 			.foregroundStyle(.secondary)
 			.textSelection(.enabled)
 	}

@@ -58,7 +58,7 @@ struct GitHubTokenView: View {
 				}
 				if let _status {
 					Text(_status)
-						.font(.footnote)
+						.font(.wasm(.footnote))
 						.foregroundColor(_statusIsError ? .red : .secondary)
 				}
 			} footer: {

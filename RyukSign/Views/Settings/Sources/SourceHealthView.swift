@@ -88,11 +88,11 @@ struct SourceHealthView: View {
 			VStack(alignment: .leading, spacing: 2) {
 				HStack(spacing: 6) {
 					Text(item.name)
-						.font(.headline)
+						.font(.wasm(.headline))
 						.lineLimit(1)
 					if item.isGitHub {
 						Text(.localized("GitHub"))
-							.font(.caption2.bold())
+							.font(.wasm(.caption2).bold())
 							.padding(.horizontal, 6)
 							.padding(.vertical, 2)
 							.background(Color.secondary.opacity(0.15), in: Capsule())
@@ -100,12 +100,12 @@ struct SourceHealthView: View {
 					}
 				}
 				Text(_detailLine(item))
-					.font(.caption)
+					.font(.wasm(.caption))
 					.foregroundStyle(.secondary)
 					.lineLimit(2)
 				if let url = item.url {
 					Text(url.host ?? url.absoluteString)
-						.font(.caption2)
+						.font(.wasm(.caption2))
 						.foregroundStyle(.tertiary)
 						.lineLimit(1)
 				}
@@ -167,10 +167,10 @@ struct SourceHealthView: View {
 	private func _summaryCount(_ count: Int, _ title: String, _ color: Color) -> some View {
 		VStack(spacing: 2) {
 			Text(verbatim: "\(count)")
-				.font(.title3.bold())
+				.font(.wasm(.title3).bold())
 				.foregroundStyle(color)
 			Text(title)
-				.font(.caption)
+				.font(.wasm(.caption))
 				.foregroundStyle(.secondary)
 		}
 	}
@@ -183,7 +183,7 @@ struct SourceHealthView: View {
 		case .checking: .secondary
 		}
 		return Text(status.title)
-			.font(.caption.bold())
+			.font(.wasm(.caption).bold())
 			.padding(.horizontal, 8)
 			.padding(.vertical, 4)
 			.background(color.opacity(0.15), in: Capsule())
