@@ -139,12 +139,12 @@ private struct InstallCardContent: View {
 			Spacer(minLength: 0)
 
 			if let failure = viewModel.failure {
-				Button(.localized("Details")) { _isShowingError = true }
+				Button(String.localized("Details")) { _isShowingError = true }
 					.buttonStyle(.wasmGlass(corner: 16))
 					.font(.wasm(.subheadline).weight(.semibold))
 					.alert(.localized("Install Failed"), isPresented: $_isShowingError) {
-						Button(.localized("Copy")) { UIPasteboard.general.string = failure.message }
-						Button(.localized("OK"), role: .cancel) {}
+						Button(String.localized("Copy")) { UIPasteboard.general.string = failure.message }
+						Button(String.localized("OK"), role: .cancel) {}
 					} message: {
 						Text(failure.message)
 					}
@@ -152,7 +152,7 @@ private struct InstallCardContent: View {
 				Button {
 					AppOpener.open(entries: [app]) { _ in }
 				} label: {
-					Label(.localized("Open"), systemImage: "arrow.up.forward.app")
+					Label(String.localized("Open"), systemImage: "arrow.up.forward.app")
 						.font(.wasm(.subheadline).weight(.semibold))
 				}
 				.buttonStyle(.wasmGlass(corner: 16, emphasized: true))
