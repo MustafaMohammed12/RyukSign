@@ -69,7 +69,7 @@ struct SourcesAddView: View {
 
 	// MARK: Body
 	var body: some View {
-		NBNavigationView(.localized("Add Source"), displayMode: .inline) {
+		NBNavigationView(String.localized("Add Source"), displayMode: .inline) {
 			formContent
 				.toolbar { toolbarContent }
 				.animation(.default, value: _filteredRecommendedSourcesData.map { $0.data.id ?? "" })
@@ -104,8 +104,8 @@ struct SourcesAddView: View {
 
 	@ViewBuilder
 	var sourceURLSection: some View {
-		NBSection(.localized("Source URL")) {
-			TextField(.localized("Enter Source URL"), text: $_sourceURL)
+		NBSection(String.localized("Source URL")) {
+			TextField(String.localized("Enter Source URL"), text: $_sourceURL)
 				.keyboardType(.URL)
 				.textInputAutocapitalization(.never)
 			NavigationLink {
@@ -131,7 +131,7 @@ struct SourcesAddView: View {
 					if success {
 						Toast.success(count == 1 ? .localized("Successfully imported 1 source") : .localized("Successfully imported %lld sources", arguments: count))
 					} else {
-						Toast.error(.localized("No valid sources found in clipboard"), duration: .sticky)
+						Toast.error(String.localized("No valid sources found in clipboard"), duration: .sticky)
 					}
 				}
 			}
@@ -139,7 +139,7 @@ struct SourcesAddView: View {
 			Button(String.localized("Export"), systemImage: "doc.on.doc") {
 				let sources = Storage.shared.getSources()
 				if sources.isEmpty {
-					Toast.error(.localized("No sources to export"), duration: .sticky)
+					Toast.error(String.localized("No sources to export"), duration: .sticky)
 				} else {
 					UIPasteboard.general.string = sources.map {
 						$0.sourceURL!.absoluteString
@@ -230,7 +230,7 @@ struct SourcesAddView: View {
 	@ViewBuilder
 	var featuredSection: some View {
 		if !_filteredRecommendedSourcesData.isEmpty {
-			NBSection(.localized("Featured")) {
+			NBSection(String.localized("Featured")) {
 				ForEach(_filteredRecommendedSourcesData, id: \.url) { (url, source) in
 					HStack(spacing: 2) {
 						FRIconCellView(
@@ -245,11 +245,11 @@ struct SourcesAddView: View {
 									Toast.error(error.localizedDescription, duration: .sticky)
 								} else {
 									let sourceName = source.name ?? .localized("Repository")
-									Toast.success(.localized("Successfully added %@", arguments: sourceName))
+									Toast.success(String.localized("Successfully added %@", arguments: sourceName))
 								}
 							}
 						} label: {
-							NBButton(.localized("Add"), systemImage: "arrow.down", style: .text)
+							NBButton(String.localized("Add"), systemImage: "arrow.down", style: .text)
 						}
 					}
 				}
@@ -280,7 +280,7 @@ struct SourcesAddView: View {
 					_isSavingSource = false
 					switch result {
 					case .success(let sourceName):
-						Toast.success(.localized("Successfully added %@", arguments: sourceName))
+						Toast.success(String.localized("Successfully added %@", arguments: sourceName))
 						dismiss()
 					case .failure(let error):
 						Toast.error(error.localizedDescription, duration: .sticky)

@@ -277,7 +277,7 @@ struct SearchTabView: View {
 			Image(systemName: "magnifyingglass")
 				.font(.wasm(.body).weight(.semibold))
 				.foregroundStyle(.secondary)
-			TextField(.localized("Apps, bundle IDs, developers…"), text: $_query)
+			TextField(String.localized("Apps, bundle IDs, developers…"), text: $_query)
 				.font(.wasm(.body))
 				.focused($_searchFocused)
 				.submitLabel(.search)
@@ -293,7 +293,7 @@ struct SearchTabView: View {
 						.foregroundStyle(.secondary)
 				}
 				.buttonStyle(.plain)
-				.accessibilityLabel(.localized("Clear"))
+				.accessibilityLabel(String.localized("Clear"))
 			}
 		}
 		.padding(.horizontal, 18)
@@ -494,7 +494,7 @@ struct SearchTabView: View {
 		}
 
 		if !_categories.isEmpty {
-			_sectionHeader(.localized("Browse Categories"))
+			_sectionHeader(String.localized("Browse Categories"))
 			ScrollView(.horizontal, showsIndicators: false) {
 				HStack(spacing: 8) {
 					ForEach(Array(_categories.prefix(20))) { category in
@@ -528,7 +528,7 @@ struct SearchTabView: View {
 			if let best = _appResults.first {
 				_bestMatchCard(best)
 				if _appResults.count > 1 {
-					_sectionHeader(.localized("Apps"), count: _appResults.count)
+					_sectionHeader(String.localized("Apps"), count: _appResults.count)
 					ForEach(Array(_appResults.dropFirst())) { entry in
 						_appCard(entry)
 					}
@@ -538,7 +538,7 @@ struct SearchTabView: View {
 
 		if _scope == .all || _scope == .sources {
 			if !_sourceResults.isEmpty {
-				_sectionHeader(.localized("Sources"), count: _sourceResults.count)
+				_sectionHeader(String.localized("Sources"), count: _sourceResults.count)
 				ForEach(_sourceResults) { source in
 					_glassCard {
 						if let alt = _sources.first(where: { _key(for: $0) == source.key }) {
@@ -569,7 +569,7 @@ struct SearchTabView: View {
 
 		if _scope == .all || _scope == .library {
 			if !_libraryResults.isEmpty {
-				_sectionHeader(.localized("Library"), count: _libraryResults.count)
+				_sectionHeader(String.localized("Library"), count: _libraryResults.count)
 				ForEach(_libraryResults) { entry in
 					_glassCard {
 						Button {
@@ -891,7 +891,7 @@ struct SearchTabView: View {
 	@ViewBuilder
 	private var _telegramSections: some View {
 		if !_telegramMatches.isEmpty {
-			_sectionHeader(.localized("Telegram Channels"), count: _telegramMatches.count)
+			_sectionHeader(String.localized("Telegram Channels"), count: _telegramMatches.count)
 			ForEach(_telegramMatches) { chat in
 				_glassCard {
 					NavigationLink {

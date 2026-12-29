@@ -40,10 +40,10 @@ struct SourceGroupEditorView: View {
 		NBNavigationView(_group == nil ? .localized("New Group") : .localized("Edit Group"), displayMode: .inline) {
 			Form {
 				Section {
-					TextField(.localized("Name"), text: $_name)
+					TextField(String.localized("Name"), text: $_name)
 				}
 
-				NBSection(.localized("Sources"), secondary: "\(_chosen.count)") {
+				NBSection(String.localized("Sources"), secondary: "\(_chosen.count)") {
 					ForEach(_sources) { source in
 						_row(source)
 					}
@@ -51,7 +51,7 @@ struct SourceGroupEditorView: View {
 			}
 			.toolbar {
 				NBToolbarButton(role: .cancel)
-				NBToolbarButton(.localized("Save"), style: .text, placement: .confirmationAction, isDisabled: !_canSave) {
+				NBToolbarButton(String.localized("Save"), style: .text, placement: .confirmationAction, isDisabled: !_canSave) {
 					_save()
 				}
 			}

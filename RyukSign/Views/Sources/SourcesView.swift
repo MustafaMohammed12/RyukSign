@@ -59,7 +59,7 @@ struct SourcesView: View {
 
 	// MARK: Body
 	var body: some View {
-		NBNavigationView(.localized("Sources")) {
+		NBNavigationView(String.localized("Sources")) {
 			mainContent
 				.background { SourcesReselectSetup() }
 				.navigationDestination(isPresented: $_shouldNavigateToAllRepos) {
@@ -389,7 +389,7 @@ struct SourcesView: View {
 		_homeToggle(.favorites)
 		Divider()
 		Button(String.localized("Clear Favorites"), systemImage: "star.slash", role: .destructive) {
-			Confirmation.clearFavorites.ask(.localized("Clear Favorites"), button: .localized("Clear"), then: _collections.clearFavoriteApps)
+			Confirmation.clearFavorites.ask(String.localized("Clear Favorites"), button: .localized("Clear"), then: _collections.clearFavoriteApps)
 		}
 	}
 
@@ -435,7 +435,7 @@ struct SourcesView: View {
 		let others = sources.filter { !_collections.isFavorite($0) }
 
 		if !favorites.isEmpty {
-			NBSection(.localized("Favorites"), secondary: "\(favorites.count)") {
+			NBSection(String.localized("Favorites"), secondary: "\(favorites.count)") {
 				_rows(favorites)
 			}
 		}
@@ -629,8 +629,8 @@ struct SourcesView: View {
 			SourcesLayoutPicker()
 				.pickerStyle(.inline)
 
-			Menu(.localized("Sort By"), systemImage: "arrow.up.arrow.down") {
-				Picker(.localized("Sort By"), selection: $_sort) {
+			Menu(String.localized("Sort By"), systemImage: "arrow.up.arrow.down") {
+				Picker(String.localized("Sort By"), selection: $_sort) {
 					ForEach(SourceSort.allCases, id: \.self) { option in
 						Label(option.title, systemImage: option.systemImage).tag(option)
 					}
@@ -770,7 +770,7 @@ struct NoRepositoriesView: View {
 			description: .localized("Get started by adding your first repository.")
 		) {
 			Button(action: onAdd) {
-				NBButton(.localized("Add Source"), style: .text)
+				NBButton(String.localized("Add Source"), style: .text)
 			}
 		}
 	}
