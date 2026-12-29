@@ -63,7 +63,7 @@ struct SigningAlternativeIconView: View {
 						ProgressView()
 							.frame(maxWidth: .infinity)
 					} else {
-						Button(.localized("Show Icons from Other Apps"), systemImage: "square.grid.2x2") {
+						Button(String.localized("Show Icons from Other Apps"), systemImage: "square.grid.2x2") {
 							_loadLibrary()
 						}
 					}

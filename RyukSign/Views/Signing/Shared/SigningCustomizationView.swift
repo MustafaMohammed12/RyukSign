@@ -37,16 +37,16 @@ struct SigningCustomizationView: View {
 	var body: some View {
 		NBSection(.localized("Customization")) {
 			Menu {
-				Button(.localized("Select Alternative Icon"), systemImage: "app.dashed") {
+				Button(String.localized("Select Alternative Icon"), systemImage: "app.dashed") {
 					Presentation.afterDismiss { _isAltPickerPresenting = true }
 				}
-				Button(.localized("Choose from Files"), systemImage: "folder") {
+				Button(String.localized("Choose from Files"), systemImage: "folder") {
 					DocumentPicker.open([.image], folder: .icons) { urls in
 						guard let url = urls.first else { return }
 						appIcon = UIImage.fromFile(url)?.resizeToSquare()
 					}
 				}
-				Button(.localized("Choose from Photos"), systemImage: "photo") {
+				Button(String.localized("Choose from Photos"), systemImage: "photo") {
 					Presentation.afterDismiss { _isImagePickerPresenting = true }
 				}
 			} label: {

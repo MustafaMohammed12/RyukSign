@@ -34,7 +34,7 @@ struct SigningPresetsMenu: View {
 			}
 
 			Section {
-				Button(.localized("Save as Preset…"), systemImage: "plus") {
+				Button(String.localized("Save as Preset…"), systemImage: "plus") {
 					_name = ""
 					_isSaving = true
 				}
@@ -46,22 +46,22 @@ struct SigningPresetsMenu: View {
 							}
 						}
 					} label: {
-						Label(.localized("Delete Preset"), systemImage: "trash")
+						Label(String.localized("Delete Preset"), systemImage: "trash")
 					}
 				}
 			}
 		} label: {
-			Label(.localized("Presets"), systemImage: "square.stack")
+			Label(String.localized("Presets"), systemImage: "square.stack")
 		}
 		.alert(.localized("Save as Preset"), isPresented: $_isSaving) {
 			TextField(.localized("Name"), text: $_name)
-			Button(.localized("Save")) {
+			Button(String.localized("Save")) {
 				let name = _name.trimmingCharacters(in: .whitespacesAndNewlines)
 				guard !name.isEmpty else { return }
 				_manager.save(options, icon: icon, as: name)
 				Toast.success(.localized("Preset Saved"))
 			}
-			Button(.localized("Cancel"), role: .cancel) {}
+			Button(String.localized("Cancel"), role: .cancel) {}
 		} message: {
 			Text(verbatim: .localized("Saves every signing setting, including tweaks."))
 		}

@@ -31,7 +31,7 @@ struct PlistRawEditorView: View {
 			.autocorrectionDisabled()
 			.textInputAutocapitalization(.never)
 			.padding(.horizontal, 8)
-			.navigationTitle(.localized("Edit Raw"))
+			.navigationTitle(String.localized("Edit Raw"))
 			.navigationBarTitleDisplayMode(.inline)
 			.dismissableKeyboard()
 			.toolbar {

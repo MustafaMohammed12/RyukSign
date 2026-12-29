@@ -73,7 +73,7 @@ struct SigningOptionsView: View {
 
 			if temporaryOptions == nil {
 				NavigationLink(destination: EscapeScanSettingsView()) {
-					Label(.localized("Escape Scan"), systemImage: "checkmark.shield")
+					Label(String.localized("Escape Scan"), systemImage: "checkmark.shield")
 				}
 			}
 		} footer: {
@@ -244,7 +244,7 @@ struct SigningOptionsView: View {
 
 			if temporaryOptions == nil {
 				NavigationLink(destination: AutoCleanupView()) {
-					Label(.localized("Automatic Cleanup"), systemImage: "sparkles")
+					Label(String.localized("Automatic Cleanup"), systemImage: "sparkles")
 				}
 			} else {
 				_toggle(
