@@ -138,7 +138,7 @@ struct TabBarSettingsView: View {
 	}
 
 	private var _note: String? {
-		let separate: String? = _prefs.separateTabEnabled ? .localized("Separate Tab keeps five tabs in the original iOS bar and puts the tab you pick in its own round button beside the bar, on the other side, aligned with it. On iOS 26 the bar also minimizes while you scroll. On older iOS the picked tab stays in the bar.") : nil
+		let separate: String? = _prefs.separateTabEnabled ? String.localized("Separate Tab keeps five tabs in the original iOS bar and puts the tab you pick in its own round button beside the bar, on the other side, aligned with it. On iOS 26 the bar also minimizes while you scroll. On older iOS the picked tab stays in the bar.") : nil
 		let notes = [separate, _prefs.delayNote].compactMap { $0 }
 		return notes.isEmpty ? nil : notes.joined(separator: " ")
 	}

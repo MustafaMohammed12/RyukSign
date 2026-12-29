@@ -84,7 +84,7 @@ struct SettingsView: View {
         if _sizeClass == .regular {
             NavigationSplitView {
                 _list
-                    .navigationTitle(onClose == nil ? .localized("Settings") : "")
+                    .navigationTitle(onClose == nil ? String.localized("Settings") : "")
                     .navigationBarTitleDisplayMode(onClose == nil ? .automatic : .inline)
                     .navigationSplitViewColumnWidth(min: 300, ideal: 360, max: 420)
                     .tabPage()
@@ -96,7 +96,7 @@ struct SettingsView: View {
             }
             .onChange(of: _route) { _ in UIApplication.shared.endEditing() }
         } else {
-            NBNavigationView(onClose == nil ? .localized("Settings") : "", displayMode: onClose == nil ? .automatic : .inline) {
+            NBNavigationView(onClose == nil ? String.localized("Settings") : "", displayMode: onClose == nil ? .automatic : .inline) {
                 _list
                     .tabPage()
                     .navigationDestination(for: SettingsRoute.self, destination: _destination)
@@ -269,7 +269,7 @@ extension SettingsView {
                 HStack(spacing: 14) {
                     _profileAvatar
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: WasmProfileStore.displayName.isEmpty ? .localized("Profile") : WasmProfileStore.displayName)
+                        Text(verbatim: WasmProfileStore.displayName.isEmpty ? String.localized("Profile") : WasmProfileStore.displayName)
                             .font(.wasm(.title3).weight(.semibold))
                             .foregroundStyle(.primary)
                         Text(verbatim: .localized("Tap to edit your profile"))
