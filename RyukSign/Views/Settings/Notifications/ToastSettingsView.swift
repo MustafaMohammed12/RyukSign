@@ -102,7 +102,7 @@ struct ToastSettingsView: View {
 						selection: Binding(get: { Color(hex: _customColor) }, set: { _customColor = $0.toHex() }),
 						supportsOpacity: false
 					) {
-						Label(.localized("Custom Color"), systemImage: "eyedropper")
+						Label(String.localized("Custom Color"), systemImage: "eyedropper")
 					}
 				}
 				_picker(.localized("Shape"), systemImage: "capsule", selection: $_shape, values: ToastShape.allCases, title: \.title, newTag: "toastShape")
@@ -127,11 +127,11 @@ struct ToastSettingsView: View {
 
 			Section {
 				NavigationLink(destination: ToastHistoryView()) {
-					Label(.localized("History"), systemImage: "clock.arrow.circlepath")
+					Label(String.localized("History"), systemImage: "clock.arrow.circlepath")
 				}
 				.badge(_manager.history.count)
 				.settingsAnchor(.localized("History"))
-				Button(.localized("Reset to Default"), systemImage: "arrow.counterclockwise") {
+				Button(String.localized("Reset to Default"), systemImage: "arrow.counterclockwise") {
 					withAnimation(.smooth) { ToastPreferences.reset() }
 				}
 			}
