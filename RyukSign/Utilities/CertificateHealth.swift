@@ -121,12 +121,12 @@ struct CertificateHealthView: View {
 					Section {
 						HStack(spacing: 12) {
 							Image(systemName: _icon(result.verdict))
-								.font(.title)
+								.font(.wasm(.title))
 								.foregroundStyle(_color(result.verdict))
 							VStack(alignment: .leading, spacing: 2) {
-								Text(_title(result.verdict)).font(.headline)
+								Text(_title(result.verdict)).font(.wasm(.headline))
 								Text(cert.nickname ?? Storage.shared.getProvisionFileDecoded(for: cert)?.Name ?? "")
-									.font(.subheadline).foregroundStyle(.secondary)
+									.font(.wasm(.subheadline)).foregroundStyle(.secondary)
 							}
 						}
 					}
