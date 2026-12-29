@@ -31,29 +31,6 @@ enum DownloadDisplay: String, CaseIterable {
 	}
 }
 
-/// Behind the floating icon's menu, light mode is always white
-enum DownloadMenuColor: String, CaseIterable {
-	case darkGrey, greyish, system = "default"
-
-	static let key = "Feather.downloadOverlayTheme"
-
-	var title: String {
-		switch self {
-		case .darkGrey: .localized("Dark Grey")
-		case .greyish: .localized("Greyish")
-		case .system: .localized("System")
-		}
-	}
-
-	var dark: Color {
-		switch self {
-		case .darkGrey: Color(white: 0.08)
-		case .greyish: Color(white: 0.15)
-		case .system: .black
-		}
-	}
-}
-
 @MainActor
 final class DownloadsNavigator: ObservableObject {
 	static let shared = DownloadsNavigator()
