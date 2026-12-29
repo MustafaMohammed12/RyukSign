@@ -81,12 +81,12 @@ struct HiddenAppsView: View {
 		.toolbar {
 			ToolbarItem(placement: .topBarTrailing) {
 				Menu {
-					Button(.localized("Hide a Bundle ID"), systemImage: "plus") {
+					Button(String.localized("Hide a Bundle ID"), systemImage: "plus") {
 						_bundleID = ""
 						_isAdding = true
 					}
 					if !_collections.hiddenApps.isEmpty {
-						Button(.localized("Unhide All"), systemImage: "eye", role: .destructive) {
+						Button(String.localized("Unhide All"), systemImage: "eye", role: .destructive) {
 							_collections.setHidden(_collections.hiddenApps, hidden: false)
 						}
 					}
@@ -100,8 +100,8 @@ struct HiddenAppsView: View {
 			TextField("com.example.app", text: $_bundleID)
 				.textInputAutocapitalization(.never)
 				.autocorrectionDisabled()
-			Button(.localized("Cancel"), role: .cancel) {}
-			Button(.localized("Hide")) {
+			Button(String.localized("Cancel"), role: .cancel) {}
+			Button(String.localized("Hide")) {
 				let id = _bundleID.trimmingCharacters(in: .whitespacesAndNewlines)
 				if !id.isEmpty { _collections.setHidden([id], hidden: true) }
 			}
@@ -133,7 +133,7 @@ struct HiddenAppsView: View {
 	}
 
 	private func _unhide(_ entry: Entry) -> some View {
-		Button(.localized("Unhide"), systemImage: "eye") {
+		Button(String.localized("Unhide"), systemImage: "eye") {
 			_collections.setHidden([entry.key], hidden: false)
 		}
 	}

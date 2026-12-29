@@ -43,9 +43,9 @@ struct UserAgentEditor: View {
 						Button(preset.rawValue) { value = preset.value }
 					}
 					Divider()
-					Button(.localized("Reset to Default")) { value = fallback }
+					Button(String.localized("Reset to Default")) { value = fallback }
 				} label: {
-					Label(.localized("Presets"), systemImage: "list.bullet")
+					Label(String.localized("Presets"), systemImage: "list.bullet")
 				}
 			}
 		} footer: {
@@ -57,14 +57,14 @@ struct UserAgentEditor: View {
 			}
 		}
 		.alert(.localized("Change User-Agent?"), isPresented: $_isConfirming) {
-			Button(.localized("I Know What I'm Doing"), role: .destructive) {
+			Button(String.localized("I Know What I'm Doing"), role: .destructive) {
 				value = fallback
 			}
-			Button(.localized("Don't Show Again")) {
+			Button(String.localized("Don't Show Again")) {
 				_skipsWarning = true
 				value = fallback
 			}
-			Button(.localized("Cancel"), role: .cancel) {}
+			Button(String.localized("Cancel"), role: .cancel) {}
 		} message: {
 			Text(verbatim: .localized("A wrong User-Agent can break sources and downloads."))
 		}

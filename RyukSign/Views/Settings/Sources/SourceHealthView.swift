@@ -49,7 +49,7 @@ struct SourceHealthView: View {
 				Button {
 					Task { await _refreshAll() }
 				} label: {
-					Label(.localized("Force Refresh All"), systemImage: "arrow.clockwise")
+					Label(String.localized("Force Refresh All"), systemImage: "arrow.clockwise")
 				}
 				.disabled(_isRefreshingAll || _sources.isEmpty)
 			} footer: {
@@ -128,13 +128,13 @@ struct SourceHealthView: View {
 			Button {
 				Task { await _forceRefresh(item) }
 			} label: {
-				Label(.localized("Force Refresh"), systemImage: "arrow.clockwise")
+				Label(String.localized("Force Refresh"), systemImage: "arrow.clockwise")
 			}
 			if let url = item.url {
 				Button {
 					UIPasteboard.general.string = url.absoluteString
 				} label: {
-					Label(.localized("Copy Source URL"), systemImage: "doc.on.doc")
+					Label(String.localized("Copy Source URL"), systemImage: "doc.on.doc")
 				}
 			}
 		}

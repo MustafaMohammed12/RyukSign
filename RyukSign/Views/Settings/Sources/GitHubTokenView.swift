@@ -25,7 +25,7 @@ struct GitHubTokenView: View {
 						Text(verbatim: .localized("Saved in Keychain"))
 							.foregroundColor(.secondary)
 					} label: {
-						Label(.localized("Token"), systemImage: "key.fill")
+						Label(String.localized("Token"), systemImage: "key.fill")
 					}
 				}
 				SecureField(_saved
@@ -69,7 +69,7 @@ struct GitHubTokenView: View {
 				Button {
 					_openURL(GitHubTokenStore.createTokenURL)
 				} label: {
-					Label(.localized("Create Token on GitHub"),
+					Label(String.localized("Create Token on GitHub"),
 						  systemImage: "arrow.up.right.square")
 				}
 			} footer: {
