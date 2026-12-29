@@ -19,7 +19,7 @@ struct OnDevicePairingSection: View {
 			case .waiting:
 				HStack(spacing: 12) {
 					ProgressView()
-					Text(.localized("Waiting for Settings"))
+					Text(verbatim: .localized("Waiting for Settings"))
 				}
 				_cancelButton
 			case .pin(let pin):
@@ -32,7 +32,7 @@ struct OnDevicePairingSection: View {
 			default:
 				if hasPairingFile {
 					Label {
-						Text(.localized("Paired"))
+						Text(verbatim: .localized("Paired"))
 					} icon: {
 						Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
 					}
@@ -46,18 +46,18 @@ struct OnDevicePairingSection: View {
 				}
 			}
 		} header: {
-			Text(.localized("On-Device Pairing"))
+			Text(verbatim: .localized("On-Device Pairing"))
 		} footer: {
 			switch _pairing.state {
 			case .failed(let message):
 				Text(message)
 			case .pin:
-				Text(.localized("Enter this PIN in Settings."))
+				Text(verbatim: .localized("Enter this PIN in Settings."))
 			case .waiting:
-				Text(.localized("Open Settings › Privacy & Security › Developer Mode and tap Pair with WasmSign."))
+				Text(verbatim: .localized("Open Settings › Privacy & Security › Developer Mode and tap Pair with WasmSign."))
 			default:
 				if !hasPairingFile {
-					Text(.localized("Needs Developer Mode. Pairs this device without a computer."))
+					Text(verbatim: .localized("Needs Developer Mode. Pairs this device without a computer."))
 				}
 			}
 		}
@@ -67,7 +67,7 @@ struct OnDevicePairingSection: View {
 				hasPairingFile = false
 			}
 		} message: {
-			Text(.localized("You'll need to pair again to install with idevice."))
+			Text(verbatim: .localized("You'll need to pair again to install with idevice."))
 		}
 		.onChange(of: _pairing.state) { _, state in
 			if state == .paired { hasPairingFile = true }

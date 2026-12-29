@@ -51,7 +51,7 @@ struct TunnelView: View {
 				Toggle(isOn: $_serverOnMobileData) {
 					Label {
 						HStack(spacing: 8) {
-							Text(.localized("Use Server on Mobile Data"))
+							Text(verbatim: .localized("Use Server on Mobile Data"))
 							NewTag(setting: "serverOnMobileData")
 						}
 					} icon: {
@@ -61,7 +61,7 @@ struct TunnelView: View {
 				.settingsAnchor(.localized("Use Server on Mobile Data"))
 			} footer: {
 				if _connection != .direct {
-					Text(.localized("iOS only allows IDevice installs on Wi-Fi."))
+					Text(verbatim: .localized("iOS only allows IDevice installs on Wi-Fi."))
 				}
 			}
 
@@ -86,7 +86,7 @@ struct TunnelView: View {
 			} label: {
 				Label {
 					HStack(spacing: 8) {
-						Text(.localized("Connect With"))
+						Text(verbatim: .localized("Connect With"))
 						NewTag(setting: "connection")
 					}
 				} icon: {
@@ -96,7 +96,7 @@ struct TunnelView: View {
 			.settingsAnchor(.localized("Connect With"))
 		} footer: {
 			if _connection == .direct {
-				Text(.localized("Works on Wi-Fi or Personal Hotspot."))
+				Text(verbatim: .localized("Works on Wi-Fi or Personal Hotspot."))
 			}
 		}
 	}
@@ -105,7 +105,7 @@ struct TunnelView: View {
 		Section {
 			if _isPaired {
 				Label {
-					Text(.localized("Paired"))
+					Text(verbatim: .localized("Paired"))
 				} icon: {
 					Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
 				}
@@ -125,7 +125,7 @@ struct TunnelView: View {
 			if #unavailable(iOS 17.4) { _restartButton }
 		} footer: {
 			if !_isPaired, _connection == .direct {
-				Text(.localized("Needs a lockdown pairing file made on a computer."))
+				Text(verbatim: .localized("Needs a lockdown pairing file made on a computer."))
 			}
 		}
 	}
@@ -225,9 +225,9 @@ struct TunnelView: View {
 	private func _tunnelInfo() -> some View {
 		HStack {
 			VStack(alignment: .leading, spacing: 6) {
-				Text(.localized("Heartbeat"))
+				Text(verbatim: .localized("Heartbeat"))
 					.font(.wasm(.headline))
-				Text(.localized("The heartbeat is activated in the background, it will restart when the app is re-opened or prompted. If the status below is pulsing, that means its healthy."))
+				Text(verbatim: .localized("The heartbeat is activated in the background, it will restart when the app is re-opened or prompted. If the status below is pulsing, that means its healthy."))
 					.font(.wasm(.subheadline))
 					.foregroundStyle(.secondary)
 			}

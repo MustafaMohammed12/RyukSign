@@ -28,7 +28,7 @@ struct TunnelAdvancedView: View {
 					Button(.localized("Reset")) { _address = HeartbeatManager.defaultIPAddress }
 				}
 			} footer: {
-				Text(.localized("Only change this if it clashes with your network. LocalDevVPN needs the same peer address."))
+				Text(verbatim: .localized("Only change this if it clashes with your network. LocalDevVPN needs the same peer address."))
 			}
 
 			if _tunnel.status != .invalid {

@@ -12,7 +12,7 @@ struct TunnelHeaderView: View {
 	
 	var body: some View {
 		HStack {
-			Text(.localized("Status"))
+			Text(verbatim: .localized("Status"))
 			Spacer()
 			TunnelPulseRing(lastHeartbeat: $lastHeartbeatTime)
 		}
