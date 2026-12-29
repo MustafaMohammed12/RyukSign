@@ -140,7 +140,7 @@ struct BatchProgressView: View {
 	private var _detail: String {
 		guard runner.isFinished else {
 			return runner.items.indices.contains(runner.currentIndex)
-				? (runner.items[runner.currentIndex].installable.name ?? .localized("Unknown"))
+				? (runner.items[runner.currentIndex].installable.name ?? String.localized("Unknown"))
 				: ""
 		}
 
@@ -164,7 +164,7 @@ struct BatchProgressView: View {
 			FRAppIconView(app: item.installable, size: 44)
 
 			VStack(alignment: .leading, spacing: 4) {
-				Text(item.installable.name ?? .localized("Unknown"))
+				Text(verbatim: item.installable.name ?? String.localized("Unknown"))
 					.font(.wasm(.headline))
 					.lineLimit(1)
 
@@ -209,7 +209,7 @@ struct BatchProgressView: View {
 	private func _subtitle(for item: BatchItem) -> String {
 		switch item.state {
 		case .queued: .localized("Queued")
-		case .working: runner.phase == .signing ? .localized("Signing") : .localized("Installing")
+		case .working: runner.phase == .signing ? String.localized("Signing") : String.localized("Installing")
 		case .signed: .localized("Signed")
 		case .alreadySigned: .localized("Already Signed")
 		case .installed: .localized("Installed")
