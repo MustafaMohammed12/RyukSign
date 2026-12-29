@@ -30,13 +30,13 @@ struct IgnoredUpdatesView: View {
 				}
 			}
 		}
-		.navigationTitle(.localized("Ignored Updates"))
+		.navigationTitle(String.localized("Ignored Updates"))
 		.navigationBarTitleDisplayMode(.inline)
 		.searchable(text: $_search, placement: .navigationBarDrawer(displayMode: .always))
 		.toolbar {
 			if !_manager.bundleIDs.isEmpty {
 				ToolbarItem(placement: .topBarTrailing) {
-					Button(.localized("Resume All"), role: .destructive) {
+					Button(String.localized("Resume All"), role: .destructive) {
 						_resumeAll()
 					}
 				}
@@ -62,7 +62,7 @@ struct IgnoredUpdatesView: View {
 			Button {
 				_manager.resume(bundleID)
 			} label: {
-				Label(.localized("Resume Updates"), systemImage: "bell")
+				Label(String.localized("Resume Updates"), systemImage: "bell")
 			}
 			.tint(.accentColor)
 		}

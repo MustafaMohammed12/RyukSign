@@ -131,7 +131,7 @@ struct AllVersionsView: View {
 	private func _badge(_ release: SelfUpdateRelease) -> some View {
 		switch release.change {
 		case .reinstall:
-			Label(.localized("Installed"), systemImage: "checkmark.circle.fill")
+			Label(String.localized("Installed"), systemImage: "checkmark.circle.fill")
 				.labelStyle(.titleAndIcon)
 				.font(.wasm(.caption).bold())
 				.foregroundStyle(Color.accentColor)

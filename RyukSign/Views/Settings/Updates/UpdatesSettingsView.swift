@@ -26,7 +26,7 @@ struct UpdatesSettingsView: View {
 			if !_manager.ignoredVersions.isEmpty { _ignoredSection }
 			Section {
 				NavigationLink(destination: AllVersionsView()) {
-					Label(.localized("All Versions"), systemImage: "square.stack.3d.up")
+					Label(String.localized("All Versions"), systemImage: "square.stack.3d.up")
 				}
 				.settingsAnchor(.localized("All Versions"))
 			}
@@ -51,7 +51,7 @@ struct UpdatesSettingsView: View {
 					Label(String.localized("Update available: %@", arguments: available.version), systemImage: "arrow.up.circle.fill")
 						.foregroundStyle(Color.accentColor)
 					Spacer()
-					Button(.localized("View")) { _selected = available }
+					Button(String.localized("View")) { _selected = available }
 						.font(.wasm(.subheadline).bold())
 				}
 			} else if let latest = _manager.latest {
@@ -94,7 +94,7 @@ struct UpdatesSettingsView: View {
 				Toggle(.localized("Automatic Update Checks"), isOn: $_autoCheck)
 					.settingsAnchor(.localized("Automatic Update Checks"))
 				HStack(spacing: 6) {
-					Label(.localized("WasmSign closes itself after you tap Install, so the update applies."), systemImage: "power")
+					Label(String.localized("WasmSign closes itself after you tap Install, so the update applies."), systemImage: "power")
 						.font(.wasm(.footnote))
 						.foregroundStyle(.secondary)
 					NewTag(setting: "selfUpdate.closeOnInstall")
@@ -126,7 +126,7 @@ struct UpdatesSettingsView: View {
 						LocalDevVPNRows()
 					}
 					if !_manager.hasPairing {
-						Label(.localized("IDevice updates need a pairing file. Set it up in Installation settings; without it the signed update stays ready in the Library."), systemImage: "exclamationmark.triangle.fill")
+						Label(String.localized("IDevice updates need a pairing file. Set it up in Installation settings; without it the signed update stays ready in the Library."), systemImage: "exclamationmark.triangle.fill")
 							.font(.wasm(.footnote))
 							.foregroundStyle(.secondary)
 					}
@@ -147,7 +147,7 @@ struct UpdatesSettingsView: View {
 				HStack {
 					Text(version)
 					Spacer()
-					Button(.localized("Resume")) { _manager.unignore(version) }
+					Button(String.localized("Resume")) { _manager.unignore(version) }
 						.font(.wasm(.subheadline))
 				}
 			}

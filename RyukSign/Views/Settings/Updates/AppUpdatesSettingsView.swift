@@ -86,13 +86,13 @@ struct AppUpdatesSettingsView: View {
 					Toggle(.localized("Background Notifications"), isOn: $_notifyBackground)
 						.settingsAnchor(.localized("Background Notifications"))
 					if _notifyStatus == .denied {
-						Button(.localized("Allow Notifications in Settings")) {
+						Button(String.localized("Allow Notifications in Settings")) {
 							if let url = URL(string: UIApplication.openSettingsURLString) {
 								UIApplication.shared.open(url)
 							}
 						}
 					}
-					Button(.localized("Check Now")) {
+					Button(String.localized("Check Now")) {
 						Task { await UpdateNotifications.check() }
 					}
 				}
