@@ -33,6 +33,11 @@ final class SourcesViewModel: ObservableObject {
 	private var currentFetchTask: Task<Void, Never>?
 	/// Source URLs of the last completed load; skips re-fetching an identical set.
 	private var lastLoadedKey: Set<String>?
+	/// When the last load finished: duplicate triggers
+	/// (init + onAppear + scenePhase, tab appears) inside a
+	/// short window skip instead of re-running the whole
+	/// pass; after it, the stale filter decides per source.
+	private var lastLoadFinishedAt: Date?
 	private var backgroundTaskManager: BackgroundTaskManager?
 
 	private func key(for sources: [AltSource]) -> Set<String> {
@@ -82,7 +87,8 @@ final class SourcesViewModel: ObservableObject {
 	/// after a partial load fills the gaps instead of no-oping.
 	@MainActor
 	func preloadCachedSources(_ sourcesArray: [AltSource]) async {
-		guard SourceCache.isEnabled else { return }
+		// Cache-first, always: sources paint from their last
+		// catalog directly, no setting can turn that off.
 		// Skip sources already published: re-decoding their
 		// catalogs on every call was pure launch latency.
 		let loadedURLs = Set(sources.compactMap { pair -> String? in
@@ -158,17 +164,22 @@ final class SourcesViewModel: ObservableObject {
 
 	@MainActor
 	func reload(_ changed: [AltSource]) async {
-		for url in changed.compactMap(\.sourceURL) {
-			SourceCache.remove(for: RyukSignAPI.catalogURL(for: url))
-		}
-		await refreshStale(Storage.shared.getSources())
+		// Never wipe the changed sources' catalogs: the old
+		// copy stays published (and on disk) until the fresh
+		// one lands, so the source never opens empty/slow —
+		// and survives a failed refresh untouched.
+		let forced = Set(changed.compactMap { source in
+			source.sourceURL.map { RyukSignAPI.catalogURL(for: $0).absoluteString }
+		})
+		await fetchSources(Storage.shared.getSources(), forceURLs: forced)
 	}
 
 	@MainActor
 	func refreshStale(_ sources: [AltSource]) async {
-		if currentFetchTask == nil {
-			lastLoadedKey = nil
-		}
+		// No key invalidation: that made every foreground
+		// re-run a full second pass right after the load it
+		// had just waited for. fetchSources' window + the
+		// per-source stale filter decide what really fetches.
 		await fetchSources(sources)
 	}
 
@@ -179,7 +190,7 @@ final class SourcesViewModel: ObservableObject {
 	}
 
 	@MainActor
-	func fetchSources(_ sourcesArray: [AltSource], refresh: Bool = false, batchSize: Int = 4) async {
+	func fetchSources(_ sourcesArray: [AltSource], refresh: Bool = false, batchSize: Int = 4, forceURLs: Set<String> = []) async {
 		let newKey = key(for: sourcesArray)
 
 		// Coalesce: wait out any in-flight load. The task self-clears in its own
@@ -193,20 +204,24 @@ final class SourcesViewModel: ObservableObject {
 		// a launch that raced Core Data / a failed fetch used to
 		// mark the set loaded while Home stayed empty until the
 		// user pulled to refresh.
-		if !refresh, newKey == lastLoadedKey, _isComplete(sourcesArray) {
+		let window: TimeInterval = SourceCache.refresh == .always ? 15 : 90
+		if !refresh, forceURLs.isEmpty, newKey == lastLoadedKey,
+		   _isComplete(sourcesArray),
+		   let finished = lastLoadFinishedAt,
+		   Date().timeIntervalSince(finished) < window {
 			return
 		}
 
 		let task = Task {
 			defer { self.currentFetchTask = nil }
-			await self._performFetch(sourcesArray, key: newKey, force: refresh, batchSize: batchSize)
+			await self._performFetch(sourcesArray, key: newKey, force: refresh, batchSize: batchSize, forceURLs: forceURLs)
 		}
 		currentFetchTask = task
 		await task.value
 	}
 
 	@MainActor
-	private func _performFetch(_ sourcesArray: [AltSource], key: Set<String>, force: Bool, batchSize: Int) async {
+	private func _performFetch(_ sourcesArray: [AltSource], key: Set<String>, force: Bool, batchSize: Int, forceURLs: Set<String> = []) async {
 		isFinished = false
 
 		if backgroundTaskManager == nil, UIApplication.shared.applicationState != .background {
@@ -220,6 +235,7 @@ final class SourcesViewModel: ObservableObject {
 
 		defer {
 			lastLoadedKey = key
+			lastLoadFinishedAt = Date()
 			isFinished = true
 			backgroundTaskManager?.stop()
 			backgroundTaskManager = nil
@@ -269,7 +285,9 @@ final class SourcesViewModel: ObservableObject {
 			lastPublish = now
 		}
 
-		let cacheEnabled = SourceCache.isEnabled
+		// Direct cache link: current catalogs are protected
+		// from pruning and always read/stored, every load.
+		SourceCache.protect(items.map(\.url))
 
 		// Seed by URL: the already-loaded copy may be keyed by a
 		// different AltSource instance (Storage vs FetchRequest),
@@ -285,7 +303,7 @@ final class SourcesViewModel: ObservableObject {
 			working[item.source] = loadedByURL[item.source.sourceURL?.absoluteString ?? ""]
 		}
 
-		if cacheEnabled {
+		do {
 			// Sources preloadCachedSources already decoded only
 			// need their cache date for the staleness decision —
 			// stat, no second multi-megabyte decode of the same
@@ -337,7 +355,7 @@ final class SourcesViewModel: ObservableObject {
 		if working.count != sources.count { needsPublish = true }
 		publishIfNeeded(force: true)
 
-		if cacheEnabled {
+		do {
 			items = items.filter { item in
 				// Missing or empty catalogs always fetch, even
 				// inside the freshness window / manual mode:
@@ -345,6 +363,7 @@ final class SourcesViewModel: ObservableObject {
 				// left Home blank until pull-to-refresh.
 				let loaded = working[item.source]
 				return force
+					|| forceURLs.contains(item.url.absoluteString)
 					|| loaded == nil
 					|| loaded?.apps.isEmpty == true
 					|| (item.cachedAt.map(SourceCache.isStale) ?? true)
@@ -379,7 +398,7 @@ final class SourcesViewModel: ObservableObject {
 					(index, await Self._fetchCatalog(
 						service: service, url: url, headers: headers,
 						isPremium: isPremium,
-						cacheURL: cacheEnabled ? url : nil,
+						cacheURL: url,
 						hasUsableCache: hasUsableCache
 					))
 				}
@@ -397,7 +416,7 @@ final class SourcesViewModel: ObservableObject {
 						(index, await Self._fetchCatalog(
 							service: service, url: url, headers: headers,
 							isPremium: isPremium,
-							cacheURL: cacheEnabled ? url : nil,
+							cacheURL: url,
 							hasUsableCache: hasUsableCache
 						))
 					}
@@ -444,7 +463,13 @@ final class SourcesViewModel: ObservableObject {
 				// also serves as the fallback when a later
 				// fetch fails or is rate-limited.
 				if let cacheURL {
-					SourceCache.store(fetched.data, for: cacheURL)
+					// Persist behind the publish: hashing +
+					// writing megabytes must not delay the
+					// catalog appearing on screen.
+					let data = fetched.data
+					Task.detached(priority: .utility) {
+						SourceCache.store(data, for: cacheURL)
+					}
 				}
 				return fetched.repository
 			} catch {
@@ -467,12 +492,16 @@ final class SourcesViewModel: ObservableObject {
 				lastModified: validators?.lastModified,
 				onResponseData: { data, etag, lastModified in
 					if let cacheURL {
-						SourceCache.store(data, for: cacheURL, etag: etag, lastModified: lastModified)
+						Task.detached(priority: .utility) {
+							SourceCache.store(data, for: cacheURL, etag: etag, lastModified: lastModified)
+						}
 					}
 				},
 				onNotModified: { etag, lastModified in
 					if let cacheURL {
-						SourceCache.touch(for: cacheURL, etag: etag, lastModified: lastModified)
+						Task.detached(priority: .utility) {
+							SourceCache.touch(for: cacheURL, etag: etag, lastModified: lastModified)
+						}
 					}
 				}
 			) { (result: RepositoryDataHandler) in
