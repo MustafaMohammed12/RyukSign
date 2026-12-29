@@ -89,7 +89,7 @@ extension SigningEntitlementsView {
 				VStack(alignment: .leading, spacing: 2) {
 					Text(file.name)
 					Text(file.createdAt, style: .date)
-						.font(.caption)
+						.font(.wasm(.caption))
 						.foregroundStyle(.secondary)
 				}
 			}
