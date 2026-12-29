@@ -52,17 +52,17 @@ struct UpdatesSettingsView: View {
 						.foregroundStyle(Color.accentColor)
 					Spacer()
 					Button(.localized("View")) { _selected = available }
-						.font(.subheadline.bold())
+						.font(.wasm(.subheadline).bold())
 				}
 			} else if let latest = _manager.latest {
 				HStack {
 					VStack(alignment: .leading, spacing: 2) {
 						Text(.localized("Latest Release"))
-						Text(latest.title).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+						Text(latest.title).font(.wasm(.caption)).foregroundStyle(.secondary).lineLimit(1)
 					}
 					Spacer()
 					Button(_actionTitle(latest)) { _selected = latest }
-						.font(.subheadline.bold())
+						.font(.wasm(.subheadline).bold())
 				}
 			}
 			Button {
@@ -95,7 +95,7 @@ struct UpdatesSettingsView: View {
 					.settingsAnchor(.localized("Automatic Update Checks"))
 				HStack(spacing: 6) {
 					Label(.localized("WasmSign closes itself after you tap Install, so the update applies."), systemImage: "power")
-						.font(.footnote)
+						.font(.wasm(.footnote))
 						.foregroundStyle(.secondary)
 					NewTag(setting: "selfUpdate.closeOnInstall")
 				}
@@ -127,7 +127,7 @@ struct UpdatesSettingsView: View {
 					}
 					if !_manager.hasPairing {
 						Label(.localized("IDevice updates need a pairing file. Set it up in Installation settings; without it the signed update stays ready in the Library."), systemImage: "exclamationmark.triangle.fill")
-							.font(.footnote)
+							.font(.wasm(.footnote))
 							.foregroundStyle(.secondary)
 					}
 				} footer: {
@@ -148,7 +148,7 @@ struct UpdatesSettingsView: View {
 					Text(version)
 					Spacer()
 					Button(.localized("Resume")) { _manager.unignore(version) }
-						.font(.subheadline)
+						.font(.wasm(.subheadline))
 				}
 			}
 		}

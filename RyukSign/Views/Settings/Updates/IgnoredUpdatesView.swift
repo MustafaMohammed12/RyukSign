@@ -52,7 +52,7 @@ struct IgnoredUpdatesView: View {
 				.foregroundStyle(.secondary)
 				.frame(width: 22)
 			Text(bundleID)
-				.font(.subheadline)
+				.font(.wasm(.subheadline))
 				.textSelection(.enabled)
 				.lineLimit(1)
 				.truncationMode(.middle)

@@ -101,7 +101,7 @@ struct AllVersionsView: View {
 		HStack(spacing: 12) {
 			VStack(alignment: .leading, spacing: 2) {
 				HStack(spacing: 6) {
-					Text(release.version).font(.body.weight(.medium))
+					Text(release.version).font(.wasm(.body).weight(.medium))
 					if release.id == _manager.latest?.id {
 						_pill(.localized("Latest"), color: .accentColor)
 					}
@@ -111,7 +111,7 @@ struct AllVersionsView: View {
 				}
 				if let date = release.publishedAt {
 					Text(date.formatted(date: .abbreviated, time: .omitted))
-						.font(.caption).foregroundStyle(.secondary)
+						.font(.wasm(.caption)).foregroundStyle(.secondary)
 				}
 			}
 			Spacer()
@@ -121,7 +121,7 @@ struct AllVersionsView: View {
 
 	private func _pill(_ text: String, color: Color) -> some View {
 		Text(text)
-			.font(.caption2.bold())
+			.font(.wasm(.caption2).bold())
 			.foregroundStyle(color)
 			.padding(.horizontal, 5).padding(.vertical, 1)
 			.background(color.opacity(0.15)).clipShape(Capsule())
@@ -133,7 +133,7 @@ struct AllVersionsView: View {
 		case .reinstall:
 			Label(.localized("Installed"), systemImage: "checkmark.circle.fill")
 				.labelStyle(.titleAndIcon)
-				.font(.caption.bold())
+				.font(.wasm(.caption).bold())
 				.foregroundStyle(Color.accentColor)
 		case .update:
 			Image(systemName: "arrow.up.circle.fill").foregroundStyle(Color.accentColor)
