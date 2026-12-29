@@ -24,7 +24,7 @@ struct ConfirmationsView: View {
 
 			Section {
 				Toggle(isOn: $_asksForOne) {
-					Label(.localized("Single Items"), systemImage: "1.circle")
+					Label(String.localized("Single Items"), systemImage: "1.circle")
 				}
 				.settingsAnchor(.localized("Single Items"))
 			} footer: {

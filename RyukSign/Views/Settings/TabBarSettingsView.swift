@@ -22,7 +22,7 @@ struct TabBarSettingsView: View {
 						Text(tab.title).tag(tab)
 					}
 				} label: {
-					Label(.localized("Open On Launch"), systemImage: "house")
+					Label(String.localized("Open On Launch"), systemImage: "house")
 				}
 				.settingsAnchor(.localized("Open On Launch"))
 				.pickerStyle(.menu)
@@ -120,7 +120,7 @@ struct TabBarSettingsView: View {
 			}
 
 			Section {
-				Button(.localized("Reset to Default"), systemImage: "arrow.counterclockwise") {
+				Button(String.localized("Reset to Default"), systemImage: "arrow.counterclockwise") {
 					_profileButtonEnabled = true
 					_longPressHomeSettings = true
 					withAnimation(.smooth, _prefs.reset)

@@ -372,13 +372,13 @@ extension SettingsView {
             _link(.filesCompression)
             _link(.webManager)
             Menu {
-                Button(.localized("Open Documents"), systemImage: "folder") {
+                Button(String.localized("Open Documents"), systemImage: "folder") {
                     UIApplication.open(URL.documentsDirectory.toSharedDocumentsURL()!)
                 }
-                Button(.localized("Open Archives"), systemImage: "archivebox") {
+                Button(String.localized("Open Archives"), systemImage: "archivebox") {
                     UIApplication.open(FileManager.default.archives.toSharedDocumentsURL()!)
                 }
-                Button(.localized("Open Certificates"), systemImage: "checkmark.seal") {
+                Button(String.localized("Open Certificates"), systemImage: "checkmark.seal") {
                     UIApplication.open(FileManager.default.certificates.toSharedDocumentsURL()!)
                 }
             } label: {
