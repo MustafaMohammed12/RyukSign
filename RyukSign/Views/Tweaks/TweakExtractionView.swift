@@ -57,7 +57,7 @@ struct TweakExtractionView: View {
 			Group {
 				if candidates.isEmpty {
 					NBContentUnavailable(
-						.localized("Nothing Found"),
+						String.localized("Nothing Found"),
 						systemImage: "magnifyingglass",
 						description: .localized("No dylibs, frameworks or bundles were found inside.")
 					)
@@ -372,7 +372,7 @@ struct TweakIPAExtractView: View {
 			TweakExtractionView(candidates: candidates, cleanupURL: workDir)
 		case let .failed(message):
 			NBContentUnavailable(
-				.localized("Couldn't Read IPA"),
+				String.localized("Couldn't Read IPA"),
 				systemImage: "exclamationmark.triangle",
 				description: message
 			) {

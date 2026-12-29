@@ -56,7 +56,7 @@ struct TweakFolderView: View {
 				Color.clear.onAppear { dismiss() }	// folder deleted while open
 			} else if manager.tweakCount(inFolder: folderId) == 0 {
 				NBContentUnavailable(
-					.localized("Empty Folder"),
+					String.localized("Empty Folder"),
 					systemImage: "folder",
 					description: .localized("Move tweaks here from the library, or with “Move to Folder”.")
 				)

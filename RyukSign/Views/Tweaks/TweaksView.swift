@@ -394,7 +394,7 @@ extension TweakLibraryList {
 	@ViewBuilder
 	private var _emptyState: some View {
 		NBContentUnavailable(
-			.localized("No Tweaks"),
+			String.localized("No Tweaks"),
 			systemImage: TabEnum.tweaks.icon,
 			description: .localized("Import a .dylib or .deb, or send one over from Web Manager in Settings.")
 		) {

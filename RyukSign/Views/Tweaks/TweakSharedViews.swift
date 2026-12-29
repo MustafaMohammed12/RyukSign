@@ -103,7 +103,7 @@ struct TweakConfigFields: View {
 
 		if config.useCustom {
 			SigningOptionsView.picker(
-				.localized("Injection Path"),
+				String.localized("Injection Path"),
 				systemImage: "doc.badge.gearshape",
 				selection: Binding(
 					get: { config.customPath },
@@ -112,7 +112,7 @@ struct TweakConfigFields: View {
 				values: Options.InjectPath.allCases
 			)
 			SigningOptionsView.picker(
-				.localized("Injection Folder"),
+				String.localized("Injection Folder"),
 				systemImage: "folder.badge.gearshape",
 				selection: Binding(
 					get: { config.customFolder },
