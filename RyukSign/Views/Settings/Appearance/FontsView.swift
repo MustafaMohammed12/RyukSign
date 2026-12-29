@@ -17,8 +17,8 @@ struct FontsView: View {
 	private var _current: AppFont { AppFont(rawValue: _appFontRaw) ?? .rounded }
 
 	var body: some View {
-		NBList(.localized("Fonts")) {
-			NBSection(.localized("Preview")) {
+		NBList(String.localized("Fonts")) {
+			NBSection(String.localized("Preview")) {
 				_preview
 			} footer: {
 				Text(verbatim: .localized("Rounded is the default. The font applies across the whole app right away."))

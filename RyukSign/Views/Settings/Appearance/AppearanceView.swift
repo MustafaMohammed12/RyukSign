@@ -59,9 +59,9 @@ struct AppearanceView: View {
 
 	// MARK: Body
 	var body: some View {
-		NBList(.localized("Appearance")) {
+		NBList(String.localized("Appearance")) {
 			Section {
-				Picker(.localized("Appearance"), selection: $_userIntefacerStyle) {
+				Picker(String.localized("Appearance"), selection: $_userIntefacerStyle) {
 					ForEach(UIUserInterfaceStyle.allCases.sorted(by: { $0.rawValue < $1.rawValue }), id: \.rawValue) { style in
 						Text(style.label).tag(style.rawValue)
 					}
@@ -69,7 +69,7 @@ struct AppearanceView: View {
 				.pickerStyle(.segmented)
 			}
 
-			NBSection(.localized("Font")) {
+			NBSection(String.localized("Font")) {
 				NavigationLink {
 					FontsView()
 				} label: {
@@ -82,12 +82,12 @@ struct AppearanceView: View {
 							.foregroundStyle(.secondary)
 					}
 				}
-				.settingsAnchor(.localized("App Font"))
+				.settingsAnchor(String.localized("App Font"))
 			} footer: {
 				Text(verbatim: .localized("Rounded is the default. The font applies across the whole app right away."))
 			}
 
-			NBSection(.localized("Home")) {
+			NBSection(String.localized("Home")) {
 				Picker(selection: $_heroStyleRaw) {
 					ForEach(WasmHeroStyle.allCases, id: \.rawValue) { style in
 						Text(style.title).tag(style.rawValue)
@@ -99,7 +99,7 @@ struct AppearanceView: View {
 					}
 				}
 				.pickerStyle(.segmented)
-				.settingsAnchor(.localized("Hero Style"))
+				.settingsAnchor(String.localized("Hero Style"))
 
 				Picker(selection: $_heroArtworkStyleRaw) {
 					ForEach(WasmHeroArtworkStyle.allCases, id: \.rawValue) { style in
@@ -112,7 +112,7 @@ struct AppearanceView: View {
 					}
 				}
 				.pickerStyle(.segmented)
-				.settingsAnchor(.localized("Full Hero"))
+				.settingsAnchor(String.localized("Full Hero"))
 
 				HStack(spacing: 12) {
 					if let image = _bgPreview {
@@ -153,14 +153,14 @@ struct AppearanceView: View {
 				}
 				.animation(.easeInOut(duration: 0.25), value: _bgRevision)
 				.animation(.easeInOut(duration: 0.25), value: _bgBusy)
-				.settingsAnchor(.localized("Custom Background"))
+				.settingsAnchor(String.localized("Custom Background"))
 
 				PhotosPicker(selection: $_bgPickerItem, matching: .images) {
 					Label(String.localized("Choose Photo"), systemImage: "photo")
 				}
 				.disabled(_bgBusy)
 				HStack(spacing: 10) {
-					TextField(.localized("Image link"), text: $_bgLink)
+					TextField(String.localized("Image link"), text: $_bgLink)
 						.keyboardType(.URL)
 						.textContentType(.URL)
 						.autocorrectionDisabled()
@@ -173,7 +173,7 @@ struct AppearanceView: View {
 									path: UserDefaults.standard.string(
 										forKey: WasmBackgroundStore.pathKey) ?? "")
 							} else {
-								Toast.error(.localized("Couldn't load that image"))
+								Toast.error(String.localized("Couldn't load that image"))
 							}
 							_bgBusy = false
 						}
@@ -191,7 +191,7 @@ struct AppearanceView: View {
 				Text(verbatim: .localized("Full Screen runs the hero behind the status bar; Card keeps it in a rounded card. A custom background blends under the hero artwork, so Home always matches the hero."))
 			}
 
-			NBSection(.localized("Theme")) {
+			NBSection(String.localized("Theme")) {
 				AppearanceTintColorView()
 					.listRowInsets(EdgeInsets())
 					.listRowBackground(EmptyView())
@@ -205,7 +205,7 @@ struct AppearanceView: View {
 				)
 			}
 
-			NBSection(.localized("Library")) {
+			NBSection(String.localized("Library")) {
 				Picker(selection: $_libraryRowStyleRaw) {
 					ForEach(LibraryRowStyle.allCases, id: \.rawValue) { style in
 						Text(style.title).tag(style.rawValue)
@@ -217,16 +217,16 @@ struct AppearanceView: View {
 					}
 				}
 				.pickerStyle(.segmented)
-				.settingsAnchor(.localized("Library Rows"))
+				.settingsAnchor(String.localized("Library Rows"))
 
 				_libraryRowPreview
 
 				if #available(iOS 18.0, *) {
-					Toggle(.localized("Dynamic Icons"), isOn: $_shouldChangeIconsBasedOffStyle)
-						.settingsAnchor(.localized("Dynamic Icons"))
+					Toggle(String.localized("Dynamic Icons"), isOn: $_shouldChangeIconsBasedOffStyle)
+						.settingsAnchor(String.localized("Dynamic Icons"))
 					if #available(iOS 18.2, *) {
-						Toggle(.localized("Tinted Icons"), isOn: $_shouldTintIcons)
-							.settingsAnchor(.localized("Tinted Icons"))
+						Toggle(String.localized("Tinted Icons"), isOn: $_shouldTintIcons)
+							.settingsAnchor(String.localized("Tinted Icons"))
 					}
 				}
 			} footer: {
@@ -234,16 +234,16 @@ struct AppearanceView: View {
 			}
 
 			Section {
-				NavigationLink(.localized("Menu Items"), destination: MenuActionsView())
-				.settingsAnchor(.localized("Menu Items"))
+				NavigationLink(String.localized("Menu Items"), destination: MenuActionsView())
+				.settingsAnchor(String.localized("Menu Items"))
 			} footer: {
 				Text(verbatim: .localized("Choose which extra items show when you hold an app or tweak."))
 			}
 
 			if #available(iOS 19.0, *) {
-				NBSection(.localized("Experiments")) {
-					Toggle(.localized("Enable Liquid Glass"), isOn: $_ignoreSolariumLinkedOnCheck)
-						.settingsAnchor(.localized("Enable Liquid Glass"))
+				NBSection(String.localized("Experiments")) {
+					Toggle(String.localized("Enable Liquid Glass"), isOn: $_ignoreSolariumLinkedOnCheck)
+						.settingsAnchor(String.localized("Enable Liquid Glass"))
 				} footer: {
 					Text(verbatim: .localized("This enables liquid glass for this app, this requires a restart of the app to take effect."))
 				}
@@ -264,10 +264,10 @@ struct AppearanceView: View {
 						_bgPreview = WasmBackgroundStore.loadImage(
 							path: UserDefaults.standard.string(
 								forKey: WasmBackgroundStore.pathKey) ?? "")
-						Toast.error(.localized("Couldn't load that image"))
+						Toast.error(String.localized("Couldn't load that image"))
 					}
 				} else {
-					Toast.error(.localized("Couldn't load that image"))
+					Toast.error(String.localized("Couldn't load that image"))
 				}
 				_bgBusy = false
 				_bgPickerItem = nil
