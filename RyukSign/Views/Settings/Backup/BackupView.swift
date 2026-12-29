@@ -21,7 +21,7 @@ struct BackupView: View {
 
 	// MARK: Body
 	var body: some View {
-		NBList(.localized("Backup & Restore")) {
+		NBList(String.localized("Backup & Restore")) {
 			Section {
 				Button {
 					_pendingExport = nil
@@ -29,7 +29,7 @@ struct BackupView: View {
 				} label: {
 					Label(String.localized("Create Backup"), systemImage: "square.and.arrow.up")
 				}
-				.settingsAnchor(.localized("Create Backup"))
+				.settingsAnchor(String.localized("Create Backup"))
 			} footer: {
 				Text(verbatim: .localized("Saves what you pick to one file. Signed and imported apps aren't included."))
 			}
@@ -49,7 +49,7 @@ struct BackupView: View {
 				} label: {
 					Label(String.localized("Restore from Backup"), systemImage: "square.and.arrow.down")
 				}
-				.settingsAnchor(.localized("Restore from Backup"))
+				.settingsAnchor(String.localized("Restore from Backup"))
 			} footer: {
 				Text(verbatim: .localized("Open a backup file, then pick what comes back."))
 			}
@@ -86,8 +86,8 @@ struct BackupView: View {
 				}
 			)
 		}
-		.alert(.localized("Backup Password"), isPresented: $_showRestorePassword) {
-			SecureField(.localized("Password"), text: $_password)
+		.alert(String.localized("Backup Password"), isPresented: $_showRestorePassword) {
+			SecureField(String.localized("Password"), text: $_password)
 			Button(String.localized("Cancel"), role: .cancel) {}
 			Button(String.localized("Continue")) { _openBackup() }
 		} message: {
@@ -130,7 +130,7 @@ struct BackupView: View {
 					components: pending.components
 				)
 				_isWorking = false
-				Toast.success(.localized("Backup created"))
+				Toast.success(String.localized("Backup created"))
 				DocumentPicker.export([url])
 			} catch {
 				_isWorking = false
@@ -148,7 +148,7 @@ struct BackupView: View {
 				let archive = try await BackupManager.shared.open(url, password: password)
 				_isWorking = false
 				guard !archive.contents.isEmpty else {
-					Toast.error(.localized("This backup is empty."))
+					Toast.error(String.localized("This backup is empty."))
 					return
 				}
 				_archive = archive
