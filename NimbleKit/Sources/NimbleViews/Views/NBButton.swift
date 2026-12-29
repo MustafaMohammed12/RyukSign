@@ -29,15 +29,15 @@ public struct NBButton: View {
 		switch _style {
 		case .icon:
 			Image(systemName: _icon)
-				.font(.nbWasm(.caption)).bold()
-				.foregroundStyle(Color.nbAction)
+				.font(.caption).bold()
+				.foregroundStyle(Color.primary)
 				.frame(width: 29, height: 29)
 				.nbGlass(in: Circle())
 			
 		case .text:
 			Text(_title)
-				.font(.nbWasm(.footnote)).bold()
-				.foregroundStyle(Color.nbAction)
+				.font(.footnote).bold()
+				.foregroundStyle(Color.primary)
 				.padding(.horizontal, _horizontalPadding)
 				.frame(height: 29)
 				.nbGlass(in: Capsule())
@@ -51,7 +51,7 @@ public struct NBButton: View {
 /// app's glass buttons, replacing the old grey fill.
 private extension View {
 	func nbGlass<S: Shape>(in shape: S) -> some View {
-		self.background { ZStack { shape.fill(.ultraThinMaterial); shape.fill(Color.nbGlassSurface.opacity(0.55)) } }
-			.overlay(shape.strokeBorder(Color.nbAction.opacity(0.14), lineWidth: 0.7))
+		self.background { ZStack { shape.fill(.ultraThinMaterial); shape.fill(Color.white.opacity(0.55)) } }
+			.overlay(shape.strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.7))
 	}
 }
