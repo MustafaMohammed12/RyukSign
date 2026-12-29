@@ -14,7 +14,7 @@ struct WebManagerView: View {
 
 	// MARK: Body
 	var body: some View {
-		NBList(.localized("Web Manager")) {
+		NBList(String.localized("Web Manager")) {
 			_serverSection
 			if manager.isRunning {
 				_connectSection
@@ -32,14 +32,14 @@ struct WebManagerView: View {
 extension WebManagerView {
 	@ViewBuilder
 	private var _serverSection: some View {
-		NBSection(.localized("Server")) {
+		NBSection(String.localized("Server")) {
 			Toggle(isOn: Binding(
 				get: { manager.isRunning },
 				set: { _ in manager.toggle() }
 			)) {
 				Label(String.localized("Enable Server"), systemImage: "externaldrive.badge.wifi")
 			}
-			.settingsAnchor(.localized("Enable Server"))
+			.settingsAnchor(String.localized("Enable Server"))
 
 			if let error = manager.lastError {
 				Label(error, systemImage: "exclamationmark.triangle")
@@ -59,9 +59,9 @@ extension WebManagerView {
 
 	@ViewBuilder
 	private var _connectSection: some View {
-		NBSection(.localized("Connect")) {
-			_urlRow(.localized("Browser"), value: manager.httpURL, systemImage: "safari")
-			_urlRow(.localized("WebDAV (Finder)"), value: manager.webdavURL, systemImage: "externaldrive.connected.to.line.below")
+		NBSection(String.localized("Connect")) {
+			_urlRow(String.localized("Browser"), value: manager.httpURL, systemImage: "safari")
+			_urlRow(String.localized("WebDAV (Finder)"), value: manager.webdavURL, systemImage: "externaldrive.connected.to.line.below")
 
 			HStack {
 				Spacer()
@@ -86,13 +86,13 @@ extension WebManagerView {
 	private func _urlRow(_ title: String, value: String, systemImage: String) -> some View {
 		RowButton(title, systemImage: systemImage, value: value, accessory: "doc.on.doc") {
 			UIPasteboard.general.string = value
-			Toast.info(.localized("Copied"), systemImage: "doc.on.doc.fill")
+			Toast.info(String.localized("Copied"), systemImage: "doc.on.doc.fill")
 		}
 	}
 
 	@ViewBuilder
 	private var _settingsSection: some View {
-		NBSection(.localized("Settings")) {
+		NBSection(String.localized("Settings")) {
 			HStack {
 				Label(String.localized("Port"), systemImage: "number")
 				Spacer()
@@ -105,7 +105,7 @@ extension WebManagerView {
 				.frame(width: 80)
 				.onSubmit { manager.restartIfRunning() }
 			}
-			.settingsAnchor(.localized("Port"))
+			.settingsAnchor(String.localized("Port"))
 
 			Toggle(isOn: Binding(
 				get: { manager.requireAuth },
@@ -113,13 +113,13 @@ extension WebManagerView {
 			)) {
 				Label(String.localized("Require Password"), systemImage: "lock")
 			}
-			.settingsAnchor(.localized("Require Password"))
+			.settingsAnchor(String.localized("Require Password"))
 
 			if manager.requireAuth {
 				HStack {
 					Label(String.localized("Username"), systemImage: "person")
 					Spacer()
-					TextField(.localized("Username"), text: Binding(
+					TextField(String.localized("Username"), text: Binding(
 						get: { manager.username },
 						set: { manager.username = $0 }
 					))
@@ -131,7 +131,7 @@ extension WebManagerView {
 				HStack {
 					Label(String.localized("Password"), systemImage: "key")
 					Spacer()
-					SecureField(.localized("Password"), text: Binding(
+					SecureField(String.localized("Password"), text: Binding(
 						get: { manager.password },
 						set: { manager.password = $0 }
 					))
@@ -149,14 +149,14 @@ extension WebManagerView {
 			Text(verbatim: .localized("Changing the port or password restarts the server. Traffic is sent over your local network unencrypted, so only run this on a network you trust."))
 		}
 
-		NBSection(.localized("Background")) {
+		NBSection(String.localized("Background")) {
 			Toggle(isOn: Binding(
 				get: { manager.keepAlive },
 				set: { manager.keepAlive = $0 }
 			)) {
 				Label(String.localized("Keep Alive"), systemImage: "bolt.badge.clock")
 			}
-			.settingsAnchor(.localized("Keep Alive"))
+			.settingsAnchor(String.localized("Keep Alive"))
 		} footer: {
 			Text(verbatim: .localized("Keeps the server up in the background with silent audio. It stops after 15 minutes without use, and starts again when you come back."))
 		}
@@ -165,7 +165,7 @@ extension WebManagerView {
 	@ViewBuilder
 	private var _recentSection: some View {
 		if !manager.recentUploads.isEmpty {
-			NBSection(.localized("Recent Uploads"), secondary: "\(manager.recentUploads.count)") {
+			NBSection(String.localized("Recent Uploads"), secondary: "\(manager.recentUploads.count)") {
 				ForEach(manager.recentUploads, id: \.self) { name in
 					Label(name, systemImage: _icon(for: name))
 						.lineLimit(1)
