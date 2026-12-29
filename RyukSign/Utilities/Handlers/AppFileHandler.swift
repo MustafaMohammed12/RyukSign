@@ -247,8 +247,8 @@ struct ImportError: LocalizedError {
 		var lines: [String] = [
 			reason,
 			"",
-			.localized("File: %@", arguments: fileName),
-			.localized("Step: %@", arguments: String.localized(step.rawValue)),
+			String.localized("File: %@", arguments: fileName),
+			String.localized("Step: %@", arguments: String.localized(step.rawValue)),
 		]
 		if let underlying = underlying {
 			lines.append(String.localized("Detail: %@ (%lld)", arguments: underlying.domain, underlying.code))

@@ -171,7 +171,7 @@ enum TweakAnalyzer {
 	private static func _analyzeAppex(at url: URL) -> TweakAnalysis {
 		var summary = String.localized("App extension.")
 		var notes: [String] = [
-			.localized("Placed in PlugIns/ and re-signed as an extension of the host app (its bundle id becomes a child of the app's)."),
+			String.localized("Placed in PlugIns/ and re-signed as an extension of the host app (its bundle id becomes a child of the app's)."),
 		]
 
 		if
