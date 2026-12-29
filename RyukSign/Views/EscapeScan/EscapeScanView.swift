@@ -149,7 +149,7 @@ struct EscapeScanView: View {
 		Section {
 			Label {
 				VStack(alignment: .leading, spacing: 2) {
-					Text(verbatim: report.isClean ? .localized("No escape code found") : .localized("Contains code that can be used for sandbox escapes"))
+					Text(verbatim: report.isClean ? String.localized("No escape code found") : String.localized("Contains code that can be used for sandbox escapes"))
 						.font(.wasm(.headline))
 					Text(verbatim: .localized("Scanned %lld binaries", arguments: report.scanned))
 						.font(.wasm(.subheadline))

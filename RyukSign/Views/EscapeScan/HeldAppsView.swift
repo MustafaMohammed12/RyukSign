@@ -51,10 +51,10 @@ struct HeldAppsView: View {
 			FRAppIconView(app: app, size: 44)
 
 			VStack(alignment: .leading, spacing: 4) {
-				Text(app.name ?? .localized("Unknown"))
+				Text(verbatim: app.name ?? String.localized("Unknown"))
 					.font(.wasm(.headline))
 					.lineLimit(1)
-				Text(isSigning ? .localized("Signing") : .localized("Needs review"))
+				Text(verbatim: isSigning ? String.localized("Signing") : String.localized("Needs review"))
 					.font(.wasm(.subheadline))
 					.foregroundStyle(isSigning ? AnyShapeStyle(.secondary) : AnyShapeStyle(.orange))
 			}
@@ -85,7 +85,7 @@ struct HeldAppsPill: View {
 			if !_held.isPresented, let first = pending.first, let app = Storage.shared.app(withUuid: first.id) {
 				StatusPill(
 					app: app,
-					title: pending.count == 1 ? app.name ?? .localized("App") : .localized("%lld Apps", arguments: pending.count),
+					title: pending.count == 1 ? app.name ?? String.localized("App") : String.localized("%lld Apps", arguments: pending.count),
 					subtitle: .localized("Needs review"),
 					tint: .orange
 				) { _held.isPresented = true }
