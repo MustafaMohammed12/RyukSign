@@ -30,7 +30,7 @@ struct LibraryInfoView: View {
 
 				Section {
 					_linksSection(for: app)
-					Button(.localized("Open in Files"), systemImage: "folder") {
+					Button(String.localized("Open in Files"), systemImage: "folder") {
 						UIApplication.open(Storage.shared.getUuidDirectory(for: app)!.toSharedDocumentsURL()!)
 					}
 				}
