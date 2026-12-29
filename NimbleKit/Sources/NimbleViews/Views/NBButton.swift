@@ -49,24 +49,9 @@ public struct NBButton: View {
 /// Inverted white/black clear glass for the small
 /// toolbar-style buttons — same ground + edge as the
 /// app's glass buttons, replacing the old grey fill.
-@MainActor
 private extension View {
-	@ViewBuilder
 	func nbGlass<S: Shape>(in shape: S) -> some View {
-		if #available(iOS 26.0, *) {
-			self
-				.background(Color.nbGlassSurface.opacity(0.55), in: shape)
-				.glassEffect(.clear.interactive(), in: shape)
-				.overlay(shape.strokeBorder(Color.nbAction.opacity(0.14), lineWidth: 0.7))
-		} else {
-			self
-				.background {
-					ZStack {
-						shape.fill(.ultraThinMaterial)
-						shape.fill(Color.nbGlassSurface.opacity(0.55))
-					}
-				}
-				.overlay(shape.strokeBorder(Color.nbAction.opacity(0.14), lineWidth: 0.7))
-		}
+		self.background { ZStack { shape.fill(.ultraThinMaterial); shape.fill(Color.nbGlassSurface.opacity(0.55)) } }
+			.overlay(shape.strokeBorder(Color.nbAction.opacity(0.14), lineWidth: 0.7))
 	}
 }
