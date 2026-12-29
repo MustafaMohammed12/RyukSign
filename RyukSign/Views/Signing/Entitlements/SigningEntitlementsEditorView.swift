@@ -117,9 +117,9 @@ struct SigningEntitlementsEditorView: View {
 			}
 			Button(String.localized("Cancel"), role: .cancel) {}
 		} message: {
-			Text(_detailMatch == .missing
-				? .localized("Not granted by the selected certificate's provisioning profile")
-				: .localized("Value differs from the selected certificate's provisioning profile"))
+			Text(verbatim: _detailMatch == .missing
+				? String.localized("Not granted by the selected certificate's provisioning profile")
+				: String.localized("Value differs from the selected certificate's provisioning profile"))
 		}
 		.onAppear(perform: _load)
 	}
