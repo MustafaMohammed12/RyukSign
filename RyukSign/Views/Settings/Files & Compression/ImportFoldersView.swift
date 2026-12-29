@@ -69,7 +69,7 @@ private struct ImportFolderCellView: View {
 
 	// MARK: Body
 	var body: some View {
-		RowButton(folder.title, systemImage: folder.icon, value: name ?? .localized("Last Used"), action: onSelect)
+		RowButton(folder.title, systemImage: folder.icon, value: name ?? String.localized("Last Used"), action: onSelect)
 		.swipeActions(edge: .trailing) {
 			if name != nil {
 				Button(role: .destructive, action: onClear) {
