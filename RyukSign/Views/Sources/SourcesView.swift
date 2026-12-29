@@ -310,8 +310,8 @@ struct SourcesView: View {
 			_collectionItem(
 				String.localized("Favorite Apps"),
 				subtitle: _collections.favoriteScope == nil
-					? .localized("From all sources")
-					: .localized("From %lld sources", arguments: _collections.favoriteSources(_sources).count),
+					? String.localized("From all sources")
+					: String.localized("From %lld sources", arguments: _collections.favoriteSources(_sources).count),
 				count: _favorites.count
 			) {
 				_collection = .favorites

@@ -653,7 +653,7 @@ struct SearchTabView: View {
 							.lineLimit(1)
 						Text(sourceCount > 1
 							? String(format: .localized("Best Match · %d sources"), sourceCount)
-							: .localized("Best Match"))
+							: String.localized("Best Match"))
 							.font(.wasm(.caption).weight(.semibold))
 							.foregroundStyle(.teal)
 					}

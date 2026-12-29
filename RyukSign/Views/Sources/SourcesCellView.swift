@@ -193,7 +193,7 @@ extension ASRepository {
 
 	static func countTitle(_ count: Int) -> String {
 		count < 1000
-			? .localized("%lld Apps", arguments: count)
-			: .localized("%@ Apps", arguments: count.formatted(.number.notation(.compactName)))
+			? String.localized("%lld Apps", arguments: count)
+			: String.localized("%@ Apps", arguments: count.formatted(.number.notation(.compactName)))
 	}
 }
