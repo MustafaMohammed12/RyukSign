@@ -832,9 +832,9 @@ struct TelegramChannelsShelf: View {
 		@ViewBuilder content: () -> Label
 	) -> some View {
 		if let chat, let onOpenChannel {
-			Button { onOpenChannel(chat) } label: content
+			Button { onOpenChannel(chat) } label: { content() }
 		} else if chat == nil, let onSeeAll {
-			Button { onSeeAll() } label: content
+			Button { onSeeAll() } label: { content() }
 		} else {
 			NavigationLink {
 				if let chat {
@@ -842,7 +842,7 @@ struct TelegramChannelsShelf: View {
 				} else {
 					TelegramFilesView()
 				}
-			} label: content
+			} label: { content() }
 		}
 	}
 
