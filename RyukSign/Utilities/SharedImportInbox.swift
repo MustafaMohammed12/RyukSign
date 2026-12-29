@@ -118,7 +118,7 @@ enum SharedImportInbox {
                 systemImage: "square.and.arrow.down.fill"
             )
         } else if tweaks > 0 {
-            Toast.success(.localized("Added to Tweak Manager"), systemImage: "wrench.and.screwdriver.fill")
+            Toast.success(String.localized("Added to Tweak Manager"), systemImage: "wrench.and.screwdriver.fill")
         }
     }
 }

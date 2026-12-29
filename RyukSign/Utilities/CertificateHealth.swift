@@ -131,11 +131,11 @@ struct CertificateHealthView: View {
 						}
 					}
 					Section {
-						LabeledContent(.localized("Expires"), value: result.expiryText)
+						LabeledContent(String.localized("Expires"), value: result.expiryText)
 						if let days = result.daysLeft {
-							LabeledContent(.localized("Days Left"), value: "\(max(0, days))")
+							LabeledContent(String.localized("Days Left"), value: "\(max(0, days))")
 						}
-						LabeledContent(.localized("Revocation (OCSP)"), value: result.revokedText)
+						LabeledContent(String.localized("Revocation (OCSP)"), value: result.revokedText)
 							.foregroundStyle(result.isRevoked ? .red : .primary)
 					} header: { Text(verbatim: .localized("Validity")) }
 					Section {

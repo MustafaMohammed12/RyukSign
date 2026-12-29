@@ -113,7 +113,7 @@ enum FR {
 		Task.detached {
 			let log = SigningLog.shared
 			log.reset()
-			log.info(.localized("Preparing to sign %@", arguments: app.name ?? .localized("app")))
+			log.info(String.localized("Preparing to sign %@", arguments: app.name ?? .localized("app")))
 
 			let keepAlive = BackgroundTaskManager(
 				taskName: "Signing",
@@ -139,7 +139,7 @@ enum FR {
 					throw SigningFileHandlerError.appNotFound
 				}
 
-				log.success(.localized("Signed successfully"))
+				log.success(String.localized("Signed successfully"))
 				await MainActor.run {
 					// Whatever path signed it (manual, auto, batch), the
 					// next update of this app preselects this certificate.
@@ -211,10 +211,10 @@ enum FR {
 		do {
 			let works = try HeartbeatManager.importPairing(Data(contentsOf: url))
 			guard InstallConnection.current == .direct ? works.direct : works.vpn else {
-				return Toast.error(.localized("This pairing file doesn't work with this connection"))
+				return Toast.error(String.localized("This pairing file doesn't work with this connection"))
 			}
 			HeartbeatManager.shared.start(true)
-			Toast.success(.localized("Pairing file imported"))
+			Toast.success(String.localized("Pairing file imported"))
 		} catch {
 			Toast.error(error.localizedDescription)
 		}
@@ -239,7 +239,7 @@ enum FR {
 			let error = NSError(domain: "Feather", code: 0, userInfo: [NSLocalizedDescriptionKey: String.localized("Invalid URL")])
 			if showAlerts {
 				DispatchQueue.main.async {
-					Toast.error(.localized("Invalid URL"), duration: .sticky)
+					Toast.error(String.localized("Invalid URL"), duration: .sticky)
 				}
 			}
 			competion(.failure(error))
@@ -257,7 +257,7 @@ enum FR {
 						let id = data.id ?? url.absoluteString
 						guard !Storage.shared.sourceExists(id) else {
 							let error = NSError(domain: "Feather", code: 1, userInfo: [NSLocalizedDescriptionKey: String.localized("Repository already added.")])
-							if showAlerts { Toast.error(.localized("Repository already added."), duration: .sticky) }
+							if showAlerts { Toast.error(String.localized("Repository already added."), duration: .sticky) }
 							competion(.failure(error)); return
 						}
 						Storage.shared.addSource(url, repository: data, id: id) { _ in
@@ -304,7 +304,7 @@ enum FR {
 					} else {
 						let error = NSError(domain: "Feather", code: 1, userInfo: [NSLocalizedDescriptionKey: String.localized("Repository already added.")])
 						if showAlerts {
-							Toast.error(.localized("Repository already added."), duration: .sticky)
+							Toast.error(String.localized("Repository already added."), duration: .sticky)
 						}
 						competion(.failure(error))
 					}
