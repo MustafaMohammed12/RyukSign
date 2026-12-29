@@ -129,7 +129,7 @@ struct ExtendedTabbarView: View {
                     NavigationStack {
                         if _sources.isEmpty {
                             NoRepositoriesView { _isAddingPresenting = true }
-                                .navigationTitle(.localized("All Repositories"))
+                                .navigationTitle(String.localized("All Repositories"))
                         } else {
                             _sourceApps(Array(_sources))
                         }
@@ -159,7 +159,7 @@ struct ExtendedTabbarView: View {
                         _icon(source.name ?? .localized("Unknown"), iconUrl: source.iconURL)
                     }
                     .swipeActions {
-                        Button(.localized("Delete"), systemImage: "trash", role: Confirmation.deleteSources.swipeRole(forOne: true)) {
+                        Button(String.localized("Delete"), systemImage: "trash", role: Confirmation.deleteSources.swipeRole(forOne: true)) {
                             Confirmation.delete([source])
                         }
                     }
@@ -168,7 +168,7 @@ struct ExtendedTabbarView: View {
                 }
             }
             .sectionActions {
-                Button(.localized("Add Source"), systemImage: "plus") {
+                Button(String.localized("Add Source"), systemImage: "plus") {
                     _isAddingPresenting = true
                 }
             }
