@@ -13,7 +13,6 @@ import NukeUI
 
 // MARK: - SourceAppsDetailView
 struct SourceAppsDetailView: View {
-	@ObservedObject var downloadManager = DownloadManager.shared
 	@ObservedObject private var appNavigationManager = AppNavigationManager.shared
 	@ObservedObject private var _collections = SourceCollections.shared
 	@ObservedObject private var _watchlist = WatchlistManager.shared
@@ -29,6 +28,7 @@ struct SourceAppsDetailView: View {
 	@State private var _moreFromSource: [ASRepository.App] = []
 	@State private var _moreFromDeveloper: [RelatedApp] = []
 	@State private var _watchNotificationsDenied = false
+	@State private var _watchSettingsOff = false
 
 	/// An app from another (or the same) source, for "More by …" rows.
 	struct RelatedApp: Identifiable, Sendable {
@@ -67,21 +67,19 @@ struct SourceAppsDetailView: View {
 		_appStoreBannerURL ?? app.currentScreenshotURLs.first
 	}
 
-	var currentDownload: Download? {
-		downloadManager.getDownload(by: app.currentUniqueId)
-	}
-
 	var source: ASRepository
 	var app: ASRepository.App
 	/// Picks this app instead of downloading it
 	var choice: SourceChoice? = nil
 
     var body: some View {
+		GeometryReader { geometry in
 		ZStack(alignment: .top) {
-		_pageBackground
+		_pageBackground(width: geometry.size.width,
+						height: geometry.size.height)
 		ScrollView {
 			if #available(iOS 18, *) {
-				_header().flexibleHeaderContent()
+				_header(width: geometry.size.width).flexibleHeaderContent()
 			} else {
 				// Fixed-height banner slot (no pop-in when the
 				// artwork lands), same top gradient as iOS 18.
@@ -92,14 +90,16 @@ struct SourceAppsDetailView: View {
 							if let image = state.image {
 								image.resizable()
 									.aspectRatio(contentMode: .fill)
+									.frame(width: geometry.size.width, height: 300)
+									.clipped()
 							}
 						}
+						.processors([.resize(width: 1170)])
 					}
 					LinearGradient(colors: [.black.opacity(0.35), .clear],
 								   startPoint: .top, endPoint: .center)
 				}
-				.frame(maxWidth: .infinity)
-				.frame(height: 300)
+				.frame(width: geometry.size.width, height: 300)
 				.clipped()
 				.mask(
 					LinearGradient(
@@ -121,7 +121,7 @@ struct SourceAppsDetailView: View {
 					_appStoreBannerURL = await banner
 				}
 
-			VStack(alignment: .leading, spacing: 10) {
+			LazyVStack(alignment: .leading, spacing: 10) {
 				HStack(spacing: 10) {
 					if let iconURL = app.iconURL {
 						LazyImage(url: iconURL) { state in
@@ -131,17 +131,18 @@ struct SourceAppsDetailView: View {
 								standardIcon
 							}
 						}
+						.processors([.resize(width: 333)])
 					} else {
 						standardIcon
 					}
 
 					VStack(alignment: .leading, spacing: 2) {
 						Text(app.currentName)
-							.font(.title)
+							.font(.wasm(.title))
 							.fontWeight(.bold)
 							.foregroundColor(.primary)
 						Text(app.currentDescription ?? .localized("An awesome application"))
-							.font(.subheadline)
+							.font(.wasm(.subheadline))
 							.foregroundColor(.secondary)
 
 						Spacer()
@@ -184,8 +185,8 @@ struct SourceAppsDetailView: View {
 										}
 										Image(systemName: "bag")
 									}
-									.font(.headline.bold())
-									.foregroundStyle(Color.primary)
+									.font(.wasm(.headline).bold())
+									.foregroundStyle(Color.wasmAction)
 									.padding(.horizontal, 18)
 									.frame(minHeight: 38)
 									.wasmGlassButton(corner: 14)
@@ -195,8 +196,12 @@ struct SourceAppsDetailView: View {
 						}
 					}
 					.lineLimit(2)
+					.truncationMode(.tail)
+					.fixedSize(horizontal: false, vertical: true)
 					.frame(maxWidth: .infinity, alignment: .leading)
+					.layoutPriority(1)
 				}
+				.frame(maxWidth: .infinity, alignment: .leading)
 
 				Divider()
 				_infoStrip
@@ -264,7 +269,7 @@ struct SourceAppsDetailView: View {
 								Spacer()
 								Image(systemName: "arrow.up.right")
 									.foregroundColor(.secondary)
-									.font(.caption)
+									.font(.wasm(.caption))
 							}
 						}
 						.buttonStyle(.plain)
@@ -277,16 +282,16 @@ struct SourceAppsDetailView: View {
 					NBSection(.localized("Ratings & Reviews")) {
 						HStack(alignment: .firstTextBaseline, spacing: 12) {
 							Text(String(format: "%.1f", rating))
-								.font(.system(size: 56, weight: .bold, design: .rounded))
+								.font(.wasm(size: 56, weight: .bold))
 							VStack(alignment: .leading, spacing: 4) {
 								_stars(rating)
 								if let count = _metadata.ratingCount {
 									Text(String.localized("%@ Ratings", arguments: Self._compactCount(count)))
-										.font(.subheadline)
+										.font(.wasm(.subheadline))
 										.foregroundStyle(.secondary)
 								}
 								Text(.localized("From the App Store listing"))
-									.font(.caption)
+									.font(.wasm(.caption))
 									.foregroundStyle(.secondary)
 							}
 							Spacer()
@@ -370,7 +375,7 @@ struct SourceAppsDetailView: View {
 									Spacer()
 									Image(systemName: "arrow.up.right")
 										.foregroundColor(.secondary)
-										.font(.caption)
+										.font(.wasm(.caption))
 								}
 							}
 							.buttonStyle(.plain)
@@ -392,7 +397,6 @@ struct SourceAppsDetailView: View {
 					Divider()
 				}
 
-				_watchRow
 			}
 			.padding([.horizontal, .bottom])
 			.padding(.top, {
@@ -402,7 +406,10 @@ struct SourceAppsDetailView: View {
 					0
 				}
 			}())
+			.frame(width: geometry.size.width, alignment: .leading)
 		}
+		.frame(width: geometry.size.width)
+		.clipped()
 		.flexibleHeaderScrollView()
 		.scrollContentBackground(.hidden)
 		.shouldSetInset()
@@ -421,6 +428,17 @@ struct SourceAppsDetailView: View {
 		// puts the gesture on the leading edge, so it follows the
 		// layout direction (left edge in LTR, right edge in RTL).
 		.background(InteractivePopEnabler())
+		.frame(width: geometry.size.width,
+			   height: geometry.size.height)
+		}
+		.alert(.localized("Notifications are off for WasmSign — turn them on in iOS Settings to get the alert."),
+			   isPresented: $_watchNotificationsDenied) {
+			Button(.localized("OK"), role: .cancel) {}
+		}
+		.alert(.localized("Update notifications are turned off in Settings, so this watch won't alert you yet."),
+			   isPresented: $_watchSettingsOff) {
+			Button(.localized("OK"), role: .cancel) {}
+		}
 		.fullScreenCover(isPresented: $_isScreenshotPreviewPresented) {
 			let screenshotURLs = _displayScreenshotURLs
 			if !screenshotURLs.isEmpty {
@@ -451,7 +469,7 @@ struct SourceAppsDetailView: View {
 	/// scrims toward black, light mode toward white, so primary
 	/// and secondary text stay readable over any artwork.
 	@ViewBuilder
-	private var _pageBackground: some View {
+	private func _pageBackground(width: CGFloat, height: CGFloat) -> some View {
 		let light = _colorScheme != .dark
 		let tint = app.tintColor ?? Color.indigo
 		ZStack {
@@ -463,8 +481,8 @@ struct SourceAppsDetailView: View {
 				LazyImage(url: url) { state in
 					if let image = state.image {
 						image.resizable().scaledToFill()
-							.frame(maxWidth: .infinity,
-								   maxHeight: .infinity, alignment: .top)
+							.frame(width: width, height: height)
+							.clipped()
 							.transition(.opacity)
 					}
 				}
@@ -486,7 +504,7 @@ struct SourceAppsDetailView: View {
 					   .black.opacity(0.74)],
 				startPoint: .top, endPoint: .bottom)
 		}
-		.frame(maxWidth: .infinity, maxHeight: .infinity)
+		.frame(width: width, height: height)
 		.clipped()
 		.drawingGroup()
 		.ignoresSafeArea()
@@ -511,19 +529,21 @@ struct SourceAppsDetailView: View {
 extension SourceAppsDetailView {
 	@available(iOS 18.0, *)
 	@ViewBuilder
-	private func _header() -> some View {
+	private func _header(width: CGFloat) -> some View {
 		ZStack {
 			if let bannerURL = _bannerURL {
 				LazyImage(url: bannerURL) { state in
 					if let image = state.image {
 						image.resizable()
 							.aspectRatio(contentMode: .fill)
-							.frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+							.frame(width: width)
+							.frame(minHeight: 0, maxHeight: .infinity)
 							.clipped()
 					} else {
 						standardHeader
 					}
 				}
+				.processors([.resize(width: 1170)])
 			} else {
 				standardHeader
 			}
@@ -539,6 +559,8 @@ extension SourceAppsDetailView {
 				endPoint: .center
 			)
 		}
+		.frame(width: width)
+		.clipped()
 		// The banner's bottom edge melts into the page
 		// background (the same artwork, blurred) instead of
 		// ending on a hard line.
@@ -553,54 +575,46 @@ extension SourceAppsDetailView {
 
 	// MARK: Watchlist
 
+	/// Bell in the top glass pill, beside star and share — the
+	/// old "Notify me when this app updates" row at the very
+	/// bottom of the page is gone. Filled bell + green dot =
+	/// watching; tap toggles the same watchlist entry. The two
+	/// warnings the bottom row used to show inline (iOS
+	/// notifications denied / update alerts off in Settings)
+	/// now surface as alerts when the watch is switched on.
 	@ViewBuilder
-	private var _watchRow: some View {
+	private var _watchButton: some View {
 		let watching = _watchlist.isWatching(app, in: source)
-		VStack(alignment: .leading, spacing: 4) {
-			Button {
-				Task {
-					let authorized = await _watchlist.toggle(app, in: source)
-					_watchNotificationsDenied = authorized == false
+		Button {
+			NBHaptic.selection()
+			Task {
+				let authorized = await _watchlist.toggle(app, in: source)
+				if authorized == false {
+					_watchNotificationsDenied = true
+				} else if _watchlist.isWatching(app, in: source),
+						  !UpdateNotifications.isEnabled {
+					_watchSettingsOff = true
 				}
-			} label: {
-				HStack(spacing: 12) {
-					Image(systemName: watching ? "bell.fill" : "bell")
-						.foregroundStyle(Color.accentColor)
-						.frame(width: 36, height: 36)
-						.background(Color.accentColor.opacity(0.15),
-									in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-					VStack(alignment: .leading, spacing: 2) {
-						Text(.localized("Notify me when this app updates"))
-							.font(.headline)
-							.foregroundColor(.primary)
-						Text(watching
-							? .localized("You'll get a notification when a newer version lands.")
-							: .localized("Get a notification when a newer version lands in this source."))
-							.font(.caption)
-							.foregroundStyle(.secondary)
-					}
-					Spacer()
+			}
+		} label: {
+			Image(systemName: watching ? "bell.fill" : "bell")
+				.font(.wasm(.headline))
+				.foregroundStyle(.white)
+				.frame(width: 40, height: 44)
+				.overlay(alignment: .topTrailing) {
 					if watching {
-						Image(systemName: "checkmark.circle.fill")
-							.foregroundStyle(.green)
+						Circle()
+							.fill(.green)
+							.frame(width: 8, height: 8)
+							.offset(x: -6, y: 8)
 					}
 				}
 				.contentShape(Rectangle())
-			}
-			.buttonStyle(.plain)
-
-			if watching && _watchNotificationsDenied {
-				Label(.localized("Notifications are off for WasmSign — turn them on in iOS Settings to get the alert."),
-					  systemImage: "exclamationmark.triangle.fill")
-					.font(.caption)
-					.foregroundStyle(.orange)
-			} else if watching && !UpdateNotifications.isEnabled {
-				Label(.localized("Update notifications are turned off in Settings, so this watch won't alert you yet."),
-					  systemImage: "exclamationmark.triangle.fill")
-					.font(.caption)
-					.foregroundStyle(.orange)
-			}
 		}
+		.accessibilityLabel(.localized("Notify me when this app updates"))
+		.accessibilityValue(watching
+			? .localized("You'll get a notification when a newer version lands.")
+			: .localized("Get a notification when a newer version lands in this source."))
 	}
 
 	// MARK: Minimum iOS / compatibility / languages
@@ -642,7 +656,9 @@ extension SourceAppsDetailView {
 					.foregroundStyle(.secondary)
 			}
 		}
-		.font(.subheadline)
+		.font(.wasm(.subheadline))
+		.lineLimit(2)
+		.frame(maxWidth: .infinity, alignment: .leading)
 		Divider()
 	}
 
@@ -662,7 +678,7 @@ extension SourceAppsDetailView {
 	@ViewBuilder
 	private func _relatedRow(_ related: [RelatedApp]) -> some View {
 		ScrollView(.horizontal, showsIndicators: false) {
-			HStack(alignment: .top, spacing: 14) {
+			LazyHStack(alignment: .top, spacing: 14) {
 				ForEach(related) { item in
 					NavigationLink {
 						SourceAppsDetailView(source: item.source, app: item.app)
@@ -676,17 +692,18 @@ extension SourceAppsDetailView {
 										Image("App_Unknown").appIconStyle(size: 64, isCircle: false)
 									}
 								}
+								.processors([.resize(width: 192)])
 							} else {
 								Image("App_Unknown").appIconStyle(size: 64, isCircle: false)
 							}
 							Text(item.app.currentName)
-								.font(.caption.weight(.semibold))
+								.font(.wasm(.caption).weight(.semibold))
 								.foregroundColor(.primary)
 								.lineLimit(2)
 								.multilineTextAlignment(.center)
 							if let version = item.app.currentVersion {
 								Text("v\(version)")
-									.font(.caption2)
+									.font(.wasm(.caption2))
 									.foregroundStyle(.secondary)
 							}
 						}
@@ -699,6 +716,7 @@ extension SourceAppsDetailView {
 			.compatScrollTargetLayout()
 		}
 		.compatScrollTargetBehavior()
+		.frame(maxWidth: .infinity)
 		.padding(.horizontal, -16)
 	}
 
@@ -758,7 +776,18 @@ extension SourceAppsDetailView {
 
 	@ViewBuilder
 	private func _infoRow(title: String, value: String) -> some View {
-		LabeledContent(title, value: value)
+		HStack(alignment: .firstTextBaseline, spacing: 12) {
+			Text(title)
+				.lineLimit(1)
+				.fixedSize(horizontal: true, vertical: false)
+			Spacer(minLength: 12)
+			Text(value)
+				.foregroundStyle(.secondary)
+				.lineLimit(1)
+				.truncationMode(.middle)
+				.multilineTextAlignment(.trailing)
+		}
+		.frame(maxWidth: .infinity, alignment: .leading)
 			.contextMenu {
 				Button {
 					UIPasteboard.general.string = value
@@ -777,29 +806,32 @@ extension SourceAppsDetailView {
 			_selectedScreenshotIndex = index
 			_isScreenshotPreviewPresented = true
 		}
+		.frame(maxWidth: .infinity)
+		.clipped()
 		.padding(.horizontal, -16)
 	}
 
 	// MARK: App Store clone pieces
 
-	/// Glass back / star / share over the banner, like the App Store.
+	/// Glass back / bell / star / share over the banner, like the App Store.
 	@ViewBuilder
 	private var _topBar: some View {
 		HStack {
 			Button { dismiss() } label: {
 				Image(systemName: "chevron.backward")
-					.font(.headline.bold())
-					.foregroundStyle(.white)
+					.font(.wasm(.headline).bold())
+					.foregroundStyle(.black)
 					.frame(width: 44, height: 44)
-					.wasmGlassButton(corner: 22)
+					.wasmGlassButton(corner: 22, tone: .onDark)
 			}
 			.buttonStyle(.plain)
 			.accessibilityLabel(.localized("Back"))
 			Spacer()
 			HStack(spacing: 4) {
+				_watchButton
 				Button { _collections.toggleFavorite(app, in: source) } label: {
 					Image(systemName: _collections.isFavorite(app, in: source) ? "star.fill" : "star")
-						.font(.headline)
+						.font(.wasm(.headline))
 						.foregroundStyle(.white)
 						.frame(width: 40, height: 44)
 						.contentShape(Rectangle())
@@ -815,7 +847,7 @@ extension SourceAppsDetailView {
 					UIActivityViewController.show(activityItems: [sharedString])
 				} label: {
 					Image(systemName: "square.and.arrow.up")
-						.font(.headline)
+						.font(.wasm(.headline))
 						.foregroundStyle(.white)
 						.frame(width: 40, height: 44)
 						.contentShape(Rectangle())
@@ -824,8 +856,8 @@ extension SourceAppsDetailView {
 			}
 			.padding(.horizontal, 8)
 			.frame(height: 44)
-			// Container surface: star/share inside are the buttons.
-			.wasmGlassSurface(corner: 22)
+			// Container surface: bell/star/share inside are the buttons.
+			.wasmGlassSurface(corner: 22, tone: .onDarkSurface)
 		}
 		.frame(height: 44)
 		.padding(.horizontal, 16)
@@ -861,18 +893,23 @@ extension SourceAppsDetailView {
 						Color(.secondarySystemBackground)
 					}
 				}
+				.processors([.resize(width: 1050)])
 				.frame(height: 200)
 				.frame(maxWidth: .infinity)
 				.clipped()
 				.clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
 			}
-			Text(event.title).font(.headline)
+			Text(event.title).font(.wasm(.headline))
+				.frame(maxWidth: .infinity, alignment: .leading)
 			if !event.caption.isEmpty {
 				Text(event.caption)
-					.font(.subheadline)
+					.font(.wasm(.subheadline))
 					.foregroundStyle(.secondary)
+					.frame(maxWidth: .infinity, alignment: .leading)
 			}
 		}
+		.frame(maxWidth: .infinity, alignment: .leading)
+		.clipped()
 		.onTapGesture {
 			if let url = event.url { UIApplication.shared.open(url) }
 		}
@@ -925,6 +962,7 @@ extension SourceAppsDetailView {
 			}
 			.padding(.horizontal)
 		}
+		.frame(maxWidth: .infinity)
 		.padding(.horizontal, -16)
 	}
 
@@ -933,31 +971,31 @@ extension SourceAppsDetailView {
 							stars: Double?, symbol: String? = nil) -> some View {
 		VStack(spacing: 3) {
 			Text(header.uppercased())
-				.font(.caption2.weight(.semibold))
+				.font(.wasm(.caption2).weight(.semibold))
 				.foregroundStyle(.secondary)
 				.lineLimit(1)
 			if let value {
 				Text(value)
-					.font(.title3.weight(.bold))
+					.font(.wasm(.title3).weight(.bold))
 					.lineLimit(1)
 			} else if let symbol {
 				Image(systemName: symbol)
-					.font(.title3)
+					.font(.wasm(.title3))
 					.foregroundStyle(.secondary)
 					.frame(height: 24)
 			}
 			if let stars {
-				_stars(stars).font(.caption2)
+				_stars(stars).font(.wasm(.caption2))
 			} else if let footer {
 				Text(footer)
-					.font(.caption)
+					.font(.wasm(.caption))
 					.foregroundStyle(.secondary)
 					.lineLimit(1)
 			} else {
 				// Reserve the footer line so cells without one
 				// (version, size) stay aligned with the rest.
 				Text(verbatim: " ")
-					.font(.caption)
+					.font(.wasm(.caption))
 					.hidden()
 			}
 		}
