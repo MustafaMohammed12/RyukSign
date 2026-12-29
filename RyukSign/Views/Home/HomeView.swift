@@ -1048,9 +1048,9 @@ struct HomeView: View {
 		// still loading / transient failure) keeps the last good
 		// sections on screen until real data replaces them.
 		guard !built.entries.isEmpty || _sections.entries.isEmpty else { return }
-		var built = built
-		built.sourceCount = pairs.count
-		built.totalCount = built.entries.count
+		var nextBuilt = built
+		nextBuilt.sourceCount = pairs.count
+		nextBuilt.totalCount = nextBuilt.entries.count
 		// Never replace preserved sections with a partial
 		// rebuild: while catalogs are still decoding/fetching
 		// behind the snapshot, a rebuild covering fewer
@@ -1061,7 +1061,7 @@ struct HomeView: View {
 		// the snapshot forever). With nothing preserved
 		// (first install) partial rebuilds paint progressively.
 		let needed = min(_sections.sourceCount, _sources.count)
-		guard built.sourceCount >= needed || _sourcesVM.isFinished else { return }
+		guard nextBuilt.sourceCount >= needed || _sourcesVM.isFinished else { return }
 		_lastBuiltRevision = revision
 		// Keep the rotation across rebuilds. Sources load
 		// incrementally, so rebuilds land again and again while
@@ -1077,8 +1077,8 @@ struct HomeView: View {
 			_heroRotation = max(0, built.hero.count - 10)
 		}
 		_heroPage = min(_heroPage, max(0, min(10, built.hero.count) - 1))
-		_sections = built
-		HomeView._cachedSections = built
+		_sections = nextBuilt
+		HomeView._cachedSections = nextBuilt
 		_persistSectionsSnapshot()
 		_persistHeroSnapshot()
 		await _applyTopChartsIfNeeded(generation: generation)
