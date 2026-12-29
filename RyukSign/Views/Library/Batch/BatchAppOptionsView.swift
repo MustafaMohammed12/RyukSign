@@ -39,7 +39,7 @@ struct BatchAppOptionsView: View {
 
 				Section {
 				} footer: {
-					Text(.localized("The certificate and properties are set once for the whole batch."))
+					Text(verbatim: .localized("The certificate and properties are set once for the whole batch."))
 				}
 			}
 		}

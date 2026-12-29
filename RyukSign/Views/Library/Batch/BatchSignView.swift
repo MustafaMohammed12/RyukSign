@@ -103,14 +103,14 @@ struct BatchSignView: View {
 						Label(.localized("Properties"), systemImage: "slider.horizontal.3")
 					}
 				} footer: {
-					Text(.localized("These apply to every app in the batch."))
+					Text(verbatim: .localized("These apply to every app in the batch."))
 				}
 
 				if _offersPassthrough {
 					NBSection(.localized("Already Signed")) {
 						Picker(.localized("Already Signed"), selection: $_resignsSigned) {
 							Text(mode.installs ? .localized("Install Only") : .localized("Skip")).tag(false)
-							Text(.localized("Sign Again")).tag(true)
+							Text(verbatim: .localized("Sign Again")).tag(true)
 						}
 						.pickerStyle(.segmented)
 						.labelsHidden()
@@ -125,7 +125,7 @@ struct BatchSignView: View {
 						_appRow(for: app)
 					}
 				} footer: {
-					Text(.localized("Tap an app to change how it alone is signed."))
+					Text(verbatim: .localized("Tap an app to change how it alone is signed."))
 				}
 
 				Rectangle()
