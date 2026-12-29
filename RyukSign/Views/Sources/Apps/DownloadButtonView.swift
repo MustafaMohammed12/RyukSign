@@ -86,7 +86,7 @@ struct DownloadButtonView: View {
 			checkIfInstalled()
 		}
 		.alert(.localized("Couldn't open that app"), isPresented: Binding(get: { openFailure != nil }, set: { if !$0 { openFailure = nil } })) {
-			Button(.localized("OK"), role: .cancel) {}
+			Button(String.localized("OK"), role: .cancel) {}
 		} message: {
 			Text(openFailure ?? "")
 		}

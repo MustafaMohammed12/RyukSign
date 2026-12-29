@@ -79,7 +79,7 @@ struct SourceUpdatesView: View {
 			Text(verbatim: .localized("%lld Updates", arguments: updates.count))
 				.font(.wasm(.headline))
 			Spacer()
-			Button(.localized("Update All")) {
+			Button(String.localized("Update All")) {
 				NBHaptic.tap()
 				_isUpdatingAll = true
 			}
@@ -129,7 +129,7 @@ struct OtherSourcesButton: View {
 
 	var body: some View {
 		if update.candidates.count > 1 {
-			Button(.localized("Other Sources"), systemImage: "square.stack", action: onChooseSource)
+			Button(String.localized("Other Sources"), systemImage: "square.stack", action: onChooseSource)
 		}
 	}
 }
@@ -292,7 +292,7 @@ struct UpdatePickerView: View {
 				) {}
 			}
 		}
-		.navigationTitle(.localized(selection == nil ? "Update" : "Choose Source"))
+		.navigationTitle(String.localized(selection == nil ? "Update" : "Choose Source"))
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
 			ToolbarItem(placement: .primaryAction) {
@@ -396,7 +396,7 @@ struct UpdatePickerView: View {
 		.contextMenu {
 			PinSourceButton(candidate: candidate, key: key)
 			if !route.isInSources {
-				Button(.localized("View in Sources"), systemImage: TabEnum.sources.icon) {
+				Button(String.localized("View in Sources"), systemImage: TabEnum.sources.icon) {
 					_dismiss()
 					ViewInSources.open(candidate)
 				}

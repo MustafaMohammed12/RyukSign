@@ -238,12 +238,12 @@ struct SourceAppsView: View {
         Section {
             if !_updates.isEmpty && !_sourcesShowUpdatesAsTab {
                 Toggle(isOn: $showUpdatesOnly) {
-                    Label(.localized("Updates Only"), systemImage: "arrow.down.circle")
+                    Label(String.localized("Updates Only"), systemImage: "arrow.down.circle")
                 }
             }
             if !_collections.hiddenApps.isEmpty {
                 Toggle(isOn: $_showsHiddenApps) {
-                    Label(.localized("Show Hidden Apps"), systemImage: "eye")
+                    Label(String.localized("Show Hidden Apps"), systemImage: "eye")
                 }
             }
             if isSourcesRoot {
@@ -286,13 +286,13 @@ struct SourceAppsView: View {
     private var toolbarMenuContent: some View {
         if let sources = _sources, sources.count == 1 {
             if let url = sources[0].website {
-                Button(.localized("Visit Website"), systemImage: "globe") {
+                Button(String.localized("Visit Website"), systemImage: "globe") {
                     UIApplication.open(url)
                 }
             }
 
             if let url = sources[0].patreonURL {
-                Button(.localized("Visit Patreon"), systemImage: "dollarsign.circle") {
+                Button(String.localized("Visit Patreon"), systemImage: "dollarsign.circle") {
                     UIApplication.open(url)
                 }
             }
@@ -300,7 +300,7 @@ struct SourceAppsView: View {
 
         Divider()
 
-        Button(.localized("Copy"), systemImage: "doc.on.doc") {
+        Button(String.localized("Copy"), systemImage: "doc.on.doc") {
             guard !object.isEmpty else {
                 UIAlertController.showAlertWithOk(
                     title: .localized("Error"),
@@ -569,8 +569,8 @@ struct SortOrderPicker: View {
 
     var body: some View {
         Picker(.localized("Order"), selection: $ascending) {
-            Label(.localized("Ascending"), systemImage: "arrow.up").tag(true)
-            Label(.localized("Descending"), systemImage: "arrow.down").tag(false)
+            Label(String.localized("Ascending"), systemImage: "arrow.up").tag(true)
+            Label(String.localized("Descending"), systemImage: "arrow.down").tag(false)
         }
     }
 }

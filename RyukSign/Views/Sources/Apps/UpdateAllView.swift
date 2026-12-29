@@ -96,7 +96,7 @@ struct UpdateAllView: View {
 				ToolbarItem(placement: .topBarTrailing) {
 					let targets = _visible.filter { _downloads.download(for: $0) == nil }
 					let isAllSelected = targets.allSatisfy { _selection.choices[$0.id] != nil }
-					Button(.localized(isAllSelected ? "Deselect All" : "Select All")) {
+					Button(String.localized(isAllSelected ? "Deselect All" : "Select All")) {
 						for update in targets {
 							_selection.choices[update.id] = isAllSelected ? nil : _selection.choices[update.id] ?? update.best
 						}
