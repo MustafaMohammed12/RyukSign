@@ -64,7 +64,7 @@ struct UpdateAllView: View {
 					ForEach(_visible) { _row($0) }
 				} footer: {
 					if _needsChoice {
-						Text(.localized("Apps found in more than one source wait until you choose where to update from."))
+						Text(verbatim: .localized("Apps found in more than one source wait until you choose where to update from."))
 					}
 				}
 
@@ -78,9 +78,9 @@ struct UpdateAllView: View {
 					.labelsHidden()
 				} footer: {
 					if _actions.count == 1 {
-						Text(.localized("Signing needs a certificate. Import one in Settings to sign or install right away."))
+						Text(verbatim: .localized("Signing needs a certificate. Import one in Settings to sign or install right away."))
 					} else if _action == .install {
-						Text(.localized("Signed apps install one after another in the install window."))
+						Text(verbatim: .localized("Signed apps install one after another in the install window."))
 					}
 				}
 

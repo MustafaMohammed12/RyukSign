@@ -104,7 +104,7 @@ struct DownloadButtonView: View {
 				if let failure { openFailure = failure.message }
 			}
 		} label: {
-			Text(.localized("OPEN"))
+			Text(verbatim: .localized("OPEN"))
 				.font(.wasm(.headline).bold())
 				.foregroundStyle(Color.wasmAction)
 				.lineLimit(1)

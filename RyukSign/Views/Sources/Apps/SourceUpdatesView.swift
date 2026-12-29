@@ -359,7 +359,7 @@ struct UpdatePickerView: View {
 						.font(.wasm(.headline))
 				} footer: {
 					if pinned.isEmpty, section.id == sections.last?.id {
-						Text(.localized("Pin a source to update from it automatically."))
+						Text(verbatim: .localized("Pin a source to update from it automatically."))
 							.font(.wasm(.footnote))
 							.foregroundStyle(.secondary)
 					}

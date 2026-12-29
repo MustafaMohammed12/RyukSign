@@ -456,9 +456,9 @@ struct SourceAppsView: View {
             Image(systemName: "exclamationmark.arrow.triangle.2.circlepath")
                 .font(.wasm(size: 42))
                 .foregroundStyle(.secondary)
-            Text(.localized("Couldn't load apps"))
+            Text(verbatim: .localized("Couldn't load apps"))
                 .font(.wasm(.headline))
-            Text(.localized("The source returned no data. If this is a premium source, your access may have expired or failed to authenticate."))
+            Text(verbatim: .localized("The source returned no data. If this is a premium source, your access may have expired or failed to authenticate."))
                 .font(.wasm(.subheadline))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -470,7 +470,7 @@ struct SourceAppsView: View {
                     _load()
                 }
             } label: {
-                Text(.localized("Retry"))
+                Text(verbatim: .localized("Retry"))
                     .fontWeight(.medium)
             }
             .buttonStyle(.wasmGlass(emphasized: true))
