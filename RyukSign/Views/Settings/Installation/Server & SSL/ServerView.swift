@@ -64,7 +64,7 @@ private extension ServerView {
 
 			if _usesLocalCertificate {
 				LabeledContent(String.localized("Status")) {
-					Text(_isTrusted ? .localized("Trusted") : .localized("Not Trusted"))
+					Text(verbatim: _isTrusted ? String.localized("Trusted") : String.localized("Not Trusted"))
 						.foregroundStyle(_isTrusted ? .green : .orange)
 				}
 				Button(String.localized("Install Profile"), systemImage: "arrow.down.doc") {
