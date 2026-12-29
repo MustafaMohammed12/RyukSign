@@ -256,23 +256,18 @@ final class FloatingButtonStage: UIView {
 	}
 }
 
-struct FloatingButtonBackground: UIViewRepresentable {
-	func makeUIView(context: Context) -> FloatingButtonSurface { FloatingButtonSurface() }
-	func updateUIView(_ view: FloatingButtonSurface, context: Context) {}
-}
-
-/// Solid on purpose, glass has to redraw everything behind it on every frame.
-/// Inverted like every button: white in dark mode, black in light.
+/// Transparent host: the SwiftUI face carries the real
+/// clear Liquid Glass (inverted white/black like every
+/// button), this layer only casts the soft shadow that
+/// lifts it off the page while it floats and drags.
 class FloatingButtonSurface: UIView {
 	override init(frame: CGRect) {
 		super.init(frame: frame)
-		backgroundColor = UIColor { $0.userInterfaceStyle == .dark ? .white : UIColor(white: 0.04, alpha: 1) }
-		layer.borderWidth = 1 / UIScreen.main.scale
+		backgroundColor = .clear
 		layer.shadowColor = UIColor.black.cgColor
-		layer.shadowOpacity = 0.22
-		layer.shadowRadius = 9
-		layer.shadowOffset = CGSize(width: 0, height: 3)
-		_updateBorder()
+		layer.shadowOpacity = 0.18
+		layer.shadowRadius = 14
+		layer.shadowOffset = CGSize(width: 0, height: 6)
 	}
 
 	@available(*, unavailable)
@@ -284,33 +279,47 @@ class FloatingButtonSurface: UIView {
 		layer.shadowPath = UIBezierPath(ovalIn: bounds).cgPath
 	}
 
-	override func traitCollectionDidChange(_ previous: UITraitCollection?) {
-		super.traitCollectionDidChange(previous)
-		_updateBorder()
-	}
-
-	private func _updateBorder() {
-		layer.borderColor = (traitCollection.userInterfaceStyle == .dark ? UIColor(white: 0, alpha: 0.1) : UIColor(white: 1, alpha: 0.22)).cgColor
-	}
 }
 
 private final class FloatingButtonTarget: FloatingButtonSurface {
 	private let _icon = UIImageView(image: UIImage(systemName: "xmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold)))
-	private var _idleColor: UIColor?
+	private let _blur = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterial))
+	private let _tint = UIView()
 
 	var isActive = false {
 		didSet {
 			guard isActive != oldValue else { return }
-			backgroundColor = isActive ? .systemRed : _idleColor
+			_tint.backgroundColor = isActive ? .systemRed : Self._idleTint
 			_icon.tintColor = isActive ? .white : UIColor { $0.userInterfaceStyle == .dark ? .black : .white }
 		}
 	}
 
+	/// Same inverted glass ground as the button face:
+	/// white over the blur in dark mode, black in light.
+	private static var _idleTint: UIColor {
+		UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.55) : UIColor(white: 0.04, alpha: 0.55) }
+	}
+
 	init() {
 		super.init(frame: CGRect(x: 0, y: 0, width: 56, height: 56))
-		_idleColor = backgroundColor
+		_blur.frame = bounds
+		_blur.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+		_blur.clipsToBounds = true
+		_tint.frame = bounds
+		_tint.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+		_tint.backgroundColor = Self._idleTint
+		layer.borderWidth = 0.7
+		layer.borderColor = UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 0, alpha: 0.14) : UIColor(white: 1, alpha: 0.14) }.cgColor
 		_icon.tintColor = UIColor { $0.userInterfaceStyle == .dark ? .black : .white }
 		_icon.center = CGPoint(x: bounds.midX, y: bounds.midY)
+		addSubview(_blur)
+		addSubview(_tint)
 		addSubview(_icon)
+	}
+
+	override func layoutSubviews() {
+		super.layoutSubviews()
+		_blur.layer.cornerRadius = bounds.height / 2
+		_tint.layer.cornerRadius = bounds.height / 2
 	}
 }
