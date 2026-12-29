@@ -159,7 +159,7 @@ extension SigningInfoPlistView {
 
 	@ViewBuilder
 	private func _selectionActions(for merged: MergedInfoPlist) -> some View {
-		Button(.localized("Copy"), systemImage: "doc.on.doc") {
+		Button(String.localized("Copy"), systemImage: "doc.on.doc") {
 			_clipboard.set(_selectedKeys.reduce(into: [String: Any]()) { result, key in
 				result[key] = merged.value(for: key)
 			})
@@ -167,13 +167,13 @@ extension SigningInfoPlistView {
 		}
 		.disabled(_selectedKeys.isEmpty)
 
-		Button(.localized("Reset"), systemImage: "arrow.uturn.backward") {
+		Button(String.localized("Reset"), systemImage: "arrow.uturn.backward") {
 			_selectedKeys.forEach { _reset($0) }
 			_toggleSelectMode()
 		}
 		.disabled(!_selectedKeys.contains(where: merged.isEdited))
 
-		Button(.localized("Delete"), systemImage: "trash", role: .destructive) {
+		Button(String.localized("Delete"), systemImage: "trash", role: .destructive) {
 			_selectedKeys.forEach { _remove($0) }
 			_toggleSelectMode()
 		}
@@ -181,10 +181,10 @@ extension SigningInfoPlistView {
 
 		Divider()
 
-		Button(.localized("Select All"), systemImage: "checkmark.circle") {
+		Button(String.localized("Select All"), systemImage: "checkmark.circle") {
 			_selectedKeys = Set(_keys(in: merged))
 		}
-		Button(.localized("Deselect All"), systemImage: "circle") {
+		Button(String.localized("Deselect All"), systemImage: "circle") {
 			_selectedKeys.removeAll()
 		}
 		.disabled(_selectedKeys.isEmpty)
@@ -192,13 +192,13 @@ extension SigningInfoPlistView {
 
 	@ViewBuilder
 	private func _addMenu(for merged: MergedInfoPlist) -> some View {
-		Button(.localized("Add Entry"), systemImage: "plus") {
+		Button(String.localized("Add Entry"), systemImage: "plus") {
 			_presentDraft(kind: .string)
 		}
-		Button(.localized("Add Dictionary"), systemImage: "curlybraces") {
+		Button(String.localized("Add Dictionary"), systemImage: "curlybraces") {
 			_presentDraft(kind: .dictionary)
 		}
-		Button(.localized("Add Array"), systemImage: "list.bullet") {
+		Button(String.localized("Add Array"), systemImage: "list.bullet") {
 			_presentDraft(kind: .array)
 		}
 		Menu(.localized("Common Keys")) {
@@ -213,20 +213,20 @@ extension SigningInfoPlistView {
 			}
 		}
 		if !_clipboard.entries.isEmpty {
-			Button(.localized("Paste"), systemImage: "doc.on.clipboard") {
+			Button(String.localized("Paste"), systemImage: "doc.on.clipboard") {
 				_clipboard.entries.forEach { _set($0.value, for: $0.key, replacing: nil) }
 			}
 		}
 
 		Divider()
 
-		Button(.localized("Edit Raw"), systemImage: "chevron.left.forwardslash.chevron.right") {
+		Button(String.localized("Edit Raw"), systemImage: "chevron.left.forwardslash.chevron.right") {
 			_showsRaw = true
 			_isDraftPresenting = true
 		}
 
 		if options.infoPlistChangeCount > 0 {
-			Button(.localized("Reset All Changes"), systemImage: "arrow.triangle.2.circlepath", role: .destructive) {
+			Button(String.localized("Reset All Changes"), systemImage: "arrow.triangle.2.circlepath", role: .destructive) {
 				options.infoPlistOverrides = nil
 				options.infoPlistRemovals = nil
 			}
@@ -269,14 +269,14 @@ extension SigningInfoPlistView {
 				Button(role: .destructive) {
 					_remove(key)
 				} label: {
-					Label(.localized("Remove"), systemImage: "trash")
+					Label(String.localized("Remove"), systemImage: "trash")
 				}
 			}
 			if merged.isEdited(key) {
 				Button {
 					_reset(key)
 				} label: {
-					Label(.localized("Reset"), systemImage: "arrow.uturn.backward")
+					Label(String.localized("Reset"), systemImage: "arrow.uturn.backward")
 				}
 				.tint(.blue)
 			}
