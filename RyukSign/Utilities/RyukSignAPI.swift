@@ -208,7 +208,6 @@ enum RyukSignAPI {
 	}
 
 	/// Lets the server trim the payload instead of downloading the whole catalog first.
-	@MainActor
 	nonisolated static func catalogURL(for url: URL) -> URL {
 		guard isPremiumSource(url) else { return url }
 
