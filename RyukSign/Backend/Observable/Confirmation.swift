@@ -219,7 +219,7 @@ extension Confirmation {
 	@MainActor
 	static func delete(_ folder: TweakFolder, then finish: @escaping () -> Void = {}) {
 		deleteTweakFolders.ask(
-			.localized("Delete %@?", arguments: folder.name),
+			String.localized("Delete %@?", arguments: folder.name),
 			message: .localized("Its tweaks stay in your library.")
 		) {
 			TweakManager.shared.deleteFolder(folder.id)
