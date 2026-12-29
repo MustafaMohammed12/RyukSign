@@ -2248,7 +2248,7 @@ struct HomeView: View {
 					website: repo.website?.absoluteString,
 					iconURL: repo.iconURL?.absoluteString,
 					headerURL: repo.headerURL?.absoluteString,
-					featuredApps: repo.featuredApps ?? []))
+					featuredApps: (repo.featuredApps ?? []).compactMap { $0 }))
 				repoIndex[entry.sourceKey] = repos.count - 1
 				return repos.count - 1
 			}
@@ -2313,7 +2313,7 @@ struct HomeView: View {
 					website: source.website?.absoluteString,
 					iconURL: source.iconURL?.absoluteString,
 					headerURL: source.headerURL?.absoluteString,
-					featuredApps: source.featuredApps ?? []))
+					featuredApps: (source.featuredApps ?? []).compactMap { $0 }))
 				repoIndex[key] = repos.count - 1
 				return repos.count - 1
 			}
