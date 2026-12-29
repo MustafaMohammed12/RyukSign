@@ -173,7 +173,7 @@ private struct _EntitlementsView: View {
 			CertificatesInfoEntitlementView(entitlements: entitlements.mapValues { AnyCodable($0) })
 		} else {
 			Text(.localized("No Entitlements listed."))
-				.font(.footnote)
+				.font(.wasm(.footnote))
 				.foregroundStyle(.secondary)
 		}
 	}
