@@ -22,13 +22,13 @@ struct ServerView: View {
 	var body: some View {
 		Group {
 			Section {
-				Picker(.localized("Server Type"), systemImage: "server.rack", selection: $_serverMethod) {
+				Picker(String.localized("Server Type"), systemImage: "server.rack", selection: $_serverMethod) {
 					ForEach(_serverMethods.indices, id: \.description) { index in
 						Text(_serverMethods[index]).tag(index)
 					}
 				}
 				if _serverMethod == 1 {
-					Toggle(.localized("Only use localhost address"), systemImage: "lifepreserver", isOn: $_ipFix)
+					Toggle(String.localized("Only use localhost address"), systemImage: "lifepreserver", isOn: $_ipFix)
 				}
 			}
 			
@@ -37,7 +37,7 @@ struct ServerView: View {
 			}
 
 			Section {
-				Toggle(.localized("Detect Failed Installs"), systemImage: "exclamationmark.shield", isOn: $_detectsRejection)
+				Toggle(String.localized("Detect Failed Installs"), systemImage: "exclamationmark.shield", isOn: $_detectsRejection)
 			} footer: {
 				Text(verbatim: .localized("Shows an error when iOS rejects an app, like an update signed with a different certificate. Turn it off if installs that worked show as failed."))
 			}
@@ -56,14 +56,14 @@ private extension ServerView {
 	var _certificateSection: some View {
 		Section {
 			if InstallService.isAvailable {
-				Picker(.localized("Certificate"), systemImage: "lock.shield", selection: $_useLocalCertificate) {
+				Picker(String.localized("Certificate"), systemImage: "lock.shield", selection: $_useLocalCertificate) {
 					Text(verbatim: "WasmSign").tag(false)
 					Text(verbatim: .localized("On Device")).tag(true)
 				}
 			}
 
 			if _usesLocalCertificate {
-				LabeledContent(.localized("Status")) {
+				LabeledContent(String.localized("Status")) {
 					Text(_isTrusted ? .localized("Trusted") : .localized("Not Trusted"))
 						.foregroundStyle(_isTrusted ? .green : .orange)
 				}
