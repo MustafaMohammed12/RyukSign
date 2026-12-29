@@ -52,7 +52,7 @@ struct SigningPropertiesView: View {
 						Label(.localized("Make a Separate Copy"), systemImage: "plus.square.on.square")
 					}
 				} footer: {
-					Text(.localized("Installs next to the original."))
+					Text(verbatim: .localized("Installs next to the original."))
 				}
 			}
 			if _identities.contains(where: { $0.identifier != identitiesOf?.identifier }) {
@@ -61,9 +61,9 @@ struct SigningPropertiesView: View {
 						_identityRow(identity)
 					}
 				} header: {
-					Text(.localized("In Your Library"))
+					Text(verbatim: .localized("In Your Library"))
 				} footer: {
-					Text(.localized("Pick an identifier to update that copy instead of installing a new one."))
+					Text(verbatim: .localized("Pick an identifier to update that copy instead of installing a new one."))
 				}
 			}
 		}

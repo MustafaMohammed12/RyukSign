@@ -183,7 +183,7 @@ extension SigningView {
 				}
 			}
 		} footer: {
-			Text(.localized(_lastSettings == nil
+			Text(verbatim: .localized(_lastSettings == nil
 				? "After you sign this app once, its certificate, bundle ID, name, icon, tweaks and options are remembered here and reused automatically for new versions."
 				: "Applies the certificate, bundle ID, name, icon, tweaks and options from the last time you signed this app."))
 		}

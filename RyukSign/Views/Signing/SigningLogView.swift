@@ -19,7 +19,7 @@ struct SigningLogView: View {
 				.background(Color(uiColor: .systemBackground))
 				.overlay {
 					if _log.lines.isEmpty {
-						Text(.localized("No logs yet"))
+						Text(verbatim: .localized("No logs yet"))
 							.font(.wasm(.footnote))
 							.foregroundStyle(.secondary)
 					}

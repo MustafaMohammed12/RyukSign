@@ -74,7 +74,7 @@ extension SigningTweaksView {
 				Label(.localized("Add From Library"), systemImage: "books.vertical")
 			}
 		} footer: {
-			Text(.localized("Tweaks pulled in by auto-inject rules. Tap one to choose exactly where it injects."))
+			Text(verbatim: .localized("Tweaks pulled in by auto-inject rules. Tap one to choose exactly where it injects."))
 		}
 	}
 
@@ -124,7 +124,7 @@ extension SigningTweaksView {
 				Label(.localized("Inject Into Extensions"), systemImage: "syringe")
 			}
 		} footer: {
-			Text(.localized("Files added here apply only to this sign. The toggle injects these manual tweaks into every app extension — library tweaks above use their own per-tweak target instead."))
+			Text(verbatim: .localized("Files added here apply only to this sign. The toggle injects these manual tweaks into every app extension — library tweaks above use their own per-tweak target instead."))
 		}
 	}
 
@@ -144,7 +144,7 @@ extension SigningTweaksView {
 				values: Options.InjectFolder.allCases
 			)
 		} footer: {
-			Text(.localized("Default injection path and folder. Library tweaks set to use custom settings override these."))
+			Text(verbatim: .localized("Default injection path and folder. Library tweaks set to use custom settings override these."))
 		}
 	}
 
@@ -257,7 +257,7 @@ private struct SigningLibraryTweakPicker: View {
 					NBList(.localized("Add From Library")) {
 						_pickerContent
 					}
-					.searchable(text: $_query, placement: .navigationBarDrawer(displayMode: .automatic), prompt: Text(.localized("Search tweaks")))
+					.searchable(text: $_query, placement: .navigationBarDrawer(displayMode: .automatic), prompt: Text(verbatim: .localized("Search tweaks")))
 				}
 			}
 			.toolbar {
