@@ -44,13 +44,13 @@ extension WebManagerView {
 			if let error = manager.lastError {
 				Label(error, systemImage: "exclamationmark.triangle")
 					.foregroundStyle(.red)
-					.font(.footnote)
+					.font(.wasm(.footnote))
 			}
 
 			if manager.isRunning && !manager.authActive {
 				Label(.localized("No password set — anyone on this network can browse, upload and delete your apps and certificates."), systemImage: "lock.open")
 					.foregroundStyle(.orange)
-					.font(.footnote)
+					.font(.wasm(.footnote))
 			}
 		} footer: {
 			Text(.localized("Open it in a browser on your computer to upload files and manage your apps, certificates and tweaks over your local network."))
@@ -142,7 +142,7 @@ extension WebManagerView {
 				if manager.password.isEmpty {
 					Label(.localized("Set a password — until you do, the server stays open to anyone on the network."), systemImage: "exclamationmark.triangle.fill")
 						.foregroundStyle(.orange)
-						.font(.footnote)
+						.font(.wasm(.footnote))
 				}
 			}
 		} footer: {
