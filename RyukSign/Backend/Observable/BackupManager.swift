@@ -137,8 +137,8 @@ struct BackupRestoreSummary {
 			let added = _added[component] ?? 0
 			let skipped = _skipped[component] ?? 0
 			return skipped > 0
-			? .localized("%@: %lld added, %lld skipped", arguments: component.title, added, skipped)
-			: .localized("%@: %lld added", arguments: component.title, added)
+			? String.localized("%@: %lld added, %lld skipped", arguments: component.title, added, skipped)
+			: String.localized("%@: %lld added", arguments: component.title, added)
 		}
 	}
 }

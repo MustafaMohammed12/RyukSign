@@ -162,8 +162,8 @@ extension Confirmation {
 		offloadApps.ask(
 			_title([app], one: "Offload %@?", many: ""),
 			message: canDownload
-				? .localized("Its files are removed. You can download it again from your Library.")
-				: .localized("Its files are removed and there's no download link, so you'd have to import it again."),
+				? String.localized("Its files are removed. You can download it again from your Library.")
+				: String.localized("Its files are removed and there's no download link, so you'd have to import it again."),
 			button: .localized("Offload"),
 			style: canDownload ? .default : .destructive
 		) {
@@ -184,8 +184,8 @@ extension Confirmation {
 
 	private static func _title(_ apps: [AppInfoPresentable], one: String, many: String) -> String {
 		apps.count == 1
-			? .localized(one, arguments: apps[0].name ?? String.localized("Unknown"))
-			: .localized(many, arguments: apps.count)
+			? String.localized(one, arguments: apps[0].name ?? String.localized("Unknown"))
+			: String.localized(many, arguments: apps.count)
 	}
 }
 
@@ -194,8 +194,8 @@ extension Confirmation {
 	static func delete(_ sources: [AltSource], isBulk: Bool = false, then finish: @escaping () -> Void = {}) {
 		deleteSources.ask(
 			sources.count == 1
-				? .localized("Delete %@?", arguments: sources[0].name ?? String.localized("Unknown"))
-				: .localized("Delete %lld Repositories?", arguments: sources.count),
+				? String.localized("Delete %@?", arguments: sources[0].name ?? String.localized("Unknown"))
+				: String.localized("Delete %lld Repositories?", arguments: sources.count),
 			forOne: !isBulk
 		) {
 			finish()
