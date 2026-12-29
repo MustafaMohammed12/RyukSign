@@ -76,7 +76,7 @@ final class HeldApps: ObservableObject {
 
 	func sign(_ item: Item) {
 		guard let app = Storage.shared.app(withUuid: item.id), signing.insert(item.id).inserted else { return }
-		let name = app.name ?? .localized("Unknown")
+		let name = app.name ?? String.localized("Unknown")
 
 		Task {
 			let result = await AutoSignManager.shared.sign(app, installs: item.installs, skipsEscapeScan: true)

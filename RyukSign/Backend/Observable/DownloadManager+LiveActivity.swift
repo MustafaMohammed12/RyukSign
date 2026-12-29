@@ -84,7 +84,7 @@ extension DownloadManager {
 
 		let currentFileName = activeDownloads.count > 1
 			? .localized("Multiple Downloads")
-			: (activeDownloads.first?.fileName ?? .localized("Download"))
+			: (activeDownloads.first?.fileName ?? String.localized("Download"))
 
 		let appNames = activityNames
 
@@ -230,7 +230,7 @@ extension DownloadManager {
 
 		let currentFileName = totalCount > 1
 			? .localized("Multiple Downloads")
-			: (allActivityDownloads.values.first?.fileName ?? activeDownloads.first?.fileName ?? .localized("Download"))
+			: (allActivityDownloads.values.first?.fileName ?? activeDownloads.first?.fileName ?? String.localized("Download"))
 
 		let summary = DownloadProgressSummary(downloads.filter { !$0.onlyArchiving })
 		let isDownloading = summary.phase == .downloading

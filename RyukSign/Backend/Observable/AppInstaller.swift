@@ -74,7 +74,7 @@ final class AppInstaller: ObservableObject {
 			.sink { [weak self] in self?._handle($0) }
 
 		if !_isSharing {
-			JobActivity.shared.begin(.installing, app.name ?? .localized("Unknown"), remaining: remaining)
+			JobActivity.shared.begin(.installing, app.name ?? String.localized("Unknown"), remaining: remaining)
 			_progressObserver = viewModel.objectWillChange
 				.throttle(for: 1, scheduler: RunLoop.main, latest: true)
 				.sink { [viewModel] in JobActivity.shared.updateInstall(viewModel.overallProgress) }

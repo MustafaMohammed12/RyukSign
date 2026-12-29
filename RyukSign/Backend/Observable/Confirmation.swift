@@ -117,7 +117,7 @@ enum Confirmation: String, CaseIterable, Identifiable {
 	}
 
 	static func present(_ title: String, message: String = "", isFinal: Bool = true, choices: [Choice]) {
-		let lines = [message, isFinal ? .localized("This can't be undone.") : ""].filter { !$0.isEmpty }
+		let lines = [message, isFinal ? String.localized("This can't be undone.") : ""].filter { !$0.isEmpty }
 		UIAlertController.showAlertWithCancel(
 			title: title,
 			message: lines.isEmpty ? nil : lines.joined(separator: "\n"),
@@ -184,7 +184,7 @@ extension Confirmation {
 
 	private static func _title(_ apps: [AppInfoPresentable], one: String, many: String) -> String {
 		apps.count == 1
-			? .localized(one, arguments: apps[0].name ?? .localized("Unknown"))
+			? .localized(one, arguments: apps[0].name ?? String.localized("Unknown"))
 			: .localized(many, arguments: apps.count)
 	}
 }
@@ -194,7 +194,7 @@ extension Confirmation {
 	static func delete(_ sources: [AltSource], isBulk: Bool = false, then finish: @escaping () -> Void = {}) {
 		deleteSources.ask(
 			sources.count == 1
-				? .localized("Delete %@?", arguments: sources[0].name ?? .localized("Unknown"))
+				? .localized("Delete %@?", arguments: sources[0].name ?? String.localized("Unknown"))
 				: .localized("Delete %lld Repositories?", arguments: sources.count),
 			forOne: !isBulk
 		) {
@@ -208,7 +208,7 @@ extension Confirmation {
 		let manager = TweakManager.shared
 		let name = tweaks.count == 1 ? manager.tweaks.first { tweaks.contains($0.id) }?.name : nil
 		deleteTweaks.ask(
-			name.map { .localized("Delete %@?", arguments: $0) } ?? .localized("Delete %lld Tweaks?", arguments: tweaks.count),
+			name.map { .localized("Delete %@?", arguments: $0) } ?? String.localized("Delete %lld Tweaks?", arguments: tweaks.count),
 			forOne: !isBulk
 		) {
 			finish()
