@@ -126,7 +126,7 @@ extension SigningInfoPlistView {
 		}
 		if _editMode.isEditing {
 			NBToolbarMenu(
-				.localized("More"),
+				String.localized("More"),
 				systemImage: "ellipsis",
 				style: .icon,
 				placement: .topBarTrailing
@@ -147,7 +147,7 @@ extension SigningInfoPlistView {
 				.disabled(changedCount == 0)
 			}
 			NBToolbarMenu(
-				.localized("Add"),
+				String.localized("Add"),
 				systemImage: "plus",
 				style: .icon,
 				placement: .topBarTrailing
