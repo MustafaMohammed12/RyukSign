@@ -115,7 +115,7 @@ struct InstallQueuePill: View {
 	var body: some View {
 		ZStack {
 			if queue.showsPill, let current = queue.current {
-				StatusPill(app: current.base, title: current.base.name ?? .localized("App"), subtitle: _subtitle(for: current)) {
+				StatusPill(app: current.base, title: current.base.name ?? String.localized("App"), subtitle: _subtitle(for: current)) {
 					InstallQueueWindow.shared.ensure()
 					queue.isSheetPresented = true
 				}
@@ -129,7 +129,7 @@ struct InstallQueuePill: View {
 			return .localized("%lld queued", arguments: queue.upcoming.count)
 		}
 
-		return current.archive ? .localized("Exporting") : .localized("Installing")
+		return current.archive ? String.localized("Exporting") : String.localized("Installing")
 	}
 }
 

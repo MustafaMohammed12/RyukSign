@@ -54,7 +54,7 @@ private struct InstallCardContent: View {
 				InstallProgressView(app: app, viewModel: viewModel)
 
 				VStack(alignment: .leading, spacing: 3) {
-					Text(verbatim: app.name ?? .localized("App"))
+					Text(verbatim: app.name ?? String.localized("App"))
 						.font(.wasm(.headline).weight(.semibold))
 						.lineLimit(1)
 					Text(verbatim: _subtitle)
@@ -130,7 +130,7 @@ private struct InstallCardContent: View {
 							FRAppIconView(app: entry.base, size: 22)
 						}
 					}
-					Text(String.localized("%lld queued", arguments: upcoming.count))
+					Text(verbatim: String.localized("%lld queued", arguments: upcoming.count))
 						.font(.wasm(.caption).weight(.medium))
 						.foregroundStyle(.secondary)
 				}
