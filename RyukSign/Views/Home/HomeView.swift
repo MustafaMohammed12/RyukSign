@@ -2326,7 +2326,7 @@ struct HomeView: View {
 					darkImageURL: item.item.darkImageURL?.absoluteString,
 					imageURLs: item.item.imageURLs.map(\.absoluteString),
 					url: item.item.url?.absoluteString,
-					appID: item.item.appID,
+					appID: item.item.appID ?? nil,
 					date: item.item.date.map { $0.date.timeIntervalSince1970 },
 					notify: item.item.notify, pinned: item.item.pinned)
 			}
