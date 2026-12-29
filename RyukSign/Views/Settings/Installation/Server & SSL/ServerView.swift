@@ -82,8 +82,8 @@ private extension ServerView {
 						UIAlertController.showAlertWithOk(
 							title: .localized("SSL Certificates"),
 							message: success
-								? .localized("Certificates updated successfully.")
-								: .localized("Failed to download, check your internet connection and try again.")
+								? String.localized("Certificates updated successfully.")
+								: String.localized("Failed to download, check your internet connection and try again.")
 						)
 					}
 				}
