@@ -39,7 +39,7 @@ struct ServerView: View {
 			Section {
 				Toggle(.localized("Detect Failed Installs"), systemImage: "exclamationmark.shield", isOn: $_detectsRejection)
 			} footer: {
-				Text(.localized("Shows an error when iOS rejects an app, like an update signed with a different certificate. Turn it off if installs that worked show as failed."))
+				Text(verbatim: .localized("Shows an error when iOS rejects an app, like an update signed with a different certificate. Turn it off if installs that worked show as failed."))
 			}
 		}
 		.task(id: _useLocalCertificate) { _refreshTrust() }
@@ -58,7 +58,7 @@ private extension ServerView {
 			if InstallService.isAvailable {
 				Picker(.localized("Certificate"), systemImage: "lock.shield", selection: $_useLocalCertificate) {
 					Text(verbatim: "WasmSign").tag(false)
-					Text(.localized("On Device")).tag(true)
+					Text(verbatim: .localized("On Device")).tag(true)
 				}
 			}
 
@@ -90,7 +90,7 @@ private extension ServerView {
 			}
 		} footer: {
 			if _usesLocalCertificate {
-				Text(.localized("After installing the profile, turn on full trust for it in Settings › General › About › Certificate Trust Settings."))
+				Text(verbatim: .localized("After installing the profile, turn on full trust for it in Settings › General › About › Certificate Trust Settings."))
 			}
 		}
 	}
