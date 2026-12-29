@@ -156,7 +156,7 @@ struct ExtendedTabbarView: View {
                             _sourceApps([source])
                         }
                     } label: {
-                        _icon(source.name ?? .localized("Unknown"), iconUrl: source.iconURL)
+                        _icon(source.name ?? String.localized("Unknown"), iconUrl: source.iconURL)
                     }
                     .swipeActions {
                         Button(String.localized("Delete"), systemImage: "trash", role: Confirmation.deleteSources.swipeRole(forOne: true)) {
