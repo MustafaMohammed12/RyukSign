@@ -138,13 +138,13 @@ struct AppearanceView: View {
 						// claim "applied" over a placeholder) /
 						// none.
 						if _bgBusy {
-							Label(.localized("Applying…"), systemImage: "arrow.triangle.2.circlepath")
+							Label(String.localized("Applying…"), systemImage: "arrow.triangle.2.circlepath")
 								.font(.wasm(.footnote)).foregroundStyle(.secondary)
 						} else if _bgPreview != nil || (_bgPath.isEmpty && !_bgURL.isEmpty) {
-							Label(.localized("Background applied"), systemImage: "checkmark.circle.fill")
+							Label(String.localized("Background applied"), systemImage: "checkmark.circle.fill")
 								.font(.wasm(.footnote)).foregroundStyle(.green)
 						} else if !_bgPath.isEmpty {
-							Label(.localized("Couldn't load the saved background"), systemImage: "exclamationmark.triangle.fill")
+							Label(String.localized("Couldn't load the saved background"), systemImage: "exclamationmark.triangle.fill")
 								.font(.wasm(.footnote)).foregroundStyle(.orange)
 						}
 					}
@@ -156,7 +156,7 @@ struct AppearanceView: View {
 				.settingsAnchor(.localized("Custom Background"))
 
 				PhotosPicker(selection: $_bgPickerItem, matching: .images) {
-					Label(.localized("Choose Photo"), systemImage: "photo")
+					Label(String.localized("Choose Photo"), systemImage: "photo")
 				}
 				.disabled(_bgBusy)
 				HStack(spacing: 10) {
@@ -165,7 +165,7 @@ struct AppearanceView: View {
 						.textContentType(.URL)
 						.autocorrectionDisabled()
 						.textInputAutocapitalization(.never)
-					Button(.localized("Apply")) {
+					Button(String.localized("Apply")) {
 						_bgBusy = true
 						Task { @MainActor in
 							if await WasmBackgroundStore.download(from: _bgLink) {
@@ -181,7 +181,7 @@ struct AppearanceView: View {
 					.disabled(_bgLink.trimmingCharacters(in: .whitespaces).isEmpty || _bgBusy)
 				}
 				if !_bgPath.isEmpty || !_bgURL.isEmpty {
-					Button(.localized("Remove Background"), systemImage: "trash", role: .destructive) {
+					Button(String.localized("Remove Background"), systemImage: "trash", role: .destructive) {
 						WasmBackgroundStore.remove()
 						_bgPreview = nil
 						_bgLink = ""
