@@ -190,7 +190,7 @@ struct HomeGetButton: View {
 		.onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in _refreshInstalled() }
 		.contextMenu { _quickActions }
 		.alert(.localized("Couldn't open that app"), isPresented: Binding(get: { _openFailure != nil }, set: { if !$0 { _openFailure = nil } })) {
-			Button(.localized("OK"), role: .cancel) {}
+			Button(String.localized("OK"), role: .cancel) {}
 		} message: {
 			Text(_openFailure ?? "")
 		}
@@ -260,10 +260,10 @@ struct HomeGetButton: View {
 		if onHideFromHome != nil || onHideSourceFromHome != nil {
 			Divider()
 			if let onHideFromHome {
-				Button(.localized("Hide from Home"), systemImage: "eye.slash") { onHideFromHome() }
+				Button(String.localized("Hide from Home"), systemImage: "eye.slash") { onHideFromHome() }
 			}
 			if let onHideSourceFromHome {
-				Button(.localized("Hide Source from Home"), systemImage: "eye.slash.circle") {
+				Button(String.localized("Hide Source from Home"), systemImage: "eye.slash.circle") {
 					onHideSourceFromHome()
 				}
 			}

@@ -1172,11 +1172,11 @@ struct HomeView: View {
 		}
 		.buttonStyle(PressableStyle(scale: 0.92))
 		.contextMenu {
-			Button(.localized("Edit Profile"), systemImage: "person.crop.circle.badge.plus") {
+			Button(String.localized("Edit Profile"), systemImage: "person.crop.circle.badge.plus") {
 				_showProfileEditor = true
 			}
 			if WasmProfileStore.hasImage {
-				Button(.localized("Remove Profile Picture"), systemImage: "trash", role: .destructive) {
+				Button(String.localized("Remove Profile Picture"), systemImage: "trash", role: .destructive) {
 					WasmProfileStore.remove()
 				}
 			}
@@ -2427,7 +2427,7 @@ struct HomeView: View {
 							}
 						}
 						.contextMenu {
-							Button(.localized("Hide Source from Home"), systemImage: "eye.slash") {
+							Button(String.localized("Hide Source from Home"), systemImage: "eye.slash") {
 								_prefs.hideSource(sourceKey: row.sourceKey, name: row.source.name ?? "")
 							}
 						}
@@ -2649,7 +2649,7 @@ struct HomeView: View {
 			}
 			.contentShape(Rectangle())
 			.contextMenu {
-				Button(.localized("Hide Section"), systemImage: "eye.slash") {
+				Button(String.localized("Hide Section"), systemImage: "eye.slash") {
 					_prefs.setSection(.categories, hidden: true)
 				}
 			}
@@ -2934,7 +2934,7 @@ struct HomeView: View {
 			.contentShape(Rectangle())
 			.contextMenu {
 				if let section {
-					Button(.localized("Hide Section"), systemImage: "eye.slash") {
+					Button(String.localized("Hide Section"), systemImage: "eye.slash") {
 						_prefs.setSection(section, hidden: true)
 					}
 				}
@@ -3071,10 +3071,10 @@ struct HomeView: View {
 	private func _rowMenu(_ entry: Entry) -> some View {
 		SourceAppMenu(app: entry.app, repository: entry.source, sourceID: entry.sourceID)
 		Divider()
-		Button(.localized("Hide from Home"), systemImage: "eye.slash") {
+		Button(String.localized("Hide from Home"), systemImage: "eye.slash") {
 			_prefs.hideApp(appKey: entry.appKey, name: entry.name)
 		}
-		Button(.localized("Hide Source from Home"), systemImage: "eye.slash.circle") {
+		Button(String.localized("Hide Source from Home"), systemImage: "eye.slash.circle") {
 			_prefs.hideSource(sourceKey: entry.sourceKey, name: entry.source.name ?? "")
 		}
 	}
@@ -3100,7 +3100,7 @@ struct HomeView: View {
 			Text(verbatim: .localized("Add a source and its apps, news and releases will fill this page."))
 				.font(.wasm(.subheadline)).foregroundStyle(.secondary)
 				.multilineTextAlignment(.center)
-			Button(.localized("Go to Sources")) {
+			Button(String.localized("Go to Sources")) {
 				TabSelectionObserver.shared.selectedTab = .sources
 			}
 			.buttonStyle(.wasmGlass(emphasized: true))
@@ -3197,7 +3197,7 @@ private struct HomeTelegramContent: View {
 						}
 						.buttonStyle(PressableStyle())
 						.contextMenu {
-							Button(.localized("Hide from Home"), systemImage: "eye.slash") {
+							Button(String.localized("Hide from Home"), systemImage: "eye.slash") {
 								_prefs.hideChannel(id: chat.id, title: chat.title)
 							}
 						}
@@ -3282,17 +3282,17 @@ struct EditHomeView: View {
 				}
 
 				Section {
-					Button(.localized("Reset Home"), systemImage: "arrow.counterclockwise") {
+					Button(String.localized("Reset Home"), systemImage: "arrow.counterclockwise") {
 						withAnimation { _prefs.reset() }
 					}
 					.disabled(_prefs.isDefault)
 				}
 			}
-			.navigationTitle(.localized("Edit Home"))
+			.navigationTitle(String.localized("Edit Home"))
 			.navigationBarTitleDisplayMode(.inline)
 			.toolbar {
 				ToolbarItem(placement: .topBarTrailing) {
-					Button(.localized("Done")) { _dismiss() }
+					Button(String.localized("Done")) { _dismiss() }
 						.fontWeight(.semibold)
 				}
 				ToolbarItem(placement: .topBarLeading) {
@@ -3307,7 +3307,7 @@ struct EditHomeView: View {
 		HStack {
 			Text(title).lineLimit(1)
 			Spacer()
-			Button(.localized("Unhide")) { unhide() }
+			Button(String.localized("Unhide")) { unhide() }
 				.font(.wasm(.subheadline).weight(.semibold))
 		}
 	}
@@ -3557,7 +3557,7 @@ struct WasmProfileEditorView: View {
 					Button {
 						_showPicker = true
 					} label: {
-						Label(.localized("Choose from Photos"), systemImage: "photo.on.rectangle")
+						Label(String.localized("Choose from Photos"), systemImage: "photo.on.rectangle")
 					}
 				} footer: {
 					Text(verbatim: .localized("Your picture is stored on this device and shown next to the notifications bell on Home."))
@@ -3577,7 +3577,7 @@ struct WasmProfileEditorView: View {
 						_useLink()
 					} label: {
 						HStack {
-							Label(.localized("Use Image Link"), systemImage: "arrow.down.circle")
+							Label(String.localized("Use Image Link"), systemImage: "arrow.down.circle")
 							if _isDownloading {
 								Spacer()
 								ProgressView()
@@ -3598,16 +3598,16 @@ struct WasmProfileEditorView: View {
 							_link = ""
 							TelegramHaptics.success()
 						} label: {
-							Label(.localized("Remove Profile Picture"), systemImage: "trash")
+							Label(String.localized("Remove Profile Picture"), systemImage: "trash")
 						}
 					}
 				}
 			}
-			.navigationTitle(.localized("Profile"))
+			.navigationTitle(String.localized("Profile"))
 			.navigationBarTitleDisplayMode(.inline)
 			.toolbar {
 				ToolbarItem(placement: .topBarTrailing) {
-					Button(.localized("Done")) { _dismiss() }
+					Button(String.localized("Done")) { _dismiss() }
 						.fontWeight(.semibold)
 				}
 			}
@@ -3627,7 +3627,7 @@ struct WasmProfileEditorView: View {
 				}
 			}
 			.alert(.localized("Couldn't load that image"), isPresented: $_showError) {
-				Button(.localized("OK"), role: .cancel) {}
+				Button(String.localized("OK"), role: .cancel) {}
 			} message: {
 				Text(verbatim: .localized("Check the link points straight to an image and try again."))
 			}
