@@ -52,11 +52,11 @@ struct TweakInjectConfigView: View {
 				switch type {
 				case .appex:
 					Label(.localized("Placed in PlugIns/ and signed with the app."), systemImage: "puzzlepiece.extension")
-						.font(.footnote)
+						.font(.wasm(.footnote))
 						.foregroundStyle(.secondary)
 				case .bundle:
 					Label(.localized("Copied to the app root — no injection needed."), systemImage: "cube")
-						.font(.footnote)
+						.font(.wasm(.footnote))
 						.foregroundStyle(.secondary)
 				default:
 					TweakConfigFields(config: file.config, availableExtensions: _appex)

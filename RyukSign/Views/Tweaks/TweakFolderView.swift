@@ -66,7 +66,7 @@ struct TweakFolderView: View {
 						ForEach(_tweaks) { _row($0) }
 						if _tweaks.isEmpty {
 							Text(verbatim: .localized("No matches."))
-								.font(.footnote)
+								.font(.wasm(.footnote))
 								.foregroundColor(.disabled())
 						}
 					}

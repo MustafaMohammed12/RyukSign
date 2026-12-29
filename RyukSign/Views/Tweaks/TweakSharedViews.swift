@@ -48,7 +48,7 @@ struct TweakTargetingPicker: View {
 			if let available = availableExtensions {
 				if available.isEmpty {
 					Text(verbatim: .localized("This app has no extensions."))
-						.font(.footnote)
+						.font(.wasm(.footnote))
 						.foregroundColor(.disabled())
 				} else {
 					ForEach(available, id: \.self) { name in
@@ -57,7 +57,7 @@ struct TweakTargetingPicker: View {
 				}
 			} else {
 				Text(verbatim: .localized("You'll choose the extensions when signing an app."))
-					.font(.footnote)
+					.font(.wasm(.footnote))
 					.foregroundColor(.disabled())
 			}
 		}

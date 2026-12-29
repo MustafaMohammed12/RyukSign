@@ -439,7 +439,7 @@ extension TweakLibraryList {
 				ForEach(_allFiltered) { _row(for: $0) }
 				if _allFiltered.isEmpty {
 					Text(verbatim: .localized("No matches."))
-						.font(.footnote)
+						.font(.wasm(.footnote))
 						.foregroundColor(.disabled())
 				}
 			}
@@ -493,7 +493,7 @@ extension TweakLibraryList {
 					fill: Color(.secondarySystemGroupedBackground)
 				) {
 					Image(systemName: "folder.fill")
-						.font(.title)
+						.font(.wasm(.title))
 						.foregroundStyle(.tint)
 				}
 			}

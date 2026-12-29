@@ -130,7 +130,7 @@ struct TweakExtractionView: View {
 							}
 							Spacer()
 							Text(verbatim: .localized("%lld selected", arguments: _selection.count))
-								.font(.footnote)
+								.font(.wasm(.footnote))
 								.foregroundStyle(Color.primary.opacity(0.6))
 						}
 					}
@@ -195,7 +195,7 @@ struct TweakExtractionView: View {
 		if _filtered.isEmpty {
 			NBSection(.localized("Results")) {
 				Text(verbatim: .localized("No matches."))
-					.font(.footnote)
+					.font(.wasm(.footnote))
 					.foregroundColor(.disabled())
 			}
 		} else {
@@ -217,7 +217,7 @@ struct TweakExtractionView: View {
 				}
 			} label: {
 				Image(systemName: allSelected ? "checkmark.circle.fill" : (selectedInFolder > 0 ? "minus.circle.fill" : "circle"))
-					.font(.system(size: 18))
+					.font(.wasm(size: 18))
 					.foregroundStyle(selectedInFolder > 0 ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
 			}
 			.buttonStyle(.plain)
@@ -232,7 +232,7 @@ struct TweakExtractionView: View {
 					.lineLimit(1)
 					.truncationMode(.middle)
 				Text(verbatim: _folderSubtitle(count: group.items.count, selected: selectedInFolder))
-					.font(.caption2)
+					.font(.wasm(.caption2))
 					.foregroundStyle(Color.primary.opacity(0.55))
 			}
 		}
@@ -264,7 +264,7 @@ struct TweakExtractionView: View {
 					Text(candidate.name)
 						.lineLimit(1)
 					Text(verbatim: _subtitle(candidate, showFolder: showFolder))
-						.font(.caption)
+						.font(.wasm(.caption))
 						.foregroundStyle(Color.primary.opacity(0.6))
 						.lineLimit(1)
 						.truncationMode(.middle)
@@ -364,7 +364,7 @@ struct TweakIPAExtractView: View {
 					ProgressView()
 				}
 				Text(verbatim: .localized("Scanning %@…", arguments: ipaURL.lastPathComponent))
-					.font(.callout)
+					.font(.wasm(.callout))
 					.foregroundStyle(Color.primary.opacity(0.6))
 			}
 			.task { await _run() }

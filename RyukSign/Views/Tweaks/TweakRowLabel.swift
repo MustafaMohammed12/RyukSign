@@ -36,16 +36,16 @@ struct TweakRowLabel: View {
 	var body: some View {
 		HStack(spacing: NBSpacing.row) {
 			Image(systemName: tweak.activeVersion?.fileType.systemImage ?? TabEnum.tweaks.icon)
-				.font(.system(size: 20, weight: .medium))
+				.font(.wasm(size: 20, weight: .medium))
 				.foregroundStyle(.tint)
 				.frame(width: 46, height: 46)
 				.background(Color.accentColor.opacity(0.2), in: RoundedRectangle(cornerRadius: Image.appIconCornerRadius(46), style: .continuous))
 
 			VStack(alignment: .leading, spacing: 3) {
 				Text(tweak.name)
-					.font(.headline)
+					.font(.wasm(.headline))
 				Text(_subtitle)
-					.font(.subheadline)
+					.font(.wasm(.subheadline))
 					.foregroundStyle(.secondary)
 				if let status = _status {
 					Label(status.title, systemImage: status.systemImage)
@@ -67,6 +67,6 @@ private struct _StatusLabelStyle: LabelStyle {
 			configuration.icon
 			configuration.title
 		}
-		.font(.caption.weight(.semibold))
+		.font(.wasm(.caption).weight(.semibold))
 	}
 }

@@ -129,7 +129,7 @@ extension TweakDetailView {
 		NBSection(.localized("Versions"), secondary: "\(tweak.versions.count)") {
 			if tweak.versions.isEmpty {
 				Text(verbatim: .localized("No versions."))
-					.font(.footnote)
+					.font(.wasm(.footnote))
 					.foregroundColor(.disabled())
 			} else {
 				ForEach(tweak.versions.sorted { $0.dateAdded > $1.dateAdded }) { version in
@@ -159,7 +159,7 @@ extension TweakDetailView {
 					Text(version.label)
 						.foregroundStyle(Color.primary)
 					Text(verbatim: "\(version.displaySummary) · \(_size(version.fileSize))")
-						.font(.caption)
+						.font(.wasm(.caption))
 						.foregroundStyle(Color.primary.opacity(0.6))
 						.lineLimit(1)
 				}
@@ -277,7 +277,7 @@ extension TweakDetailView {
 						.foregroundStyle(component.isEnabled ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.primary.opacity(0.45)))
 						.lineLimit(1)
 					Text(verbatim: "\(component.fileType.displayName) · \(_size(component.fileSize))")
-						.font(.caption)
+						.font(.wasm(.caption))
 						.foregroundStyle(Color.primary.opacity(0.6))
 				}
 			}

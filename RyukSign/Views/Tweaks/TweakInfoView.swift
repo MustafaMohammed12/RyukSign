@@ -98,7 +98,7 @@ struct TweakInfoView: View {
 			NBSection(.localized("Package Contents"), secondary: "\(a.debInstallPaths.count)") {
 				ForEach(a.debInstallPaths, id: \.self) { p in
 					Text(verbatim: p)
-						.font(.caption.monospaced())
+						.font(.wasm(.caption).monospaced())
 						.foregroundStyle(.secondary)
 						.lineLimit(1)
 						.truncationMode(.middle)
@@ -110,7 +110,7 @@ struct TweakInfoView: View {
 			NBSection(.localized("Linked Libraries"), secondary: "\(a.linkedLibraries.count)") {
 				ForEach(a.linkedLibraries, id: \.self) { lib in
 					Text(verbatim: lib)
-						.font(.caption.monospaced())
+						.font(.wasm(.caption).monospaced())
 						.foregroundStyle(.secondary)
 						.lineLimit(1)
 						.truncationMode(.middle)
@@ -176,7 +176,7 @@ struct TweakInfoView: View {
 				.foregroundStyle(tint)
 				.frame(width: 22)
 			Text(title)
-				.font(small ? .footnote : .body)
+				.font(.wasm(small ? .footnote : .body))
 				.foregroundStyle(small ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
 				.fixedSize(horizontal: false, vertical: true)
 			Spacer(minLength: 0)
