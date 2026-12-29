@@ -20,7 +20,7 @@ struct UpdatesSettingsView: View {
 	private let _certificates = Storage.shared.getAllCertificates()
 
 	var body: some View {
-		NBList(.localized("WasmSign Updates")) {
+		NBList(String.localized("WasmSign Updates")) {
 			_statusSection
 			_optionsSection
 			if !_manager.ignoredVersions.isEmpty { _ignoredSection }
@@ -28,7 +28,7 @@ struct UpdatesSettingsView: View {
 				NavigationLink(destination: AllVersionsView()) {
 					Label(String.localized("All Versions"), systemImage: "square.stack.3d.up")
 				}
-				.settingsAnchor(.localized("All Versions"))
+				.settingsAnchor(String.localized("All Versions"))
 			}
 		}
 		.sheet(item: $_selected) { release in
@@ -40,7 +40,7 @@ struct UpdatesSettingsView: View {
 	// MARK: Status
 
 	private var _statusSection: some View {
-		NBSection(.localized("Current Version")) {
+		NBSection(String.localized("Current Version")) {
 			HStack {
 				Text(verbatim: .localized("Installed"))
 				Spacer()
@@ -90,27 +90,27 @@ struct UpdatesSettingsView: View {
 
 	private var _optionsSection: some View {
 		Group {
-			NBSection(.localized("Options")) {
-				Toggle(.localized("Automatic Update Checks"), isOn: $_autoCheck)
-					.settingsAnchor(.localized("Automatic Update Checks"))
+			NBSection(String.localized("Options")) {
+				Toggle(String.localized("Automatic Update Checks"), isOn: $_autoCheck)
+					.settingsAnchor(String.localized("Automatic Update Checks"))
 				HStack(spacing: 6) {
 					Label(String.localized("WasmSign closes itself after you tap Install, so the update applies."), systemImage: "power")
 						.font(.wasm(.footnote))
 						.foregroundStyle(.secondary)
 					NewTag(setting: "selfUpdate.closeOnInstall")
 				}
-				Picker(.localized("Install Method"), selection: $_method) {
+				Picker(String.localized("Install Method"), selection: $_method) {
 					Text(verbatim: .localized("IDevice")).tag(1)
 					Text(verbatim: .localized("Server")).tag(0)
 				}
-				.settingsAnchor(.localized("Install Method"))
-				Picker(.localized("Signing Certificate"), selection: $_certUUID) {
+				.settingsAnchor(String.localized("Install Method"))
+				Picker(String.localized("Signing Certificate"), selection: $_certUUID) {
 					Text(verbatim: .localized("Selected Certificate")).tag("")
 					ForEach(_certificates, id: \.self) { cert in
 						Text(_certName(cert)).tag(cert.uuid ?? "")
 					}
 				}
-				.settingsAnchor(.localized("Signing Certificate"))
+				.settingsAnchor(String.localized("Signing Certificate"))
 			} footer: {
 				VStack(alignment: .leading, spacing: 6) {
 					Text(_method == 0
@@ -142,7 +142,7 @@ struct UpdatesSettingsView: View {
 	// MARK: Ignored
 
 	private var _ignoredSection: some View {
-		NBSection(.localized("Ignored Versions")) {
+		NBSection(String.localized("Ignored Versions")) {
 			ForEach(Array(_manager.ignoredVersions).sorted { SelfUpdateManager.compare($0, $1) == .orderedDescending }, id: \.self) { version in
 				HStack {
 					Text(version)

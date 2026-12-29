@@ -29,14 +29,14 @@ struct AppUpdatesSettingsView: View {
 	@State private var _sourceToggles: [String: Bool] = [:]
 
 	var body: some View {
-		NBList(.localized("App Updates")) {
+		NBList(String.localized("App Updates")) {
 			Section {
-				Toggle(.localized("Check on Launch"), isOn: $_checksOnLaunch)
-					.settingsAnchor(.localized("Check on Launch"))
-				Toggle(.localized("Show in Library"), isOn: $_libraryShowsUpdates)
-					.settingsAnchor(.localized("Show in Library"))
-				Toggle(.localized("Show Updates as Tab"), isOn: $_showsUpdatesAsTab)
-					.settingsAnchor(.localized("Show Updates as Tab"))
+				Toggle(String.localized("Check on Launch"), isOn: $_checksOnLaunch)
+					.settingsAnchor(String.localized("Check on Launch"))
+				Toggle(String.localized("Show in Library"), isOn: $_libraryShowsUpdates)
+					.settingsAnchor(String.localized("Show in Library"))
+				Toggle(String.localized("Show Updates as Tab"), isOn: $_showsUpdatesAsTab)
+					.settingsAnchor(String.localized("Show Updates as Tab"))
 				if _showsUpdatesAsTab {
 					Toggle(isOn: $_pinsTabs) {
 						HStack(spacing: 8) {
@@ -44,47 +44,47 @@ struct AppUpdatesSettingsView: View {
 							NewTag(setting: SourceTabBarView.pinsKey)
 						}
 					}
-					.settingsAnchor(.localized("Keep Updates Tab on Top"))
+					.settingsAnchor(String.localized("Keep Updates Tab on Top"))
 				}
-				Toggle(.localized("Update Count Badge"), isOn: $_showsUpdateBadge)
-					.settingsAnchor(.localized("Update Count Badge"))
+				Toggle(String.localized("Update Count Badge"), isOn: $_showsUpdateBadge)
+					.settingsAnchor(String.localized("Update Count Badge"))
 			} footer: {
 				Text(verbatim: .localized("Check on Launch refreshes your sources at startup to find updates."))
 			}
 
-			NBSection(.localized("Options")) {
-				Picker(.localized("Update From"), selection: $_updateToNewest) {
+			NBSection(String.localized("Options")) {
+				Picker(String.localized("Update From"), selection: $_updateToNewest) {
 					Text(verbatim: .localized("Ask Each Time")).tag(false)
 					Text(verbatim: .localized("Newest Version")).tag(true)
 				}
-				.settingsAnchor(.localized("Update From"))
-				Toggle(.localized("Skip Choice for One Source"), isOn: $_singleSourceDirectly)
-					.settingsAnchor(.localized("Skip Choice for One Source"))
-				Toggle(.localized("Group by App"), isOn: $_groupsByApp)
-					.settingsAnchor(.localized("Group by App"))
-				Toggle(.localized("Show Update All"), isOn: $_showsUpdateAll)
-					.settingsAnchor(.localized("Show Update All"))
+				.settingsAnchor(String.localized("Update From"))
+				Toggle(String.localized("Skip Choice for One Source"), isOn: $_singleSourceDirectly)
+					.settingsAnchor(String.localized("Skip Choice for One Source"))
+				Toggle(String.localized("Group by App"), isOn: $_groupsByApp)
+					.settingsAnchor(String.localized("Group by App"))
+				Toggle(String.localized("Show Update All"), isOn: $_showsUpdateAll)
+					.settingsAnchor(String.localized("Show Update All"))
 			} footer: {
 				Text(verbatim: .localized("Pinned sources and apps found in only one source update right away."))
 			}
 
-			NBSection(.localized("Notifications")) {
+			NBSection(String.localized("Notifications")) {
 				Toggle(isOn: $_notifyEnabled) {
 					HStack(spacing: 8) {
 						Text(verbatim: .localized("Update Notifications"))
 						NewTag(setting: "notifications.essentialOnly")
 					}
 				}
-				.settingsAnchor(.localized("Update Notifications"))
+				.settingsAnchor(String.localized("Update Notifications"))
 				if _notifyEnabled {
-					Toggle(.localized("Library App Updates"), isOn: $_notifyLibrary)
-						.settingsAnchor(.localized("Library App Updates"))
-					Toggle(.localized("New Source Releases"), isOn: $_notifyReleases)
-						.settingsAnchor(.localized("New Source Releases"))
-					Toggle(.localized("GitHub Source Releases"), isOn: $_notifyGitHub)
-						.settingsAnchor(.localized("GitHub Source Releases"))
-					Toggle(.localized("Background Notifications"), isOn: $_notifyBackground)
-						.settingsAnchor(.localized("Background Notifications"))
+					Toggle(String.localized("Library App Updates"), isOn: $_notifyLibrary)
+						.settingsAnchor(String.localized("Library App Updates"))
+					Toggle(String.localized("New Source Releases"), isOn: $_notifyReleases)
+						.settingsAnchor(String.localized("New Source Releases"))
+					Toggle(String.localized("GitHub Source Releases"), isOn: $_notifyGitHub)
+						.settingsAnchor(String.localized("GitHub Source Releases"))
+					Toggle(String.localized("Background Notifications"), isOn: $_notifyBackground)
+						.settingsAnchor(String.localized("Background Notifications"))
 					if _notifyStatus == .denied {
 						Button(String.localized("Allow Notifications in Settings")) {
 							if let url = URL(string: UIApplication.openSettingsURLString) {
@@ -101,7 +101,7 @@ struct AppUpdatesSettingsView: View {
 			}
 
 			if _notifyEnabled, _notifyReleases {
-				NBSection(.localized("Notify Per Source")) {
+				NBSection(String.localized("Notify Per Source")) {
 					ForEach(Storage.shared.getSources(), id: \.identifier) { source in
 						if let sourceID = source.identifier {
 							Toggle(source.name ?? sourceID, isOn: Binding(
@@ -121,7 +121,7 @@ struct AppUpdatesSettingsView: View {
 					Text(verbatim: .localized("Ignored Updates"))
 				}
 				.badge(_skipped.bundleIDs.count)
-				.settingsAnchor(.localized("Ignored Updates"))
+				.settingsAnchor(String.localized("Ignored Updates"))
 			}
 		}
 		.task { _notifyStatus = await UpdateNotifications.authorizationStatus() }

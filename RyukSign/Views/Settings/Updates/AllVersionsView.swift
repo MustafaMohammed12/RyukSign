@@ -43,7 +43,7 @@ struct AllVersionsView: View {
 	}
 
 	var body: some View {
-		NBList(.localized("All Versions"), type: .list) {
+		NBList(String.localized("All Versions"), type: .list) {
 			ForEach(_filtered) { release in
 				Button { _selected = release } label: { _row(release) }
 					.tint(.primary)
@@ -61,11 +61,11 @@ struct AllVersionsView: View {
 		.toolbar {
 			ToolbarItem(placement: .topBarTrailing) {
 				Menu {
-					Picker(.localized("Sort"), selection: $_newestFirst) {
+					Picker(String.localized("Sort"), selection: $_newestFirst) {
 						Text(verbatim: .localized("Newest First")).tag(true)
 						Text(verbatim: .localized("Oldest First")).tag(false)
 					}
-					Picker(.localized("Show"), selection: $_filter) {
+					Picker(String.localized("Show"), selection: $_filter) {
 						Text(verbatim: .localized("All")).tag(Filter.all)
 						Text(verbatim: .localized("Stable")).tag(Filter.stable)
 						Text(verbatim: .localized("Beta")).tag(Filter.beta)
@@ -90,10 +90,10 @@ struct AllVersionsView: View {
 			if _isLoadingPage {
 				ProgressView()
 			} else if let error = _loadError {
-				NBContentUnavailable(.localized("Couldn't Load Versions"), systemImage: "wifi.slash", description: error)
+				NBContentUnavailable(String.localized("Couldn't Load Versions"), systemImage: "wifi.slash", description: error)
 			}
 		} else if _filtered.isEmpty {
-			NBContentUnavailable(.localized("No Results"), systemImage: "magnifyingglass", description: .localized("No versions match your filters."))
+			NBContentUnavailable(String.localized("No Results"), systemImage: "magnifyingglass", description: .localized("No versions match your filters."))
 		}
 	}
 
@@ -103,10 +103,10 @@ struct AllVersionsView: View {
 				HStack(spacing: 6) {
 					Text(release.version).font(.wasm(.body).weight(.medium))
 					if release.id == _manager.latest?.id {
-						_pill(.localized("Latest"), color: .accentColor)
+						_pill(String.localized("Latest"), color: .accentColor)
 					}
 					if release.isPrerelease {
-						_pill(.localized("Beta"), color: .orange)
+						_pill(String.localized("Beta"), color: .orange)
 					}
 				}
 				if let date = release.publishedAt {
