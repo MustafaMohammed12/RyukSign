@@ -38,7 +38,7 @@ struct LogsHistoryView: View {
 					Button(String.localized("Refresh"), systemImage: "arrow.clockwise") { _load() }
 					Divider()
 					Button(String.localized("Clear"), systemImage: "trash", role: .destructive) {
-						Confirmation.clearHistory.ask(.localized("Activity Logs"), button: .localized("Clear")) {
+						Confirmation.clearHistory.ask(String.localized("Activity Logs"), button: .localized("Clear")) {
 							FileLogger.clear()
 							_entries = []
 						}
