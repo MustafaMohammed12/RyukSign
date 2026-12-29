@@ -26,7 +26,7 @@ struct EscapeScanSettingsView: View {
 				)
 
 				Toggle(isOn: $_rawSyscalls) {
-					Label(.localized("Raw Syscalls"), systemImage: "cpu")
+					Label(String.localized("Raw Syscalls"), systemImage: "cpu")
 				}
 				.settingsAnchor(.localized("Raw Syscalls"))
 			} footer: {
@@ -46,7 +46,7 @@ struct EscapeScanSettingsView: View {
 
 			NBSection(.localized("Trusted Apps"), secondary: "\(_trustedApps.entries.count)") {
 				HStack {
-					Label(.localized("Trust This App"), systemImage: "checkmark.shield.fill")
+					Label(String.localized("Trust This App"), systemImage: "checkmark.shield.fill")
 					Spacer()
 					NewTag(setting: "escape.trustedApps")
 				}

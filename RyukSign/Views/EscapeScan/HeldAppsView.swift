@@ -63,7 +63,7 @@ struct HeldAppsView: View {
 			if isSigning {
 				ProgressView()
 			} else {
-				Button(.localized("Skip")) { _held.remove(item.id) }
+				Button(String.localized("Skip")) { _held.remove(item.id) }
 					.font(.wasm(.subheadline).weight(.medium))
 					.buttonStyle(.wasmGlass(corner: 12))
 			}

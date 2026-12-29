@@ -100,8 +100,8 @@ struct EscapeScanView: View {
 			isPresented: Binding(get: { _allowing != nil }, set: { if !$0 { _allowing = nil } }),
 			presenting: _allowing
 		) { binary in
-			Button(.localized("Allow")) { model.allow(binary) }
-			Button(.localized("Cancel"), role: .cancel) {}
+			Button(String.localized("Allow")) { model.allow(binary) }
+			Button(String.localized("Cancel"), role: .cancel) {}
 		} message: { _ in
 			Text(verbatim: .localized("It won't be flagged again. Only this exact file is allowed, so a fake with the same name is still scanned."))
 		}
@@ -111,14 +111,14 @@ struct EscapeScanView: View {
 	private var _toolbar: some ToolbarContent {
 		if let decide {
 			ToolbarItem(placement: .cancellationAction) {
-				Button(.localized("Cancel"), role: .cancel) { _finish(decide, false) }
+				Button(String.localized("Cancel"), role: .cancel) { _finish(decide, false) }
 			}
 			ToolbarItem(placement: .confirmationAction) {
-				Button(.localized("Sign Anyway")) { _finish(decide, true) }
+				Button(String.localized("Sign Anyway")) { _finish(decide, true) }
 			}
 		} else if !isPushed {
 			ToolbarItem(placement: .confirmationAction) {
-				Button(.localized("Done")) { _dismiss() }
+				Button(String.localized("Done")) { _dismiss() }
 			}
 		}
 	}
@@ -198,7 +198,7 @@ struct EscapeScanView: View {
 					EscapeTrustedApps.shared.trust(name: trustName ?? title, bundleIdentifier: trustBundleIdentifier)
 					if let decide { _finish(decide, true) } else { _dismiss() }
 				} label: {
-					Label(.localized("Trust This App"), systemImage: "checkmark.shield.fill")
+					Label(String.localized("Trust This App"), systemImage: "checkmark.shield.fill")
 				}
 			} footer: {
 				Text(verbatim: .localized("Future installs of this app won't show the escape scan warning again. You can remove it in Settings, Escape Scan, Trusted Apps."))
@@ -208,7 +208,7 @@ struct EscapeScanView: View {
 		if !report.isClean {
 			Section {
 				ShareLink(item: report.text) {
-					Label(.localized("Share Report"), systemImage: "square.and.arrow.up")
+					Label(String.localized("Share Report"), systemImage: "square.and.arrow.up")
 				}
 			}
 		}
@@ -234,11 +234,11 @@ struct EscapeScanView: View {
 			}
 		}
 		.contextMenu {
-			Button(.localized("Copy Path"), systemImage: "doc.on.doc") {
+			Button(String.localized("Copy Path"), systemImage: "doc.on.doc") {
 				UIPasteboard.general.string = binary.path
 			}
 			if !binary.fingerprints.isEmpty {
-				Button(.localized("Allow"), systemImage: "checkmark.shield") { _allowing = binary }
+				Button(String.localized("Allow"), systemImage: "checkmark.shield") { _allowing = binary }
 			}
 		}
 	}
@@ -263,7 +263,7 @@ struct EscapeScanView: View {
 		}
 		.padding(.vertical, 2)
 		.contextMenu {
-			Button(.localized("Copy"), systemImage: "doc.on.doc") {
+			Button(String.localized("Copy"), systemImage: "doc.on.doc") {
 				UIPasteboard.general.string = ([finding.rule.title] + finding.details).joined(separator: "\n")
 			}
 		}
