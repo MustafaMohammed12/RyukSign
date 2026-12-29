@@ -142,7 +142,7 @@ private struct InstallCardContent: View {
 				Button(String.localized("Details")) { _isShowingError = true }
 					.buttonStyle(.wasmGlass(corner: 16))
 					.font(.wasm(.subheadline).weight(.semibold))
-					.alert(.localized("Install Failed"), isPresented: $_isShowingError) {
+					.alert(String.localized("Install Failed"), isPresented: $_isShowingError) {
 						Button(String.localized("Copy")) { UIPasteboard.general.string = failure.message }
 						Button(String.localized("OK"), role: .cancel) {}
 					} message: {
