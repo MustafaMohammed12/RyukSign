@@ -728,7 +728,7 @@ final class TelegramFilesModel: ObservableObject {
 	var hasSavedSession: Bool { credentials.hasSavedSession }
 	private var restoreTask: Task<Void, Never>?
 	@Published var downloadProgress: [Int64: Double] = [:]   // message id -> 0...1
-	private var _progressPublishedAt: [Int64: Date] = [:]
+	private var _progressPublishedAt: [Int64: Foundation.Date] = [:]
 	/// Downloads already running, keyed chat+message like the
 	/// DownloadManager entry id, so a second tap (Search row, context
 	/// menu, swipe) can't start a duplicate TDLib download feeding
