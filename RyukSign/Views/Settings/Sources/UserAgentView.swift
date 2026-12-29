@@ -41,8 +41,8 @@ struct UserAgentView: View {
 							_editing = source
 						} label: {
 							FRIconCellView(
-								title: source.name ?? .localized("Unknown"),
-								subtitle: source.identifier.flatMap { _settings.overrides[$0] } ?? .localized("Default"),
+								title: source.name ?? String.localized("Unknown"),
+								subtitle: source.identifier.flatMap { _settings.overrides[$0] } ?? String.localized("Default"),
 								iconUrl: source.iconURL,
 								size: 40
 							)

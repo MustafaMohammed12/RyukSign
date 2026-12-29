@@ -41,7 +41,7 @@ struct HiddenAppsView: View {
 			.map { source, entries in
 				SourceSection(
 					id: source ?? "",
-					title: source.map { _sourceNames[$0] ?? $0 } ?? .localized("All Sources"),
+					title: source.map { _sourceNames[$0] ?? $0 } ?? String.localized("All Sources"),
 					entries: entries.sorted { _name($0).localizedCaseInsensitiveCompare(_name($1)) == .orderedAscending }
 				)
 			}
