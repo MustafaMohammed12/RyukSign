@@ -22,8 +22,8 @@ enum LoopbackVPN {
 
 	static var mobileDataMessage: String {
 		InstallConnection.current == .direct
-			? .localized("Join Wi-Fi, turn on Personal Hotspot, or use Server.")
-			: .localized("iOS blocks IDevice installs on mobile data. Join Wi-Fi, turn mobile data off, or use Server.")
+			? String.localized("Join Wi-Fi, turn on Personal Hotspot, or use Server.")
+			: String.localized("iOS blocks IDevice installs on mobile data. Join Wi-Fi, turn mobile data off, or use Server.")
 	}
 
 	static var usesServerOnMobileData: Bool {

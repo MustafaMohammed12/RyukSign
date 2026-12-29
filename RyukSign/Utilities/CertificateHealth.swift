@@ -67,12 +67,12 @@ enum CertificateHealth {
 			daysLeft: daysLeft,
 			revokedText: revoked ? String.localized("Revoked")
 				: status == nil ? String.localized("Couldn't verify (no connection?)")
-				: .localized("Not revoked"),
+				: String.localized("Not revoked"),
 			isRevoked: revoked,
 			teamText: team.isEmpty ? String.localized("Unknown") : team,
 			entitlementsText: entitlementParts.joined(separator: "\n"),
 			filesText: filesOK ? String.localized("Certificate + profile present")
-				: .localized("Missing certificate or profile file")
+				: String.localized("Missing certificate or profile file")
 		)
 	}
 

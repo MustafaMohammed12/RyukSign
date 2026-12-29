@@ -988,7 +988,7 @@ final class TelegramFilesModel: ObservableObject {
 			content.title = .localized("New file in %@", arguments: title)
 			content.body = fresh.count == 1
 				? first.filename
-				: .localized("%lld new files, newest: %@", arguments: fresh.count, first.filename)
+				: String.localized("%lld new files, newest: %@", arguments: fresh.count, first.filename)
 			content.sound = .default
 			NotificationRouter.configure(content, kind: .telegram, route: .telegram(chatID: chatId))
 			try? await UNUserNotificationCenter.current().add(UNNotificationRequest(
