@@ -35,7 +35,7 @@ struct CertificatesInfoView: View {
 				}
 				
 				Section {
-					Button(.localized("Open in Files"), systemImage: "folder") {
+					Button(String.localized("Open in Files"), systemImage: "folder") {
 						UIApplication.open(Storage.shared.getUuidDirectory(for: cert)!.toSharedDocumentsURL()!)
 					}
 				}

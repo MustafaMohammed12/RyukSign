@@ -31,12 +31,12 @@ struct CertificatesInfoEntitlementView: View {
 						Button {
 							_copy(_readableString)
 						} label: {
-							Label(.localized("Copy as Text"), systemImage: "doc.on.doc")
+							Label(String.localized("Copy as Text"), systemImage: "doc.on.doc")
 						}
 						Button {
 							_copy(_plistString)
 						} label: {
-							Label(.localized("Copy as Property List"), systemImage: "chevron.left.forwardslash.chevron.right")
+							Label(String.localized("Copy as Property List"), systemImage: "chevron.left.forwardslash.chevron.right")
 						}
 					}
 
@@ -44,17 +44,17 @@ struct CertificatesInfoEntitlementView: View {
 						Button {
 							_export(_readableString, fileName: "entitlements.txt")
 						} label: {
-							Label(.localized("Readable Text (.txt)"), systemImage: "doc.text")
+							Label(String.localized("Readable Text (.txt)"), systemImage: "doc.text")
 						}
 						Button {
 							_export(_jsonString, fileName: "entitlements.json")
 						} label: {
-							Label(.localized("JSON (.json)"), systemImage: "curlybraces")
+							Label(String.localized("JSON (.json)"), systemImage: "curlybraces")
 						}
 						Button {
 							_export(_plistString, fileName: "entitlements.plist")
 						} label: {
-							Label(.localized("Property List (.plist)"), systemImage: "doc.badge.gearshape")
+							Label(String.localized("Property List (.plist)"), systemImage: "doc.badge.gearshape")
 						}
 					}
 				} label: {
