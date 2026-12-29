@@ -29,22 +29,22 @@ struct InstallRecordView: View {
 				Section { _actions }
 			}
 
-			NBSection(.localized("Details")) {
-				_cell(.localized("Status"), record.event.title)
-				_cell(.localized("Date"), record.date.formatted(date: .abbreviated, time: .shortened))
-				_cell(.localized("Version"), record.version)
-				_cell(.localized("Identifier"), record.identifier)
+			NBSection(String.localized("Details")) {
+				_cell(String.localized("Status"), record.event.title)
+				_cell(String.localized("Date"), record.date.formatted(date: .abbreviated, time: .shortened))
+				_cell(String.localized("Version"), record.version)
+				_cell(String.localized("Identifier"), record.identifier)
 				if record.originalIdentifier != record.identifier {
-					_cell(.localized("Original Identifier"), record.originalIdentifier)
+					_cell(String.localized("Original Identifier"), record.originalIdentifier)
 				}
-				_cell(.localized("Certificate"), record.certificate)
+				_cell(String.localized("Certificate"), record.certificate)
 			}
 
 			if record.sourceName != nil || record.downloadURL != nil {
-				NBSection(.localized("Source")) {
-					_cell(.localized("Name"), record.sourceName)
-					_cell(.localized("URL"), record.sourceURL?.absoluteString)
-					_cell(.localized("Download URL"), record.downloadURL?.absoluteString)
+				NBSection(String.localized("Source")) {
+					_cell(String.localized("Name"), record.sourceName)
+					_cell(String.localized("URL"), record.sourceURL?.absoluteString)
+					_cell(String.localized("Download URL"), record.downloadURL?.absoluteString)
 				}
 			}
 

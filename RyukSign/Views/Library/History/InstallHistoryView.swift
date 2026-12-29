@@ -66,7 +66,7 @@ struct InstallHistoryView: View {
 						description: .localized("Apps you sign or install show up here.")
 					)
 				} else {
-					NBContentUnavailable(.localized("No Results"), systemImage: "magnifyingglass", description: "")
+					NBContentUnavailable(String.localized("No Results"), systemImage: "magnifyingglass", description: "")
 				}
 			}
 		}
@@ -74,7 +74,7 @@ struct InstallHistoryView: View {
 			if !_history.records.isEmpty {
 				NBToolbarMenu(systemImage: "ellipsis", style: .icon, placement: .topBarTrailing) {
 					Button(String.localized("Clear History"), systemImage: "trash", role: .destructive) {
-						Confirmation.clearHistory.ask(.localized("Clear History"), button: .localized("Clear")) {
+						Confirmation.clearHistory.ask(String.localized("Clear History"), button: .localized("Clear")) {
 							_history.clear()
 						}
 					}
