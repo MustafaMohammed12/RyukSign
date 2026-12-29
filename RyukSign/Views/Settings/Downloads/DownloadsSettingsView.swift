@@ -21,7 +21,7 @@ struct DownloadsSettingsView: View {
 
 	// MARK: Body
 	var body: some View {
-		NBList(.localized("Downloads")) {
+		NBList(String.localized("Downloads")) {
 			Section {
 				DownloadDisplayPreview(prefs: _tabs, display: _display, size: _size, headerState: _headerState, fitsMenu: _fitsMenu, showsHeaderInSources: _showsHeaderInSources)
 			}
@@ -32,7 +32,7 @@ struct DownloadsSettingsView: View {
 				} label: {
 					Label(String.localized("Show Progress"), systemImage: "eye")
 				}
-				.settingsAnchor(.localized("Show Progress"))
+				.settingsAnchor(String.localized("Show Progress"))
 
 				switch _display {
 				case .floating: _floatingOptions
@@ -44,11 +44,11 @@ struct DownloadsSettingsView: View {
 			}
 
 			Section {
-				Toggle(.localized("Downloads Tab"), systemImage: TabEnum.downloads.icon, isOn: Binding(
+				Toggle(String.localized("Downloads Tab"), systemImage: TabEnum.downloads.icon, isOn: Binding(
 					get: { _hasTab },
 					set: { _tabs.setHidden(.downloads, !$0) }
 				))
-				.settingsAnchor(.localized("Downloads Tab"))
+				.settingsAnchor(String.localized("Downloads Tab"))
 			} footer: {
 				if let note = _tabs.delayNote {
 					Text(note)
@@ -56,12 +56,12 @@ struct DownloadsSettingsView: View {
 			}
 
 			Section {
-				Toggle(.localized("Keep Recent Downloads"), systemImage: "clock", isOn: $_keepsRecent)
-					.settingsAnchor(.localized("Keep Recent Downloads"))
+				Toggle(String.localized("Keep Recent Downloads"), systemImage: "clock", isOn: $_keepsRecent)
+					.settingsAnchor(String.localized("Keep Recent Downloads"))
 					.onChange(of: _keepsRecent) { keeps in
 						if !keeps { DownloadManager.shared.clearFinished() }
 					}
-				RowButton(.localized("Open Downloads"), systemImage: "arrow.up.forward") { DownloadsNavigator.shared.open() }
+				RowButton(String.localized("Open Downloads"), systemImage: "arrow.up.forward") { DownloadsNavigator.shared.open() }
 			} footer: {
 				Text(verbatim: .localized("Failed downloads always stay so you can retry them."))
 			}
@@ -98,7 +98,7 @@ struct DownloadsSettingsView: View {
 			Slider(value: Binding(get: { _size }, set: { _size = $0.rounded() }), in: DownloadBubble.sizes)
 				.accessibilityLabel(String.localized("Icon Size"))
 		}
-		.settingsAnchor(.localized("Icon Size"))
+		.settingsAnchor(String.localized("Icon Size"))
 
 		// The menu is clear glass now, like the install
 		// card — no opaque menu colour to pick anymore.
@@ -112,7 +112,7 @@ struct DownloadsSettingsView: View {
 				Image(systemName: "arrow.up.and.down")
 			}
 		}
-		.settingsAnchor(.localized("Fit Menu to Downloads"))
+		.settingsAnchor(String.localized("Fit Menu to Downloads"))
 	}
 
 	@ViewBuilder
@@ -124,10 +124,10 @@ struct DownloadsSettingsView: View {
 		} label: {
 			Label(String.localized("Starts As"), systemImage: "rectangle.topthird.inset.filled")
 		}
-		.settingsAnchor(.localized("Starts As"))
+		.settingsAnchor(String.localized("Starts As"))
 
-		Toggle(.localized("Show in Sources Tab"), systemImage: TabEnum.sources.icon, isOn: $_showsHeaderInSources)
-			.settingsAnchor(.localized("Show in Sources Tab"))
+		Toggle(String.localized("Show in Sources Tab"), systemImage: TabEnum.sources.icon, isOn: $_showsHeaderInSources)
+			.settingsAnchor(String.localized("Show in Sources Tab"))
 	}
 }
 
