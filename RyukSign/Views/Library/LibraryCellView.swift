@@ -12,15 +12,16 @@ import NimbleViews
 
 /// The three Library row shapes: A clean (native rows, one
 /// meta line + inline days status), B boxed cards, C chips. Clean
-/// is the default since the native Library redesign (new
-/// storage key, so the old boxed/chips choice resets once);
+/// is the default (new storage key again for the clean
+/// Library, so a saved boxed/chips choice resets to clean
+/// once — Cards/Chips stay selectable in Settings);
 /// the Settings picker (Appearance > Library) switches live.
 enum LibraryRowStyle: String, CaseIterable {
 	case clean
 	case cards
 	case chips
 
-	static let key = "WasmSign.libraryRowStyle.native"
+	static let key = "WasmSign.libraryRowStyle.clean"
 
 	var title: String {
 		switch self {
@@ -102,7 +103,7 @@ struct LibraryCellView: View {
 				} label: {
 					Image(systemName: _isSelected ? "checkmark.circle.fill" : "circle")
 						.foregroundColor(_isSelected ? .accentColor : .secondary)
-						.font(.title2)
+						.font(.wasm(.title2))
 						.frame(width: 36, height: 44)
 						.contentShape(Rectangle())
 				}
@@ -118,7 +119,7 @@ struct LibraryCellView: View {
 			
 			VStack(alignment: .leading, spacing: 3) {
 				Text(app.name ?? .localized("Unknown"))
-					.font(.body.weight(.semibold))
+					.font(.wasm(.body).weight(.semibold))
 					.lineLimit(1)
 
 				// Meta in the chosen shape; no empty row while
@@ -187,7 +188,7 @@ struct LibraryCellView: View {
 			// B: every row its own flat boxed card (no shadow,
 			// blur or glass per row, so scrolling stays light).
 			if _rowStyle == .cards { return Color(.tertiarySystemFill) }
-			return isRegular ? Color(.quaternarySystemFill) : .clear
+			return .clear // clean: no grey box behind the row, any size class
 		}()
 
 		RoundedRectangle(cornerRadius: radius, style: .continuous)
@@ -204,7 +205,7 @@ struct LibraryCellView: View {
 			HStack(spacing: 5) {
 				if !_metaLine.isEmpty {
 					Text(_metaLine)
-						.font(.footnote).foregroundStyle(.secondary)
+						.font(.wasm(.footnote)).foregroundStyle(.secondary)
 						.lineLimit(1)
 						.layoutPriority(-1)
 						.environment(\.layoutDirection, .leftToRight)
@@ -271,7 +272,7 @@ struct LibraryCellView: View {
 				.fill(color)
 				.frame(width: 5, height: 5)
 			Text(text)
-				.font(.caption.weight(emphasized ? .semibold : .medium))
+				.font(.wasm(.caption).weight(emphasized ? .semibold : .medium))
 				.monospacedDigit()
 				.foregroundStyle(emphasized ? color : .secondary)
 				.lineLimit(1)
@@ -338,11 +339,11 @@ extension LibraryCellView {
 			HStack(spacing: 5) {
 				if let systemImage {
 					Image(systemName: systemImage)
-						.font(.footnote.weight(.semibold))
-						.foregroundStyle(.secondary)
+						.font(.wasm(.footnote).weight(.semibold))
+						.foregroundStyle(color)
 				}
 				Text(title)
-					.font(.subheadline.weight(.bold))
+					.font(.wasm(.subheadline).weight(.bold))
 					.foregroundStyle(color)
 					.lineLimit(1)
 			}
