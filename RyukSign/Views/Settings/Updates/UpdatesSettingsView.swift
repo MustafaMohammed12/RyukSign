@@ -114,8 +114,8 @@ struct UpdatesSettingsView: View {
 			} footer: {
 				VStack(alignment: .leading, spacing: 6) {
 					Text(_method == 0
-						 ? .localized("Server: the update is signed on-device, served by WasmSign's built-in local server, and iOS installs it after its prompt. No pairing file needed, and your certificate never leaves the device. Server type (Fully Local / Semi Local) is in Installation settings.")
-						 : .localized("IDevice: the update is signed on-device and installed over a pairing file."))
+						 ? String.localized("Server: the update is signed on-device, served by WasmSign's built-in local server, and iOS installs it after its prompt. No pairing file needed, and your certificate never leaves the device. Server type (Fully Local / Semi Local) is in Installation settings.")
+						 : String.localized("IDevice: the update is signed on-device and installed over a pairing file."))
 					Text(verbatim: .localized("Sign with the certificate you first installed WasmSign with, or iOS won't update it in place."))
 				}
 			}
@@ -155,6 +155,6 @@ struct UpdatesSettingsView: View {
 	}
 
 	private func _certName(_ cert: CertificatePair) -> String {
-		cert.nickname ?? Storage.shared.getProvisionFileDecoded(for: cert)?.Name ?? .localized("Unknown")
+		cert.nickname ?? Storage.shared.getProvisionFileDecoded(for: cert)?.Name ?? String.localized("Unknown")
 	}
 }
