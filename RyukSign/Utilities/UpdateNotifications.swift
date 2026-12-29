@@ -373,8 +373,7 @@ enum UpdateNotifications {
 		content.sound = .default
 		NotificationRouter.configure(content, kind: kind, route: route)
 		content.badge = NSNumber(value: max(1, AppUpdateChecker.shared.updateCount))
-		UNUserNotificationCenter.current().add(
-			UNNotificationRequest(identifier: id, content: content, trigger: nil)
-		)
+		Task { try? await UNUserNotificationCenter.current().add(
+			UNNotificationRequest(identifier: id, content: content, trigger: nil)) }
 	}
 }
