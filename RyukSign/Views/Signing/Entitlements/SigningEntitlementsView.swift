@@ -52,8 +52,8 @@ struct SigningEntitlementsView: View {
 		}
 		.alert(.localized("Rename"), isPresented: $_isRenamingPresenting, presenting: _fileToRename) { file in
 			TextField(.localized("Name"), text: $_newName)
-			Button(.localized("Cancel"), role: .cancel) {}
-			Button(.localized("OK")) {
+			Button(String.localized("Cancel"), role: .cancel) {}
+			Button(String.localized("OK")) {
 				_manager.rename(file.id, to: _newName)
 			}
 		}
@@ -100,14 +100,14 @@ extension SigningEntitlementsView {
 				if isSelected { bindingValue = nil }
 				_manager.delete(file.id)
 			} label: {
-				Label(.localized("Delete"), systemImage: "trash")
+				Label(String.localized("Delete"), systemImage: "trash")
 			}
 			Button {
 				_newName = file.name
 				_fileToRename = file
 				_isRenamingPresenting = true
 			} label: {
-				Label(.localized("Rename"), systemImage: "pencil")
+				Label(String.localized("Rename"), systemImage: "pencil")
 			}
 			.tint(.blue)
 		}
@@ -115,7 +115,7 @@ extension SigningEntitlementsView {
 
 	@ViewBuilder
 	private var _creationActions: some View {
-		Button(.localized("Import File"), systemImage: "square.and.arrow.down") {
+		Button(String.localized("Import File"), systemImage: "square.and.arrow.down") {
 			DocumentPicker.open([.xmlPropertyList, .plist, .entitlements, .mobileProvision, .json], folder: .entitlements) { urls in
 				guard let url = urls.first else { return }
 				if let entry = _manager.addImported(name: url.deletingPathExtension().lastPathComponent, from: url) {
@@ -125,16 +125,16 @@ extension SigningEntitlementsView {
 				}
 			}
 		}
-		Button(.localized("Create Blank"), systemImage: "doc.badge.plus") {
+		Button(String.localized("Create Blank"), systemImage: "doc.badge.plus") {
 			_select(_manager.addBlank(name: .localized("New Entitlements")), push: true)
 		}
 		if let certEntitlements = _certificateEntitlements {
-			Button(.localized("From Certificate"), systemImage: "checkmark.seal") {
+			Button(String.localized("From Certificate"), systemImage: "checkmark.seal") {
 				_select(_manager.add(name: .localized("From Certificate"), dict: certEntitlements), push: true)
 			}
 		}
 		if let appEntitlements = _appEntitlements {
-			Button(.localized("From App's Signature"), systemImage: "app.badge.checkmark") {
+			Button(String.localized("From App's Signature"), systemImage: "app.badge.checkmark") {
 				_select(_manager.add(name: .localized("From App's Signature"), dict: appEntitlements), push: true)
 			}
 		}
