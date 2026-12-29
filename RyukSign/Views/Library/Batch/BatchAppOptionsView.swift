@@ -45,7 +45,7 @@ struct BatchAppOptionsView: View {
 		}
 		.toolbar {
 			NBToolbarButton(
-				.localized("Reset"),
+				String.localized("Reset"),
 				style: .text,
 				placement: .topBarTrailing,
 				action: onReset
