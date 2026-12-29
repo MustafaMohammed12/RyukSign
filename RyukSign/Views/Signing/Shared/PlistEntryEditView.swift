@@ -134,7 +134,7 @@ struct PlistEntryEditView: View {
 
 	// MARK: Body
 	var body: some View {
-		NBList(originalKey == nil ? .localized("New Entry") : .localized("Edit Entry")) {
+		NBList(originalKey == nil ? String.localized("New Entry") : String.localized("Edit Entry")) {
 			Section {
 				if keyEditing {
 					TextField(String.localized("Key"), text: $_key)

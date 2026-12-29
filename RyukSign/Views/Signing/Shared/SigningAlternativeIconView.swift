@@ -92,7 +92,7 @@ struct SigningAlternativeIconView: View {
 		let apps = Storage.shared.getAllApps()
 			.filter { !AppOffload.shared.contains($0) && seen.insert($0.identifier ?? $0.uuid ?? "").inserted }
 			.sorted { ($0.name ?? "").localizedCaseInsensitiveCompare($1.name ?? "") == .orderedAscending }
-			.compactMap { app in Storage.shared.getAppDirectory(for: app).map { LibraryApp(name: app.name ?? .localized("Unknown"), directory: $0) } }
+			.compactMap { app in Storage.shared.getAppDirectory(for: app).map { LibraryApp(name: app.name ?? String.localized("Unknown"), directory: $0) } }
 
 		Task {
 			_library = await Task.detached(priority: .userInitiated) {
