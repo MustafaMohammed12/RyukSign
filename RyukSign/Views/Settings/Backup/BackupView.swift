@@ -103,7 +103,7 @@ struct BackupView: View {
 				VStack(spacing: 14) {
 					ProgressView()
 					Text(.localized("Working…"))
-						.font(.footnote)
+						.font(.wasm(.footnote))
 						.foregroundStyle(.secondary)
 				}
 				.padding(24)
