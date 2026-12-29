@@ -97,13 +97,13 @@ private struct VersionMatchRow: View {
 					Text(match.title)
 						.foregroundStyle(.primary)
 					Text(match.subtitle)
-						.font(.footnote)
+						.font(.wasm(.footnote))
 						.foregroundStyle(.secondary)
 				}
 				Spacer()
 				if _isOn {
 					Image(systemName: "checkmark")
-						.font(.body.weight(.semibold))
+						.font(.wasm(.body).weight(.semibold))
 						.foregroundStyle(.tint)
 				}
 			}

@@ -55,7 +55,7 @@ struct StorageDetailView: View {
 			if let explanation = _explanation, !_isEditing {
 				Section {
 					Text(explanation)
-						.font(.footnote)
+						.font(.wasm(.footnote))
 						.foregroundStyle(.secondary)
 				}
 			}
@@ -227,7 +227,7 @@ struct StorageEntryLabel: View {
 					.truncationMode(.middle)
 				if let subtitle = _subtitle {
 					Text(subtitle)
-						.font(.caption)
+						.font(.wasm(.caption))
 						.foregroundStyle(.secondary)
 				}
 			}
@@ -236,12 +236,12 @@ struct StorageEntryLabel: View {
 
 			if entry.isProtected {
 				Image(systemName: "lock.fill")
-					.font(.caption)
+					.font(.wasm(.caption))
 					.foregroundStyle(.secondary)
 			}
 
 			Text(entry.isMeasured ? entry.size.formattedFileSize : "000 KB")
-				.font(.subheadline)
+				.font(.wasm(.subheadline))
 				.foregroundStyle(.secondary)
 				.redacted(reason: entry.isMeasured ? [] : .placeholder)
 				.animation(.easeOut(duration: 0.2), value: entry.isMeasured)

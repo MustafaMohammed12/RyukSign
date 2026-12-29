@@ -170,7 +170,7 @@ struct StorageRowLabel: View {
 	var body: some View {
 		HStack(spacing: 12) {
 			Image(systemName: usage.category.symbol)
-				.font(.system(size: 14, weight: .semibold))
+				.font(.wasm(size: 14, weight: .semibold))
 				.foregroundStyle(.white)
 				.frame(width: 28, height: 28)
 				.background(usage.category.tint, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
@@ -179,7 +179,7 @@ struct StorageRowLabel: View {
 				Text(usage.category.title)
 				if usage.count > 0 {
 					Text(verbatim: .localized("%lld items", arguments: usage.count))
-						.font(.caption)
+						.font(.wasm(.caption))
 						.foregroundStyle(.secondary)
 				}
 			}
@@ -187,7 +187,7 @@ struct StorageRowLabel: View {
 			Spacer(minLength: 8)
 
 			Text(usage.size.formattedFileSize)
-				.font(.subheadline)
+				.font(.wasm(.subheadline))
 				.foregroundStyle(.secondary)
 		}
 	}
@@ -219,18 +219,18 @@ struct StorageUsageBar: View {
 		VStack(alignment: .leading, spacing: 10) {
 			HStack(alignment: .firstTextBaseline) {
 				Text(verbatim: (report?.total ?? 0).formattedFileSize)
-					.font(.system(size: 30, weight: .semibold, design: .rounded))
+					.font(.wasm(size: 30, weight: .semibold))
 					.contentTransition(.numericText())
 					.redacted(reason: report == nil ? .placeholder : [])
 				Text(.localized("used by WasmSign"))
-					.font(.subheadline)
+					.font(.wasm(.subheadline))
 					.foregroundStyle(.secondary)
 			}
 
 			_bar
 
 			Text(verbatim: .localized("%@ free on device", arguments: (report?.deviceFree ?? 0).formattedFileSize))
-				.font(.caption)
+				.font(.wasm(.caption))
 				.foregroundStyle(.secondary)
 				.redacted(reason: report == nil ? .placeholder : [])
 		}
