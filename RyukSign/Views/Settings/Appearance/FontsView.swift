@@ -21,7 +21,7 @@ struct FontsView: View {
 			NBSection(.localized("Preview")) {
 				_preview
 			} footer: {
-				Text(.localized("Rounded is the default. The font applies across the whole app right away."))
+				Text(verbatim: .localized("Rounded is the default. The font applies across the whole app right away."))
 			}
 
 			_fontSection(
@@ -51,20 +51,20 @@ struct FontsView: View {
 			}
 			Text(verbatim: "WasmSign \u{2022} \u{0648}\u{0633}\u{0645}\u{0633}\u{0627}\u{064A}\u{0646}")
 				.font(.wasm(.headline))
-			Text(.localized("The font applies across the whole app right away."))
+			Text(verbatim: .localized("The font applies across the whole app right away."))
 				.font(.wasm(.subheadline))
 				.foregroundStyle(.secondary)
 			HStack(spacing: 10) {
-				Text(.localized("OPEN"))
+				Text(verbatim: .localized("OPEN"))
 					.font(.wasm(.footnote).weight(.semibold))
 					.foregroundStyle(Color.wasmAction)
 					.padding(.horizontal, 14)
 					.frame(minHeight: 32)
 					.wasmGlassButton(corner: 12)
-				Text(.localized("Library"))
+				Text(verbatim: .localized("Library"))
 					.font(.wasm(.caption))
 					.foregroundStyle(.secondary)
-				Text(.localized("Sources"))
+				Text(verbatim: .localized("Sources"))
 					.font(.wasm(.caption))
 					.foregroundStyle(.secondary)
 			}

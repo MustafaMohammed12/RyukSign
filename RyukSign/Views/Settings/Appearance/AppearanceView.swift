@@ -74,7 +74,7 @@ struct AppearanceView: View {
 					FontsView()
 				} label: {
 					HStack(spacing: 8) {
-						Text(.localized("App Font"))
+						Text(verbatim: .localized("App Font"))
 						NewTag(setting: "appFont")
 						NewTag(setting: "fonts.page")
 						Spacer()
@@ -84,7 +84,7 @@ struct AppearanceView: View {
 				}
 				.settingsAnchor(.localized("App Font"))
 			} footer: {
-				Text(.localized("Rounded is the default. The font applies across the whole app right away."))
+				Text(verbatim: .localized("Rounded is the default. The font applies across the whole app right away."))
 			}
 
 			NBSection(.localized("Home")) {
@@ -94,7 +94,7 @@ struct AppearanceView: View {
 					}
 				} label: {
 					HStack(spacing: 8) {
-						Text(.localized("Hero Style"))
+						Text(verbatim: .localized("Hero Style"))
 						NewTag(setting: "heroStyle")
 					}
 				}
@@ -107,7 +107,7 @@ struct AppearanceView: View {
 					}
 				} label: {
 					HStack(spacing: 8) {
-						Text(.localized("Full Hero"))
+						Text(verbatim: .localized("Full Hero"))
 						NewTag(setting: "heroArtworkStyle")
 					}
 				}
@@ -128,10 +128,10 @@ struct AppearanceView: View {
 					}
 					VStack(alignment: .leading, spacing: 2) {
 						HStack(spacing: 8) {
-							Text(.localized("Custom Background"))
+							Text(verbatim: .localized("Custom Background"))
 							NewTag(setting: "customBackground")
 						}
-						Text(.localized("Photo or image link behind Home"))
+						Text(verbatim: .localized("Photo or image link behind Home"))
 							.font(.wasm(.footnote)).foregroundStyle(.secondary)
 						// Explicit load state: busy / applied /
 						// failed (stored but unreadable — used to
@@ -188,7 +188,7 @@ struct AppearanceView: View {
 					}
 				}
 			} footer: {
-				Text(.localized("Full Screen runs the hero behind the status bar; Card keeps it in a rounded card. A custom background blends under the hero artwork, so Home always matches the hero."))
+				Text(verbatim: .localized("Full Screen runs the hero behind the status bar; Card keeps it in a rounded card. A custom background blends under the hero artwork, so Home always matches the hero."))
 			}
 
 			NBSection(.localized("Theme")) {
@@ -212,7 +212,7 @@ struct AppearanceView: View {
 					}
 				} label: {
 					HStack(spacing: 8) {
-						Text(.localized("Library Rows"))
+						Text(verbatim: .localized("Library Rows"))
 						NewTag(setting: "library.clean")
 					}
 				}
@@ -230,14 +230,14 @@ struct AppearanceView: View {
 					}
 				}
 			} footer: {
-				Text(.localized("Clean is one quiet line, Cards boxes every app, Chips shows version, size and certificate as pills. Applies to the Library right away."))
+				Text(verbatim: .localized("Clean is one quiet line, Cards boxes every app, Chips shows version, size and certificate as pills. Applies to the Library right away."))
 			}
 
 			Section {
 				NavigationLink(.localized("Menu Items"), destination: MenuActionsView())
 				.settingsAnchor(.localized("Menu Items"))
 			} footer: {
-				Text(.localized("Choose which extra items show when you hold an app or tweak."))
+				Text(verbatim: .localized("Choose which extra items show when you hold an app or tweak."))
 			}
 
 			if #available(iOS 19.0, *) {
@@ -245,7 +245,7 @@ struct AppearanceView: View {
 					Toggle(.localized("Enable Liquid Glass"), isOn: $_ignoreSolariumLinkedOnCheck)
 						.settingsAnchor(.localized("Enable Liquid Glass"))
 				} footer: {
-					Text(.localized("This enables liquid glass for this app, this requires a restart of the app to take effect."))
+					Text(verbatim: .localized("This enables liquid glass for this app, this requires a restart of the app to take effect."))
 				}
 			}
 		}
@@ -321,7 +321,7 @@ struct AppearanceView: View {
 				}
 			}
 			Spacer()
-			Text(.localized("OPEN"))
+			Text(verbatim: .localized("OPEN"))
 				.font(.wasm(.headline).bold())
 				.foregroundStyle(Color.wasmAction)
 				.lineLimit(1)
