@@ -1657,9 +1657,6 @@ struct HomeView: View {
 			.scrollTargetBehavior(.paging)
 			.scrollPosition(id: $_heroScrollID)
 			.modifier(_HeroGeometryFeed(model: feedsBackground ? _heroTransition : nil, pageWidth: pageWidth))
-			.onScrollPhaseChange { _, phase in
-				_touch.touching = phase.isScrolling
-			}
 			.frame(width: pageWidth, height: _heroHeight)
 			.onAppear {
 				if _heroScrollID == nil, ids.indices.contains(_heroPage) {
@@ -1703,7 +1700,7 @@ struct HomeView: View {
 		}
 	}
 
-	private func _heroCarousel(extendsIntoStatusBar: Bool = false, horizontalInset: CGFloat = 0,
+	@ViewBuilder private func _heroCarousel(extendsIntoStatusBar: Bool = false, horizontalInset: CGFloat = 0,
 							   feedsBackground: Bool = true) -> some View {
 		let pageWidth = _heroPageWidth(horizontalInset: horizontalInset)
 		ZStack(alignment: .top) {
@@ -4000,7 +3997,7 @@ private struct _Top10Poster: View {
 private extension View {
 	@ViewBuilder
 	func wasmScrollTouchTracking(_ setTouching: @escaping (Bool) -> Void) -> some View {
-		if #available(iOS 17.0, *) {
+		if #available(iOS 18.0, *) {
 			onScrollPhaseChange { _, phase in
 				setTouching(phase.isScrolling)
 			}
