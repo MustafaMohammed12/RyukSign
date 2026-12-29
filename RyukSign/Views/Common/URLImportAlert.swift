@@ -24,8 +24,8 @@ private struct URLImportAlert: ViewModifier {
 					.keyboardType(.URL)
 					.textInputAutocapitalization(.never)
 					.autocorrectionDisabled()
-				Button(.localized("Cancel"), role: .cancel) { _address = "" }
-				Button(.localized("Download"), action: _download)
+				Button(String.localized("Cancel"), role: .cancel) { _address = "" }
+				Button(String.localized("Download"), action: _download)
 			}
 	}
 
