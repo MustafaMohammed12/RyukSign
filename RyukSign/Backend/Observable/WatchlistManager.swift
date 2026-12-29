@@ -187,9 +187,8 @@ final class WatchlistManager: ObservableObject {
 			)
 			content.sound = .default
 			NotificationRouter.configure(content, kind: .watchlist, route: .updates)
-			UNUserNotificationCenter.current().add(
-				UNNotificationRequest(identifier: "watchlist.summary", content: content, trigger: nil)
-			)
+			Task { try? await UNUserNotificationCenter.current().add(
+				UNNotificationRequest(identifier: "watchlist.summary", content: content, trigger: nil)) }
 		}
 
 		if changed { _save() }
@@ -236,13 +235,12 @@ final class WatchlistManager: ObservableObject {
 		)
 		content.sound = .default
 		NotificationRouter.configure(content, kind: .watchlist, route: .app(appID: appID, appName: entry.name, sourceID: sourceID))
-		UNUserNotificationCenter.current().add(
+		Task { try? await UNUserNotificationCenter.current().add(
 			UNNotificationRequest(
 				identifier: "watchlist.\(entry.id).\(version)",
 				content: content,
 				trigger: nil
-			)
-		)
+			)) }
 	}
 
 	private func _save() {
