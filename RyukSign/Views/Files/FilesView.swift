@@ -61,7 +61,7 @@ private extension FilesView {
 				ScrollView {
 					VStack(alignment: .leading, spacing: 8) {
 						_summary
-							.font(.footnote)
+							.font(.wasm(.footnote))
 							.foregroundStyle(.secondary)
 							.padding(.horizontal, 20)
 						LazyVGrid(columns: [GridItem(.adaptive(minimum: 92, maximum: 120), spacing: 8, alignment: .top)], spacing: 6) {
@@ -152,13 +152,13 @@ private extension FilesView {
 						.progressViewStyle(.circular)
 						.controlSize(.large)
 					Text(progress, format: .percent.precision(.fractionLength(0)))
-						.font(.caption.monospacedDigit())
+						.font(.wasm(.caption).monospacedDigit())
 						.foregroundStyle(.secondary)
 				} else {
 					ProgressView().controlSize(.large)
 				}
 				Text(busy.message)
-					.font(.subheadline.weight(.semibold))
+					.font(.wasm(.subheadline).weight(.semibold))
 			}
 			.frame(minWidth: 140)
 			.padding(24)
@@ -208,11 +208,11 @@ private extension FilesView {
 						}
 					}
 				Text(entry.name)
-					.font(.caption.weight(.medium))
+					.font(.wasm(.caption).weight(.medium))
 					.lineLimit(2)
 					.multilineTextAlignment(.center)
 				Text(entry.version ?? (entry.isDirectory ? .localized("%lld items", arguments: entry.childCount) : (entry.isMeasured ? entry.size.formattedFileSize : "")))
-					.font(.caption2)
+					.font(.wasm(.caption2))
 					.foregroundStyle(.secondary)
 			}
 			.frame(maxWidth: .infinity, alignment: .top)
@@ -257,7 +257,7 @@ private extension FilesView {
 	func _checkmark(_ entry: StorageEntry) -> some View {
 		let isSelected = _selection.contains(entry.id)
 		return Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-			.font(.title3)
+			.font(.wasm(.title3))
 			.foregroundStyle(isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
 	}
 

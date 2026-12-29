@@ -112,14 +112,13 @@ struct FileHexEditorView: View {
 					Button { _find(forward: false) } label: { Image(systemName: "chevron.up") }
 					Button { _find(forward: true) } label: { Image(systemName: "chevron.down") }
 				}
-				.font(.footnote)
+				.font(.wasm(.footnote))
 			}
 			if let row = _document.selection {
 				HStack(alignment: .center, spacing: 12) {
 					_inspector(at: row * _width)
 					Button(.localized("Edit")) { _beginEdit(row) }
-						.buttonStyle(.bordered)
-						.buttonBorderShape(.capsule)
+						.buttonStyle(.wasmGlass(corner: 14))
 				}
 			}
 			HStack {
@@ -130,7 +129,7 @@ struct FileHexEditorView: View {
 						.foregroundStyle(.tint)
 				}
 			}
-			.font(.caption)
+			.font(.wasm(.caption))
 			.foregroundStyle(.secondary)
 		}
 		.padding(.horizontal, 16)

@@ -17,6 +17,7 @@ struct EditorCancelButton: View {
 		Button(.localized("Cancel")) {
 			if isDirty { _isConfirming = true } else { _dismiss() }
 		}
+		.tint(.primary)
 		.confirmationDialog(.localized("Unsaved Changes"), isPresented: $_isConfirming, titleVisibility: .visible) {
 			Button(.localized("Discard Changes"), role: .destructive) { _dismiss() }
 		}
