@@ -189,7 +189,7 @@ struct TabBarSettingsView: View {
 				}
 				Spacer()
 				Image(systemName: "lock")
-					.font(.caption)
+					.font(.wasm(.caption))
 					.foregroundStyle(.secondary)
 			}
 

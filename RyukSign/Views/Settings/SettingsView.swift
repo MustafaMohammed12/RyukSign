@@ -124,7 +124,7 @@ struct SettingsView: View {
                         onClose()
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 13, weight: .bold))
+                            .font(.wasm(size: 13, weight: .bold))
                             .frame(width: 32, height: 32)
                             .background(Color(uiColor: .secondarySystemFill), in: Circle())
                     }
@@ -185,7 +185,7 @@ extension SettingsView {
                     SettingsLabel(.localized("Edit Home"), systemImage: "slider.horizontal.3", color: .indigo)
                     Spacer()
                     Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
+                        .font(.wasm(.caption).weight(.semibold))
                         .foregroundStyle(.secondary)
                 }
                 .foregroundStyle(.primary)
@@ -200,7 +200,7 @@ extension SettingsView {
                 CertificatesCellView(cert: cert)
             } else {
                 Text(.localized("No Certificate"))
-                    .font(.footnote)
+                    .font(.wasm(.footnote))
                     .foregroundColor(.secondary)
             }
             _link(.certificates)
@@ -249,7 +249,7 @@ extension SettingsView {
                 SettingsLabel(.localized("Profile Picture"), systemImage: "person.crop.circle.fill", color: .gray)
                 Spacer()
                 Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
+                    .font(.wasm(.caption).weight(.semibold))
                     .foregroundStyle(.secondary)
             }
             .foregroundStyle(.primary)
@@ -270,15 +270,15 @@ extension SettingsView {
                     _profileAvatar
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: WasmProfileStore.displayName.isEmpty ? .localized("Profile") : WasmProfileStore.displayName)
-                            .font(.title3.weight(.semibold))
+                            .font(.wasm(.title3).weight(.semibold))
                             .foregroundStyle(.primary)
                         Text(.localized("Tap to edit your profile"))
-                            .font(.subheadline)
+                            .font(.wasm(.subheadline))
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
                     Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
+                        .font(.wasm(.footnote).weight(.semibold))
                         .foregroundStyle(.tertiary)
                 }
                 .padding(.vertical, 6)
@@ -339,7 +339,7 @@ extension SettingsView {
                         Circle().fill(.green).frame(width: 7, height: 7)
                         Text(verbatim: "VPN").foregroundStyle(.secondary)
                     }
-                    .font(.subheadline)
+                    .font(.wasm(.subheadline))
                     .accessibilityElement()
                     .accessibilityLabel(String.localized("VPN connected"))
                 }
