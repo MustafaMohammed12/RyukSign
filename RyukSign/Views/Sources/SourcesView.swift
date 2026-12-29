@@ -54,8 +54,7 @@ struct SourcesView: View {
 
 	@FetchRequest(
 		entity: AltSource.entity(),
-		sortDescriptors: [NSSortDescriptor(keyPath: \AltSource.name, ascending: true)],
-		animation: .snappy
+		sortDescriptors: [NSSortDescriptor(keyPath: \AltSource.name, ascending: true)]
 	) private var _sources: FetchedResults<AltSource>
 
 	// MARK: Body
@@ -504,11 +503,11 @@ struct SourcesView: View {
 			let isSelected = _selectedSources.contains(source)
 			if isPremium {
 				Image(systemName: "lock.fill")
-					.font(.title3)
+					.font(.wasm(.title3))
 					.foregroundColor(.secondary.opacity(0.5))
 			} else {
 				Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-					.font(.title3)
+					.font(.wasm(.title3))
 					.foregroundColor(isSelected ? .accentColor : .secondary)
 			}
 		}
@@ -833,16 +832,18 @@ struct TelegramChannelsShelf: View {
 		@ViewBuilder label: () -> Label
 	) -> some View {
 		if let chat, let onOpenChannel {
-			Button { onOpenChannel(chat) } label: { label() }
+			Button { onOpenChannel(chat) } label: label
 		} else if chat == nil, let onSeeAll {
-			Button { onSeeAll() } label: { label() 		}}  else {
+			Button { onSeeAll() } label: label
+		} else {
 			NavigationLink {
 				if let chat {
 					TelegramChatFilesView(chat: chat)
 				} else {
 					TelegramFilesView()
 				}
-			} label: { label() }		}
+			} label: label
+		}
 	}
 
 	private var _pinnedIds: [Int64] {
@@ -863,15 +864,15 @@ struct TelegramChannelsShelf: View {
 			HStack(alignment: .firstTextBaseline) {
 				VStack(alignment: .leading, spacing: 2) {
 					Text(.localized("Telegram"))
-						.font(.title2.weight(.bold))
+						.font(.wasm(.title2).weight(.bold))
 					Text(.localized("Important channels — pinned first"))
-						.font(.subheadline)
+						.font(.wasm(.subheadline))
 						.foregroundStyle(.secondary)
 				}
 				Spacer()
 				_link(chat: nil) {
 					Text(.localized("See All"))
-						.font(.subheadline.weight(.semibold))
+						.font(.wasm(.subheadline).weight(.semibold))
 				}
 			}
 			.padding(.horizontal, 20)
@@ -887,16 +888,16 @@ struct TelegramChannelsShelf: View {
 								.frame(width: 40, height: 40)
 						} else {
 							Image(systemName: "paperplane.circle.fill")
-								.font(.largeTitle).foregroundStyle(.blue)
+								.font(.wasm(.largeTitle)).foregroundStyle(.blue)
 						}
 						VStack(alignment: .leading, spacing: 2) {
-							Text(.localized("IPAs from Telegram")).font(.headline)
+							Text(.localized("IPAs from Telegram")).font(.wasm(.headline))
 							Text(_telegram.isRestoring
 							     ? .localized("Loading channels…")
 							     : _telegram.isConnected
 							     ? .localized("Pin channels to see them here")
 							     : .localized("Connect to browse channel files"))
-								.font(.subheadline).foregroundStyle(.secondary)
+								.font(.wasm(.subheadline)).foregroundStyle(.secondary)
 						}
 						Spacer()
 						Image(systemName: "chevron.right").foregroundStyle(.secondary)
@@ -916,7 +917,7 @@ struct TelegramChannelsShelf: View {
 										ChannelAvatar(chat: chat, size: 92)
 										if _pinnedIds.contains(chat.id) {
 											Image(systemName: "pin.fill")
-												.font(.footnote.weight(.bold))
+												.font(.wasm(.footnote).weight(.bold))
 												.foregroundStyle(.white)
 												.padding(7)
 												.background(Color.orange, in: Circle())
@@ -924,11 +925,11 @@ struct TelegramChannelsShelf: View {
 										}
 									}
 									Text(chat.title)
-										.font(.subheadline.weight(.semibold))
+										.font(.wasm(.subheadline).weight(.semibold))
 										.foregroundStyle(.primary)
 										.lineLimit(1)
 									Text(String(format: .localized("%d files"), chat.fileCount))
-										.font(.subheadline)
+										.font(.wasm(.subheadline))
 										.foregroundStyle(.secondary)
 								}
 								.frame(width: 148)
@@ -955,7 +956,7 @@ private struct SymbolTile: View {
 	var body: some View {
 		Image(systemName: systemImage)
 			.symbolVariant(.fill)
-			.font(.system(size: size * 0.44, weight: .medium))
+			.font(.wasm(size: size * 0.44, weight: .medium))
 			.foregroundStyle(.white)
 			.frame(width: size, height: size)
 			.background(Color.accentColor.gradient, in: RoundedRectangle(cornerRadius: Image.appIconCornerRadius(size), style: .continuous))

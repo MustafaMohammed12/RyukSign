@@ -21,7 +21,13 @@ final class SourcesViewModel: ObservableObject {
 
 	/// `true` when no load is in progress (idle).
 	@Published var isFinished = true
-	@Published var sources: [AltSource: ASRepository] = [:]
+	@Published var sources: [AltSource: ASRepository] = [:] {
+		didSet { revision &+= 1 }
+	}
+	/// Bumped on every catalog publish. Home keys its section
+	/// rebuild on this instead of sorting + hashing the whole
+	/// sources dictionary on every render.
+	@Published private(set) var revision = 0
 
 	/// The single in-flight load. All loads are serialized through this.
 	private var currentFetchTask: Task<Void, Never>?
@@ -100,6 +106,29 @@ final class SourcesViewModel: ObservableObject {
 		// overwritten by the cache. Indices cross task
 		// boundaries, never the NSManagedObject itself.
 		let width = 4
+		// Publish in small batches, not per catalog: every
+		// assignment re-renders every observer (Home, Sources,
+		// Search) and re-triggers Home's section rebuild, so
+		// 20 sources landing one by one meant 20 rebuilds of
+		// the whole catalog during launch. First catalog still
+		// publishes immediately; the rest coalesce at ~7/sec.
+		var pending: [AltSource: ASRepository] = [:]
+		var lastPublish = Date.distantPast
+		func flushPending(force: Bool = false) {
+			guard !pending.isEmpty else { return }
+			let now = Date()
+			guard force || now.timeIntervalSince(lastPublish) > 0.15 else { return }
+			// One assignment for the batch: per-source assignment
+			// published (and bumped revision) once per catalog,
+			// defeating the batching above.
+			var merged = sources
+			for (source, repo) in pending where merged[source] == nil {
+				merged[source] = repo
+			}
+			if merged.count != sources.count { sources = merged }
+			pending.removeAll()
+			lastPublish = now
+		}
 		await withTaskGroup(of: (Int, ASRepository)?.self) { group in
 			var next = 0
 			while next < min(width, items.count) {
@@ -120,9 +149,11 @@ final class SourcesViewModel: ObservableObject {
 					}
 				}
 				guard let hit, sources[items[hit.0].0] == nil else { continue }
-				sources[items[hit.0].0] = hit.1
+				pending[items[hit.0].0] = hit.1
+				flushPending()
 			}
 		}
+		flushPending(force: true)
 	}
 
 	@MainActor
@@ -221,6 +252,22 @@ final class SourcesViewModel: ObservableObject {
 		let service = _dataService
 		// Publish into a working copy cumulatively so `sources` is never blanked mid-load.
 		var working: [AltSource: ASRepository] = [:]
+		// Batched publishing (see preloadCachedSources): a
+		// publish per landed catalog re-rendered every observer
+		// and restarted Home's full-catalog rebuild each time.
+		// And a refresh that changed nothing must not publish
+		// at all — foregrounding the app used to rebuild Home
+		// from scratch even when every catalog was still fresh.
+		var needsPublish = false
+		var lastPublish = Date.distantPast
+		func publishIfNeeded(force: Bool = false) {
+			guard needsPublish else { return }
+			let now = Date()
+			guard force || now.timeIntervalSince(lastPublish) > 0.15 else { return }
+			sources = working
+			needsPublish = false
+			lastPublish = now
+		}
 
 		let cacheEnabled = SourceCache.isEnabled
 
@@ -278,12 +325,17 @@ final class SourcesViewModel: ObservableObject {
 					items[hit.index].cachedAt = hit.date
 					if working[source] == nil {
 						working[source] = hit.repo
-						sources = working
+						needsPublish = true
+						publishIfNeeded()
 					}
 				}
 			}
 		}
-		sources = working
+		// A removed source must also leave Home: seeding dropped
+		// it from `working`, so a key-count change is a publish
+		// even when no catalog landed.
+		if working.count != sources.count { needsPublish = true }
+		publishIfNeeded(force: true)
 
 		if cacheEnabled {
 			items = items.filter { item in
@@ -312,7 +364,7 @@ final class SourcesViewModel: ObservableObject {
 			if sourcesByURL[key] == nil { uniqueIndices.append(index) }
 			sourcesByURL[key, default: []].append(item.source)
 		}
-		let width = max(batchSize, 6)
+		let width = max(batchSize, 8)
 		await withTaskGroup(of: (Int, ASRepository?).self) { group in
 			var cursor = 0
 			while cursor < min(width, uniqueIndices.count) {
@@ -354,9 +406,11 @@ final class SourcesViewModel: ObservableObject {
 				for source in sourcesByURL[items[idx].url.absoluteString] ?? [] {
 					working[source] = repo
 				}
-				self.sources = working
+				needsPublish = true
+				publishIfNeeded()
 			}
 		}
+		publishIfNeeded(force: true)
 
 		Logger.misc.info("fetchSources DONE: \(working.count, privacy: .public)/\(items.count, privacy: .public) loaded")
 	}

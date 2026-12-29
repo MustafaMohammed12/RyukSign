@@ -174,19 +174,19 @@ struct SourcesAddView: View {
 						.foregroundColor(.orange)
 					VStack(alignment: .leading, spacing: 2) {
 						Text("Ryuk Repos")
-							.font(.headline)
+							.font(.wasm(.headline))
 							.foregroundColor(.primary)
 						if ryukReposCount > 0 {
 							Text("Add \(ryukReposCount) Ryuk crafted repositories")
-								.font(.caption)
+								.font(.wasm(.caption))
 								.foregroundColor(.secondary)
 						} else if ryukReposFetchError != nil {
 							Text("Tap to retry loading repositories")
-								.font(.caption)
+								.font(.wasm(.caption))
 								.foregroundColor(.red)
 						} else {
 							Text("Loading repositories...")
-								.font(.caption)
+								.font(.wasm(.caption))
 								.foregroundColor(.secondary)
 						}
 					}
@@ -197,11 +197,11 @@ struct SourcesAddView: View {
 					} else if ryukReposFetchError != nil {
 						Image(systemName: "exclamationmark.triangle")
 							.foregroundColor(.red)
-							.font(.caption)
+							.font(.wasm(.caption))
 					} else {
 						Image(systemName: "chevron.right")
 							.foregroundColor(.secondary)
-							.font(.caption)
+							.font(.wasm(.caption))
 					}
 				}
 				.contentShape(Rectangle())

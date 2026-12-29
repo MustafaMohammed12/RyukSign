@@ -109,7 +109,7 @@ extension SourcesCellView {
 				)
 				if let _badge {
 					Image(systemName: _badge)
-						.font(.caption)
+						.font(.wasm(.caption))
 						.foregroundStyle(_isExcluded ? AnyShapeStyle(.secondary) : AnyShapeStyle(.yellow))
 				}
 				RowCount(count: _count)
@@ -122,6 +122,7 @@ extension SourcesCellView {
 		LazyImage(url: source.iconURL) { state in
 			(state.image ?? Image("App_Unknown")).appIconStyle(size: 44)
 		}
+		.processors([.resize(width: 132)])
 	}
 
 	private func _favoriteAction() -> some View {

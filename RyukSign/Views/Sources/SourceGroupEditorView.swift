@@ -89,7 +89,7 @@ struct SourceSelectRow: View {
 					size: 36
 				)
 				Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-					.font(.title3)
+					.font(.wasm(.title3))
 					.foregroundStyle(isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
 			}
 		}
