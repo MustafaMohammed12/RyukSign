@@ -53,7 +53,7 @@ extension WebManagerView {
 					.font(.wasm(.footnote))
 			}
 		} footer: {
-			Text(.localized("Open it in a browser on your computer to upload files and manage your apps, certificates and tweaks over your local network."))
+			Text(verbatim: .localized("Open it in a browser on your computer to upload files and manage your apps, certificates and tweaks over your local network."))
 		}
 	}
 
@@ -78,7 +78,7 @@ extension WebManagerView {
 			}
 			.listRowBackground(EmptyView())
 		} footer: {
-			Text(.localized("Scan the code to open the Web Manager, or mount the WebDAV address in Finder (Go → Connect to Server) or the Files app."))
+			Text(verbatim: .localized("Scan the code to open the Web Manager, or mount the WebDAV address in Finder (Go → Connect to Server) or the Files app."))
 		}
 	}
 
@@ -146,7 +146,7 @@ extension WebManagerView {
 				}
 			}
 		} footer: {
-			Text(.localized("Changing the port or password restarts the server. Traffic is sent over your local network unencrypted, so only run this on a network you trust."))
+			Text(verbatim: .localized("Changing the port or password restarts the server. Traffic is sent over your local network unencrypted, so only run this on a network you trust."))
 		}
 
 		NBSection(.localized("Background")) {
@@ -158,7 +158,7 @@ extension WebManagerView {
 			}
 			.settingsAnchor(.localized("Keep Alive"))
 		} footer: {
-			Text(.localized("Keeps the server up in the background with silent audio. It stops after 15 minutes without use, and starts again when you come back."))
+			Text(verbatim: .localized("Keeps the server up in the background with silent audio. It stops after 15 minutes without use, and starts again when you come back."))
 		}
 	}
 
