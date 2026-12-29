@@ -117,7 +117,7 @@ struct TweakLibraryList: View {
 					_listContent
 				}
 				.navigationTitle(_navTitle)
-				.searchable(text: $_query, placement: .navigationBarDrawer(displayMode: .automatic), prompt: Text(.localized("Search tweaks")))
+				.searchable(text: $_query, placement: .navigationBarDrawer(displayMode: .automatic), prompt: Text(verbatim: .localized("Search tweaks")))
 			}
 		}
 		.tabPage()
@@ -460,7 +460,7 @@ extension TweakLibraryList {
 				NBSection(.localized("Auto-Inject"), secondary: "\(_autoTweaks.count)") {
 					ForEach(_autoTweaks) { _row(for: $0) }
 				} footer: {
-					Text(.localized("These inject automatically when you sign matching apps."))
+					Text(verbatim: .localized("These inject automatically when you sign matching apps."))
 						.frame(maxWidth: .infinity, alignment: .leading)
 				}
 			}
@@ -475,7 +475,7 @@ extension TweakLibraryList {
 				NBSection(.localized("Library"), secondary: "\(_uncategorized.count)") {
 					ForEach(_uncategorized) { _row(for: $0) }
 				} footer: {
-					Text(.localized("Tap a tweak to choose when and where it injects."))
+					Text(verbatim: .localized("Tap a tweak to choose when and where it injects."))
 						.frame(maxWidth: .infinity, alignment: .leading)
 				}
 			}

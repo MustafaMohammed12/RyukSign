@@ -217,7 +217,7 @@ extension TweakDetailView {
 					Label(.localized("Add File"), systemImage: "plus")
 				}
 			} footer: {
-				Text(.localized("A tweak can bundle several files (e.g. a .deb plus dylibs). Each one can be turned off or given its own injection settings. Add frameworks, bundles and extensions via Extract or Web Manager."))
+				Text(verbatim: .localized("A tweak can bundle several files (e.g. a .deb plus dylibs). Each one can be turned off or given its own injection settings. Add frameworks, bundles and extensions via Extract or Web Manager."))
 			}
 		}
 	}
@@ -331,7 +331,7 @@ extension TweakDetailView {
 				Label(.localized("Inject Into Every App"), systemImage: "infinity")
 			}
 		} footer: {
-			Text(.localized("When on, this tweak is added to every app you sign (still editable per-sign)."))
+			Text(verbatim: .localized("When on, this tweak is added to every app you sign (still editable per-sign)."))
 		}
 
 		NBSection(tweak.injectByDefault ? .localized("Excluded Bundle IDs") : .localized("Bundle ID Rules")) {
@@ -382,7 +382,7 @@ extension TweakDetailView {
 				availableExtensions: nil
 			)
 		} footer: {
-			Text(.localized("Used by every file above that doesn't have its own custom settings. Pick the injection path, folder, and which app extensions to inject into."))
+			Text(verbatim: .localized("Used by every file above that doesn't have its own custom settings. Pick the injection path, folder, and which app extensions to inject into."))
 		}
 	}
 

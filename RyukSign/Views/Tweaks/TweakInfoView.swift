@@ -79,7 +79,7 @@ struct TweakInfoView: View {
 			NBSection(.localized("Dependencies")) {
 				ForEach(a.dependencies) { _dependencyRow($0) }
 			} footer: {
-				Text(.localized("Frameworks the tweak links against. Add a missing one as another file if the tweak needs it."))
+				Text(verbatim: .localized("Frameworks the tweak links against. Add a missing one as another file if the tweak needs it."))
 			}
 		}
 
@@ -138,7 +138,7 @@ struct TweakInfoView: View {
 				}
 				.disabled(applied)
 			} footer: {
-				Text(.localized("Sets this file's injection path and folder to the values that usually work for this kind of tweak."))
+				Text(verbatim: .localized("Sets this file's injection path and folder to the values that usually work for this kind of tweak."))
 			}
 		}
 	}

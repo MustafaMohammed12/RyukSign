@@ -71,7 +71,7 @@ struct TweakFolderView: View {
 						}
 					}
 				}
-				.searchable(text: $_query, placement: .navigationBarDrawer(displayMode: .automatic), prompt: Text(.localized("Search tweaks")))
+				.searchable(text: $_query, placement: .navigationBarDrawer(displayMode: .automatic), prompt: Text(verbatim: .localized("Search tweaks")))
 			}
 		}
 		.navigationTitle(_navTitle)

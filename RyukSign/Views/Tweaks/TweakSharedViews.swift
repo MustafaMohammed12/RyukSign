@@ -36,9 +36,9 @@ struct TweakTargetingPicker: View {
 			get: { mode },
 			set: { _setMode($0) }
 		)) {
-			Text(.localized("Main Only")).tag(Mode.mainOnly)
-			Text(.localized("All Extensions")).tag(Mode.all)
-			Text(.localized("Selected")).tag(Mode.selected)
+			Text(verbatim: .localized("Main Only")).tag(Mode.mainOnly)
+			Text(verbatim: .localized("All Extensions")).tag(Mode.all)
+			Text(verbatim: .localized("Selected")).tag(Mode.selected)
 		} label: {
 			Label(.localized("Inject Into"), systemImage: "syringe")
 		}

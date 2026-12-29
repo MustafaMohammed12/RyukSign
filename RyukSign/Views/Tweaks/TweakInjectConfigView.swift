@@ -29,7 +29,7 @@ struct TweakInjectConfigView: View {
 					Label(.localized("Inject This Tweak"), systemImage: "syringe")
 				}
 			} footer: {
-				Text(.localized("Turn the whole tweak on or off for this sign. Configure each file below."))
+				Text(verbatim: .localized("Turn the whole tweak on or off for this sign. Configure each file below."))
 			}
 
 			ForEach($spec.files) { $file in

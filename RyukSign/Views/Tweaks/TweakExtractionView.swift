@@ -71,7 +71,7 @@ struct TweakExtractionView: View {
 							_groupedList
 						}
 					}
-					.searchable(text: $_query, placement: .navigationBarDrawer(displayMode: .automatic), prompt: Text(.localized("Search tweaks")))
+					.searchable(text: $_query, placement: .navigationBarDrawer(displayMode: .automatic), prompt: Text(verbatim: .localized("Search tweaks")))
 				}
 			}
 			.toolbar {
@@ -93,7 +93,7 @@ struct TweakExtractionView: View {
 									Label(.localized("Combine Into One Tweak"), systemImage: "square.stack.3d.down.right")
 								}
 							} label: {
-								Text(.localized("Import")).fontWeight(.semibold)
+								Text(verbatim: .localized("Import")).fontWeight(.semibold)
 							}
 						} else {
 							Button(.localized("Import")) { _confirmOrImport(combine: false) }
@@ -186,7 +186,7 @@ struct TweakExtractionView: View {
 				}
 			}
 		} footer: {
-			Text(.localized("Tap a folder to expand it, then pick the tweaks to import. Most items here are part of the app — choose only what you need."))
+			Text(verbatim: .localized("Tap a folder to expand it, then pick the tweaks to import. Most items here are part of the app — choose only what you need."))
 		}
 	}
 
