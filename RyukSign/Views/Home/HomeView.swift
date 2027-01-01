@@ -8225,10 +8225,15 @@ private struct _Top10Poster: View {
 		// Reference sash: category pill centred and flush
 		// with the poster's top edge, square top corners,
 		// rounded lower corners, inside the poster clip.
+		// No "Games" sash (owner 2027-01-01): on Top 10
+		// Games posters it only repeats the section and
+		// the "Games | year" meta, and covers the artwork.
 		.overlay(alignment: .top) {
 			if let category = entry.app.category?
 				.trimmingCharacters(in: .whitespacesAndNewlines),
-			   !category.isEmpty {
+			   !category.isEmpty,
+			   category.lowercased() != "games",
+			   category.lowercased() != "game" {
 				Text(category.capitalized)
 					.font(.wasm(size: 11, weight: .semibold))
 					.minimumScaleFactor(0.62)
@@ -8265,8 +8270,9 @@ private struct _Top10Poster: View {
 	/// card anchors to the top (poster title art stays,
 	/// crop falls at the bottom under the melt), wider
 	/// centres. Same treatment as the hero poster
-	/// (_HeroPosterFillImage); the Poster+ sash stays
-	/// flush with the top edge (overlay above) and the
+	/// (_HeroPosterFillImage); the Poster+ sash (except
+	/// "Games", removed above) stays flush with the top
+	/// edge (overlay above) and the
 	/// deep same-colour bottom melt + title/meta/GET
 	/// sit over it in _top10PosterCard.
 	private func _fillPoster(_ image: UIImage) -> some View {
