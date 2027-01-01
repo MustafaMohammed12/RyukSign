@@ -315,12 +315,26 @@ final class GoogleDriveBackup: ObservableObject {
 
 	// MARK: - Drive requests
 
+	private var _cachedSession: URLSession?
+	private var _cachedSessionCellular: Bool?
+
+	/// One session, rebuilt only when the cellular switch
+	/// flips: _api used to mint a fresh URLSession per call
+	/// (every 8 MiB upload chunk included) and never
+	/// invalidate any of them.
 	private func _session() -> URLSession {
+		if let _cachedSession, _cachedSessionCellular == allowsCellular {
+			return _cachedSession
+		}
+		_cachedSession?.invalidateAndCancel()
 		let config = URLSessionConfiguration.ephemeral
 		config.allowsCellularAccess = allowsCellular
 		config.waitsForConnectivity = false
 		config.timeoutIntervalForRequest = 120
-		return URLSession(configuration: config)
+		let session = URLSession(configuration: config)
+		_cachedSession = session
+		_cachedSessionCellular = allowsCellular
+		return session
 	}
 
 	private func _checkCellular() async throws {
@@ -368,7 +382,8 @@ final class GoogleDriveBackup: ObservableObject {
 			URLQueryItem(name: "fields", value: "files(id,name)"),
 			URLQueryItem(name: "spaces", value: "drive"),
 		]
-		var request = URLRequest(url: components.url!)
+		guard let listURL = components.url else { throw Failure.badResponse }
+		var request = URLRequest(url: listURL)
 		request.httpMethod = "GET"
 		let (data, http) = try await _api(request)
 		if http.statusCode == 200,
@@ -406,7 +421,8 @@ final class GoogleDriveBackup: ObservableObject {
 			URLQueryItem(name: "fields", value: "files(id,name,size,createdTime)"),
 			URLQueryItem(name: "spaces", value: "drive"),
 		]
-		var request = URLRequest(url: components.url!)
+		guard let listURL = components.url else { throw Failure.badResponse }
+		var request = URLRequest(url: listURL)
 		request.httpMethod = "GET"
 		let (data, http) = try await _api(request)
 		guard http.statusCode == 200,
@@ -457,8 +473,6 @@ final class GoogleDriveBackup: ObservableObject {
 			throw Failure.google(Self._googleError(initData) ?? String.localized("Google Drive refused the upload. Try again."))
 		}
 
-		let handle = try FileHandle(forReadingFrom: fileURL)
-		defer { try? handle.close() }
 		let chunkSize: Int64 = 8 * 1024 * 1024
 		var offset: Int64 = 0
 		var failures = 0
@@ -466,8 +480,26 @@ final class GoogleDriveBackup: ObservableObject {
 		while offset < size {
 			try Task.checkCancellation()
 			let length = min(chunkSize, size - offset)
-			try handle.seek(toOffset: UInt64(offset))
-			let chunk = handle.readData(ofLength: Int(length))
+			// Read off the main actor with the throwing API:
+			// readData(ofLength:) raises an ObjC exception on
+			// a read error (an uncatchable crash), and an
+			// 8 MiB synchronous read froze the Working overlay
+			// between chunks.
+			let chunkOffset = offset
+			let chunk = try await Task.detached(priority: .userInitiated) {
+				let handle = try FileHandle(forReadingFrom: fileURL)
+				defer { try? handle.close() }
+				try handle.seek(toOffset: UInt64(chunkOffset))
+				var data = Data()
+				data.reserveCapacity(Int(length))
+				while Int64(data.count) < length {
+					guard let part = try handle.read(
+						upToCount: Int(length) - data.count),
+						!part.isEmpty else { break }
+					data.append(part)
+				}
+				return data
+			}.value
 			guard Int64(chunk.count) == length else { throw Failure.badResponse }
 
 			var put = URLRequest(url: sessionURL)
@@ -546,8 +578,10 @@ final class GoogleDriveBackup: ObservableObject {
 		defer { phaseText = nil; progress = nil }
 
 		let token = try await _validAccessToken()
-		var request = URLRequest(url: URL(string:
-			"https://www.googleapis.com/drive/v3/files/\(file.id)?alt=media")!)
+		guard let downloadURL = URL(string:
+			"https://www.googleapis.com/drive/v3/files/\(Self._pathEscaped(file.id))?alt=media")
+		else { throw Failure.badResponse }
+		var request = URLRequest(url: downloadURL)
 		request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
 
 		let destination = FileManager.default.uniqueTemporaryDirectory("WasmDriveRestore")
@@ -567,8 +601,10 @@ final class GoogleDriveBackup: ObservableObject {
 	}
 
 	func deleteBackup(_ file: DriveBackupFile) async throws {
-		var request = URLRequest(url: URL(string:
-			"https://www.googleapis.com/drive/v3/files/\(file.id)")!)
+		guard let deleteURL = URL(string:
+			"https://www.googleapis.com/drive/v3/files/\(Self._pathEscaped(file.id))")
+		else { throw Failure.badResponse }
+		var request = URLRequest(url: deleteURL)
 		request.httpMethod = "DELETE"
 		let (data, http) = try await _api(request)
 		guard http.statusCode == 204 || http.statusCode == 200 else {
@@ -588,6 +624,14 @@ final class GoogleDriveBackup: ObservableObject {
 
 	private struct _FileList: Decodable {
 		let files: [_DriveFile]
+	}
+
+	/// Drive ids are URL-safe in practice; escape anyway so an
+	/// odd id can never break (or bend) the request URL.
+	static func _pathEscaped(_ value: String) -> String {
+		value.addingPercentEncoding(
+			withAllowedCharacters: .alphanumerics.union(
+				CharacterSet(charactersIn: "-._~"))) ?? value
 	}
 
 	static func _parseDate(_ value: String?) -> Date? {
