@@ -84,15 +84,15 @@ struct ToastBanner: View {
 			withAnimation(.spring(response: 0.35, dampingFraction: 0.7).delay(0.04)) { _isShown = true }
 			if !isInteractive {
 				_remaining = 0.6
-			} else if let duration = item.duration {
-				withAnimation(.linear(duration: duration)) { _remaining = 0 }
+			} else {
+				withAnimation(.linear(duration: item.duration)) { _remaining = 0 }
 			}
 		}
 	}
 
-	private var _hasCountdown: Bool { showsCountdown && item.duration != nil }
+	private var _hasCountdown: Bool { showsCountdown }
 
-	private var _hasTrailing: Bool { item.action != nil || item.duration == nil }
+	private var _hasTrailing: Bool { item.action != nil }
 
 	private var _iconTint: Color { color.invertsIcon ? .primary : item.kind.tint }
 
@@ -133,17 +133,6 @@ struct ToastBanner: View {
 					.frame(minHeight: _isCompact ? 24 : 30)
 					.background(Color.primary.opacity(_scheme == .dark ? 0.16 : 0.08), in: shape == .pill ? AnyShape(Capsule()) : AnyShape(RoundedRectangle(cornerRadius: _isCompact ? 7 : 9, style: .continuous)))
 					.fixedSize()
-			}
-			.buttonStyle(.plain)
-			.padding(.leading, 2)
-		} else if item.duration == nil {
-			Button(action: onDismiss) {
-				Image(systemName: "xmark")
-					.accessibilityLabel(String.localized("Close"))
-					.font(.wasm(size: 10, weight: .bold))
-					.foregroundStyle(.secondary)
-					.frame(width: 24, height: 24)
-					.background(Color.primary.opacity(0.08), in: Circle())
 			}
 			.buttonStyle(.plain)
 			.padding(.leading, 2)
