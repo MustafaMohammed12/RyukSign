@@ -172,7 +172,7 @@ enum UpdateNotifications {
 		await check()
 	}
 
-	nonisolated struct CheckSummary: Sendable {
+	struct CheckSummary: Sendable {
 		let ran: Bool
 		let authorized: Bool
 		let libraryUpdates: Int
