@@ -138,7 +138,22 @@ final class SelfUpdateManager: NSObject, ObservableObject {
 	/// surface can hold a card, and closing one must not
 	/// restore the download bubble under another.
 	private var _shownCardCount = 0
-	private var _downloadEntry: Download?
+	/// Set on the main actor, read on the session delegate
+	/// queue: both go through _downloadLock, like the task
+	/// list the 4 parallel chunk downloads append/remove.
+	private var _downloadEntryStorage: Download?
+	private var _downloadEntry: Download? {
+		get {
+			_downloadLock.lock()
+			defer { _downloadLock.unlock() }
+			return _downloadEntryStorage
+		}
+		set {
+			_downloadLock.lock()
+			_downloadEntryStorage = newValue
+			_downloadLock.unlock()
+		}
+	}
 	private var _downloadTasks: [URLSessionDownloadTask] = []
 	@Published private(set) var preDownloadProgress: Double = 0
 	private var _lastSignedUpdate: Signed?
@@ -324,6 +339,7 @@ final class SelfUpdateManager: NSObject, ObservableObject {
 	@MainActor
 	private func _autoPromptIfNeeded() {
 		guard postUpdate == nil, prompted == nil, hiddenRelease == nil, phase == .idle,
+		      !isCardShown,
 		      UIApplication.shared.applicationState == .active,
 		      let available, available.tag != _dismissedPromptTag
 		else { return }
@@ -450,8 +466,14 @@ content.body = "Update \(available.version) available"
 			// latest/available as they are and still run the
 			// prompt/pre-download logic below.
 			if let releases = try await _fetchLatestForCheck() {
-				latest = releases.first { $0.downloadURL != nil } ?? releases.first
-				latestSemver = releases.first { $0.isSemver && !$0.isPrerelease }
+				// Prereleases never become `latest`: a staging
+				// build must not auto-prompt, pre-download or
+				// notify every installed copy. They stay visible
+				// (and manually installable) in All Versions,
+				// which fetches the full list itself.
+				let stable = releases.filter { !$0.isPrerelease }
+				latest = stable.first { $0.downloadURL != nil } ?? stable.first
+				latestSemver = stable.first { $0.isSemver }
 			}
 			UserDefaults.standard.set(Date(), forKey: Keys.lastCheck)
 			recomputeAvailable()
@@ -463,7 +485,11 @@ content.body = "Update \(available.version) available"
 	}
 
 	private func recomputeAvailable() {
+		// Prerelease guard repeated here so a held `latest`
+		// can never reach available/auto-prompt/pre-download/
+		// notification, whatever path set it.
 		guard let candidate = latest, candidate.downloadURL != nil,
+		      !candidate.isPrerelease,
 		      !ignoredVersions.contains(candidate.tag),
 		      !ignoredVersions.contains(candidate.version)
 		else { available = nil; return }
@@ -876,11 +902,12 @@ content.body = "Update \(available.version) available"
 		guard (json["draft"] as? Bool) != true else { return nil }
 
 		let assets = json["assets"] as? [[String: Any]] ?? []
-		// Prefer the current asset name; old releases (<= v5.7) shipped
-		// RyukSign.ipa, so keep reading those, then any .ipa as fallback.
+		// Exact asset names only: WasmSign.ipa, or RyukSign.ipa
+		// on old releases (<= v5.7). Never "any .ipa" — a stray
+		// asset must not become the self-update download. The
+		// identity guard in importAndSign is the second gate.
 		let ipa = assets.first { ($0["name"] as? String) == "WasmSign.ipa" }
 			?? assets.first { ($0["name"] as? String) == "RyukSign.ipa" }
-			?? assets.first { ($0["name"] as? String)?.lowercased().hasSuffix(".ipa") == true }
 		let downloadURL = (ipa?["browser_download_url"] as? String).flatMap(URL.init)
 		let assetSize = (ipa?["size"] as? NSNumber)?.int64Value ?? 0
 		let assetDigest = ipa?["digest"] as? String
@@ -1240,8 +1267,8 @@ try? await Task.sleep(nanoseconds: 100_000_000)
 			id: "selfupdate-\(release.tag)",
 			fileName: "WasmSign-\(release.version).ipa",
 			totalBytes: release.assetSize,
-			pause: { [weak self] in self?._downloadTasks.forEach { $0.suspend() } },
-			resume: { [weak self] in self?._downloadTasks.forEach { $0.resume() } },
+			pause: { [weak self] in self?._snapshotDownloadTasks().forEach { $0.suspend() } },
+			resume: { [weak self] in self?._snapshotDownloadTasks().forEach { $0.resume() } },
 			cancel: { [weak self] in self?.endFlow() }
 		)
 		_downloadEntry = entry
@@ -1291,6 +1318,34 @@ try? await Task.sleep(nanoseconds: 100_000_000)
 			throw error
 		}
 		_importedUpdate = imported
+		// Identity guard, before signing options force our
+		// bundle ID/version onto whatever was downloaded: the
+		// imported IPA must actually BE WasmSign at the
+		// release's version. A wrong asset or a corrupt cache
+		// is cleared so the retry downloads fresh instead of
+		// signing/installing the wrong app over ourselves.
+		// Build tags carry no marketing version to match, so
+		// only the bundle ID is checked for them.
+		var ownIDs: Set<String> = ["ryuk2.anoxclan.com"]
+		if let running = Bundle.main.bundleIdentifier {
+			ownIDs.insert(running.lowercased())
+		}
+		let importedID = (imported.identifier ?? imported.originalIdentifier)?.lowercased()
+		let importedVersion = imported.version?
+			.trimmingCharacters(in: .whitespacesAndNewlines)
+		// Exact marketing version; a suffixed staging tag
+		// (v6.30-beta) matches its base version (6.30) so a
+		// manual prerelease install from All Versions works.
+		let baseVersion = release.version.split(separator: "-").first
+			.map(String.init) ?? release.version
+		let versionMatches = release.isBuild
+			|| importedVersion == release.version
+			|| importedVersion == baseVersion
+		guard let importedID, ownIDs.contains(importedID), versionMatches else {
+			try? FileManager.default.removeItem(at: ipa)
+			FileLogger.log("Update \(release.version) identity mismatch (found \(importedID ?? "unknown") \(importedVersion ?? "unknown")); cached IPA cleared", category: "update")
+			throw NSError(domain: "SelfUpdate", code: -13, userInfo: [NSLocalizedDescriptionKey: "The downloaded update is not WasmSign \(release.version) and was cleared. Try again to download it fresh."])
+		}
 		// The source IPA stays in the update cache (the import
 		// copied it); deleting it here is what forced every
 		// install-failure retry to download the update again.
@@ -1449,9 +1504,21 @@ try? await Task.sleep(nanoseconds: 100_000_000)
 		return try await _awaitTask(task)
 	}
 
+	private func _snapshotDownloadTasks() -> [URLSessionDownloadTask] {
+		_downloadLock.lock()
+		defer { _downloadLock.unlock() }
+		return _downloadTasks
+	}
+
 	private func _awaitTask(_ task: URLSessionDownloadTask) async throws -> URL {
+		_downloadLock.lock()
 		_downloadTasks.append(task)
-		defer { _downloadTasks.removeAll { $0.taskIdentifier == task.taskIdentifier } }
+		_downloadLock.unlock()
+		defer {
+			_downloadLock.lock()
+			_downloadTasks.removeAll { $0.taskIdentifier == task.taskIdentifier }
+			_downloadLock.unlock()
+		}
 		return try await withTaskCancellationHandler {
 			try await withCheckedThrowingContinuation { continuation in
 				_downloadLock.lock(); _continuations[task.taskIdentifier] = continuation; _downloadLock.unlock()

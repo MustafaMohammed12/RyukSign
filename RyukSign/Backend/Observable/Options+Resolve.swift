@@ -48,6 +48,7 @@ extension Options {
 		options.appName = nil
 		options.appIdentifier = nil
 		options.appVersion = nil
+		options.appEntitlementsFile = nil
 		options.tweakInjections = nil
 		return options
 	}
