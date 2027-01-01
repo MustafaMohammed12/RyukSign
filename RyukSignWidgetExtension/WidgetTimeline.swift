@@ -21,7 +21,7 @@ struct SnapshotProvider: TimelineProvider {
 		SnapshotEntry(
 			date: .now,
 			snapshot: WidgetSnapshot(
-				certificate: .init(name: "RyukSign", expiration: .now + 278 * 86400, isRevoked: false),
+				certificate: .init(name: "WasmSign", expiration: .now + 278 * 86400, isRevoked: false),
 				updates: ["Orbiter", "Spotify", "YouTube"].map { .init(id: $0, name: $0, version: "2.0") },
 				updateCount: 3,
 				downloads: [
@@ -61,10 +61,10 @@ struct SnapshotProvider: TimelineProvider {
 }
 
 enum WidgetLink {
-	static let certificates = URL(string: "ryuksign://certificates")!
-	static let updates = URL(string: "ryuksign://updates")!
-	static let downloads = URL(string: "ryuksign://downloads")!
-	static let vpn = URL(string: "ryuksign://vpn")!
+	static let certificates = URL(string: "wasmsign://certificates")!
+	static let updates = URL(string: "wasmsign://updates")!
+	static let downloads = URL(string: "wasmsign://downloads")!
+	static let vpn = URL(string: "wasmsign://vpn")!
 }
 
 extension View {
