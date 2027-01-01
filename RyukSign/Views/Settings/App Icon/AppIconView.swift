@@ -71,33 +71,6 @@ struct AppIconView: View {
 		name == "WasmTeal" ? nil : name
 	}
 
-	/// This installed copy's own signed application identifier,
-	/// read once from its executable's entitlements. A copy
-	/// signed by an older build can carry the profile's literal
-	/// wildcard (PREFIX.*) or its fixed explicit App ID for a
-	/// different bundle: LaunchServices cannot map that
-	/// identity to this app, so iOS refuses every icon change
-	/// with POSIX 35 no matter how complete the icon
-	/// declarations are. Detecting it here lets the page say
-	/// what actually fixes it instead of surfacing that raw
-	/// refusal. The identity cannot change within a session —
-	/// fixing it reinstalls the app — so it is read once.
-	private static let _ownApplicationIdentifier: String? =
-		Bundle.main.executableURL
-			.flatMap(MachOEntitlements.read(forExecutableAt:))?["application-identifier"] as? String
-
-	private static var _isWildcardSigned: Bool {
-		guard let identifier = _ownApplicationIdentifier else { return false }
-		if identifier.contains("*") { return true }
-		guard let bundleId = Bundle.main.bundleIdentifier,
-		      let dot = identifier.firstIndex(of: ".") else { return false }
-		return String(identifier[identifier.index(after: dot)...]) != bundleId
-	}
-
-	private static var _wildcardInstruction: String {
-		String.localized("This copy of WasmSign was signed with a mismatched identity, so iOS refuses every icon change. Your certificate only grants one fixed App ID. Back up first, then sign WasmSign.ipa with its bundle ID set to that App ID (shown in your certificate) and install it: it installs beside this copy and replaces any app already using that ID. Icons change in that copy. A wildcard certificate also fixes this without changing the bundle ID.")
-	}
-
 	private func _syncFromSystem() {
 		guard _pendingIcon == nil else { return }
 		let actual = Self._normalized(UIApplication.shared.alternateIconName)
@@ -118,31 +91,6 @@ struct AppIconView: View {
 	}
 
 	private func _select(_ icon: AltIcon) {
-		// A mismatched-identity copy can never change its icon:
-		// say what fixes it instead of asking iOS and
-		// surfacing its POSIX 35 refusal after retries.
-		guard !Self._isWildcardSigned else {
-			Toast.error(String.localized("This copy is signed with a mismatched identity. Follow the steps above, then change the icon"))
-			return
-		}
-		// Preflight against the INSTALLED bundle: an icon added
-		// in an update that the older signing copy stripped
-		// from CFBundleAlternateIcons can never apply, and the
-		// generic system error hid that for versions. Say so.
-		if let key = icon.key {
-			// Both sections, with the asset name matching the
-			// key: a declaration in only one section (or with a
-			// stale CFBundleIconName) is exactly the stripped
-			// copy that setAlternateIconName refuses.
-			let declared = ["CFBundleIcons", "CFBundleIcons~ipad"].allSatisfy { section in
-				(((Bundle.main.infoDictionary?[section] as? [String: Any])?["CFBundleAlternateIcons"]
-					as? [String: Any])?[key] as? [String: Any])?["CFBundleIconName"] as? String == key
-			}
-			guard declared else {
-				Toast.error(String.localized("This icon is not in the installed copy. Update WasmSign again to fix it"))
-				return
-			}
-		}
 		guard UIApplication.shared.supportsAlternateIcons else {
 			Toast.error(String.localized("Alternate icons are not supported on this device"))
 			return
@@ -203,19 +151,6 @@ struct AppIconView: View {
 					// instead of surfacing the raw system error.
 					let nsError = error as NSError
 					let isTransient = nsError.domain == NSPOSIXErrorDomain && nsError.code == 35
-					// POSIX 35 on a mismatched-identity copy is not
-					// transient and retrying cannot fix it:
-					// _select already preflights this, so this
-					// only guards a copy whose identity read
-					// raced the tap.
-					if isTransient, Self._isWildcardSigned {
-						_pendingIcon = nil
-						Toast.error(String.localized("This copy is signed with a mismatched identity. Follow the steps above, then change the icon"))
-						withAnimation(.easeInOut(duration: 0.2)) {
-							_currentIcon = Self._normalized(UIApplication.shared.alternateIconName)
-						}
-						return
-					}
 					if isTransient, errorRetries < 5 {
 						Task { @MainActor in
 							let delay = UInt64(600_000_000) << UInt64(errorRetries)
@@ -295,11 +230,6 @@ struct AppIconView: View {
 	// MARK: Body
 	var body: some View {
 		NBList(String.localized("App Icon")) {
-			if Self._isWildcardSigned {
-				NBSection(String.localized("Icon changes are blocked")) {
-					Text(verbatim: Self._wildcardInstruction)
-				}
-			}
 			ForEach(sections, id: \.title) { section in
 				NBSection(section.title) {
 					ForEach(section.icons) { icon in
