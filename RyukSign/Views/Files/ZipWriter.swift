@@ -24,9 +24,29 @@ enum ZipWriter {
 		let date: Date
 	}
 
+	/// Entries at caller-chosen archive paths, read straight from
+	/// where they live — a full backup streams the Library in place
+	/// instead of copying gigabytes into staging first. Directories
+	/// are walked recursively; symlinked files are stored dereferenced.
+	static func write(
+		entries roots: [(url: URL, path: String)],
+		skippingTopLevel: [String: Set<String>] = [:],
+		to destination: URL,
+		level: Int32
+	) throws {
+		let entries = roots.flatMap {
+			_entries($0.url, named: $0.path, skippingTopLevel: skippingTopLevel[$0.path] ?? [])
+		}
+		try _write(entries, to: destination, password: nil, level: level) { _ in }
+	}
+
 	static func write(_ urls: [URL], to destination: URL, password: String?, level: Int32, progress: (Double) -> Void) throws {
 		var names = Set<String>()
 		let entries = urls.flatMap { _entries($0, named: _unique($0, &names)) }
+		try _write(entries, to: destination, password: password, level: level, progress: progress)
+	}
+
+	private static func _write(_ entries: [Entry], to destination: URL, password: String?, level: Int32, progress: (Double) -> Void) throws {
 		let total = max(1, entries.reduce(0) { $0 + $1.size })
 
 		guard let zip = zipOpen(destination.path, APPEND_STATUS_CREATE) else { throw Failure() }
@@ -39,7 +59,7 @@ enum ZipWriter {
 				guard zipOpenNewFileInZip4(
 					zip, entry.path, &info, nil, 0, nil, 0, nil,
 					Z_DEFLATED, level, 0, -MAX_WBITS, DEF_MEM_LEVEL, Z_DEFAULT_STRATEGY,
-					entry.isDirectory ? nil : password, crc, 0, _utf8Names
+					entry.isDirectory ? nil : password, crc, 1, _utf8Names
 				) == ZIP_OK else { throw Failure() }
 
 				if !entry.isDirectory {
@@ -73,19 +93,30 @@ enum ZipWriter {
 		return name
 	}
 
-	private static func _entries(_ root: URL, named name: String) -> [Entry] {
+	private static func _entries(_ root: URL, named name: String, skippingTopLevel: Set<String> = []) -> [Entry] {
 		let base = root.standardizedFileURL.path
-		let keys: [URLResourceKey] = [.isDirectoryKey, .fileSizeKey, .contentModificationDateKey]
+		let keys: [URLResourceKey] = [.isDirectoryKey, .fileSizeKey, .contentModificationDateKey, .isSymbolicLinkKey]
 
 		func entry(_ url: URL) -> Entry? {
 			guard let values = try? url.resourceValues(forKeys: Set(keys)) else { return nil }
+			// A symlinked file is stored dereferenced (its target's
+			// bytes under the link's name); a symlinked directory is
+			// left out rather than duplicated or followed outside.
+			var linkedDirectory: ObjCBool = false
+			if values.isSymbolicLink == true,
+			   FileManager.default.fileExists(atPath: url.path, isDirectory: &linkedDirectory),
+			   linkedDirectory.boolValue {
+				return nil
+			}
 			let isDirectory = values.isDirectory == true
 			let relative = name + url.standardizedFileURL.path.dropFirst(base.count)
 			return Entry(
 				url: url,
 				path: isDirectory ? relative + "/" : relative,
 				isDirectory: isDirectory,
-				size: Int64(values.fileSize ?? 0),
+				size: Int64(values.isSymbolicLink == true
+					? (try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+					: values.fileSize ?? 0),
 				date: values.contentModificationDate ?? Date()
 			)
 		}
@@ -95,6 +126,11 @@ enum ZipWriter {
 
 		let children = FileManager.default.enumerator(at: root, includingPropertiesForKeys: keys)?
 			.compactMap { $0 as? URL }
+			.filter { url in
+				guard !skippingTopLevel.isEmpty else { return true }
+				let relative = url.standardizedFileURL.path.dropFirst(base.count + 1)
+				return !skippingTopLevel.contains(String(relative.split(separator: "/").first ?? ""))
+			}
 			.compactMap(entry) ?? []
 		return [rootEntry] + children
 	}
