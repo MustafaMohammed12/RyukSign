@@ -405,29 +405,90 @@ private final class TabBarFrostView: UIView {
 	private var _refreshing = false
 	private var _layoutScheduled = false
 
+	/// One frost view per control container. The pill's
+	/// tabs and the separate circle live in *different*
+	/// containers on iOS 26/27, so the old single view
+	/// fell back to seating itself at index 0 of the bar
+	/// — behind the system's glass material, which
+	/// swallowed the wash and left the slider looking
+	/// dead on the bar (2027-01-01 screenshot). Seating
+	/// one wash inside each container, below its first
+	/// control, puts the frost above that container's
+	/// glass background and below its icons, for the
+	/// pill and the circle alike.
 	static func install(in bar: UITabBar, frost: Double) {
-		let view = _installed(in: bar) ?? TabBarFrostView(bar: bar)
-		view._frost = frost
-		view._refresh()
+		let controls = _allControls(in: bar)
+		var parents: [UIView] = []
+		for control in controls {
+			let parent = control.superview ?? bar
+			if !parents.contains(where: { $0 === parent }) {
+				parents.append(parent)
+			}
+		}
+		if parents.isEmpty { parents = [bar] }
+
+		var existing = _allInstalled(in: bar)
+		for parent in parents {
+			let view: TabBarFrostView
+			if let index = existing.firstIndex(where: { $0.superview === parent }) {
+				view = existing.remove(at: index)
+			} else if let reused = existing.popLast() {
+				view = reused
+			} else {
+				view = TabBarFrostView(bar: bar)
+			}
+			view._bar = bar
+			view._frost = frost
+			view._refresh(parent: parent, controls: controls)
+		}
+		// Containers the system retired take their wash
+		// with them; never leave a stale capsule behind.
+		for stale in existing { stale.removeFromSuperview() }
 	}
 
 	static func isInstalled(in bar: UITabBar) -> Bool {
-		_installed(in: bar) != nil
+		let parents = Set(_allControls(in: bar).map {
+			ObjectIdentifier($0.superview ?? bar)
+		})
+		guard !parents.isEmpty else { return !_allInstalled(in: bar).isEmpty }
+		let seated = Set(_allInstalled(in: bar).compactMap {
+			$0.superview.map { ObjectIdentifier($0) }
+		})
+		return parents.isSubset(of: seated)
 	}
 
 	static func remove(from bar: UITabBar) {
-		_installed(in: bar)?.removeFromSuperview()
+		for view in _allInstalled(in: bar) { view.removeFromSuperview() }
 	}
 
-	/// The frost may sit nested in the controls' container,
-	/// not directly in the bar, so look recursively.
-	private static func _installed(in bar: UITabBar) -> TabBarFrostView? {
+	/// The frost views sit nested in the controls'
+	/// containers, not directly in the bar, so look
+	/// recursively.
+	private static func _allInstalled(in bar: UITabBar) -> [TabBarFrostView] {
+		var found: [TabBarFrostView] = []
 		var stack = bar.subviews
 		while let view = stack.popLast() {
-			if let frost = view as? TabBarFrostView { return frost }
+			if let frost = view as? TabBarFrostView {
+				found.append(frost)
+				continue
+			}
 			stack.append(contentsOf: view.subviews)
 		}
-		return nil
+		return found
+	}
+
+	private static func _allControls(in bar: UITabBar) -> [UIControl] {
+		var controls: [UIControl] = []
+		var stack = bar.subviews
+		while let view = stack.popLast() {
+			if view is TabBarFrostView { continue }
+			if let control = view as? UIControl {
+				controls.append(control)
+				continue
+			}
+			stack.append(contentsOf: view.subviews)
+		}
+		return controls
 	}
 
 	private init(bar: UITabBar) {
@@ -457,17 +518,7 @@ private final class TabBarFrostView: UIView {
 	/// descended into (the outermost control is the item;
 	/// anything inside it is its label/icon plumbing).
 	private func _controls(in bar: UITabBar) -> [UIControl] {
-		var controls: [UIControl] = []
-		var stack = bar.subviews
-		while let view = stack.popLast() {
-			if view is TabBarFrostView { continue }
-			if let control = view as? UIControl {
-				controls.append(control)
-				continue
-			}
-			stack.append(contentsOf: view.subviews)
-		}
-		return controls
+		Self._allControls(in: bar)
 	}
 
 	/// Visible on screen: the control and every ancestor
@@ -484,25 +535,20 @@ private final class TabBarFrostView: UIView {
 		return view === bar
 	}
 
-	private func _refresh() {
+	private func _refresh(parent: UIView, controls: [UIControl]) {
 		guard let bar = _bar, !_refreshing else { return }
 		_refreshing = true
 		defer { _refreshing = false }
 
-		let controls = _controls(in: bar)
-		// Seat in the controls' common superview, below
-		// the first control: behind the background the
+		// Seat inside this container, below its first
+		// control: behind the container's background the
 		// wash was swallowed by the pill's own material
 		// and the slider barely showed on the bar; here
 		// its alpha is exactly the frost the slider asks
 		// for, 0 at Clear (system clear glass only,
-		// Chroma style) to near-opaque at Frosted. The
+		// Chroma style) to frosted at the other end. The
 		// system can drop unknown subviews while
 		// relayouting, so re-seat whenever the seat drifts.
-		let parents = Set(controls.compactMap { $0.superview }.map { ObjectIdentifier($0) })
-		let parent: UIView = parents.count == 1
-			? (controls.first?.superview ?? bar)
-			: bar
 		let firstControl = controls.first { $0.superview === parent }
 		let seated = superview === parent && firstControl.map {
 			parent.subviews.firstIndex(of: self) ?? .max
@@ -573,12 +619,12 @@ private final class TabBarFrostView: UIView {
 		guard let bar = _bar, let parent = superview else { return }
 		let controls = _controls(in: bar)
 		// The system restructured the bar under us (the
-		// controls' container changed): re-seat in the
-		// new common superview instead of painting
+		// controls' containers changed): re-seat every
+		// wash in its container instead of painting
 		// clusters in a stale coordinate space.
-		let parents = Set(controls.compactMap { $0.superview }.map { ObjectIdentifier($0) })
-		if parents.count == 1, let only = controls.first?.superview, only !== parent {
-			_refresh()
+		if !controls.isEmpty,
+		   !controls.contains(where: { $0.superview === parent }) {
+			Self.install(in: bar, frost: _frost)
 			return
 		}
 		_observeControls(controls, in: bar)
@@ -587,8 +633,11 @@ private final class TabBarFrostView: UIView {
 		// frames in this view's own coordinates.
 		if frame != parent.bounds { frame = parent.bounds }
 
+		// Only this container's controls: the pill wash
+		// must not also paint the separate circle (its
+		// own wash does), or the circle would double up.
 		let rects = controls
-			.filter { _isVisible($0, in: bar) }
+			.filter { $0.superview === parent && _isVisible($0, in: bar) }
 			.map { $0.convert($0.bounds, to: self) }
 			.sorted { $0.minX < $1.minX }
 
