@@ -12,8 +12,6 @@ Version <strong>6.30</strong> · personal fork of <a href="https://github.com/fa
   <a href="https://github.com/MustafaMohammed12/WasmSign/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/github/license/MustafaMohammed12/WasmSign?color=C96FAD"></a>
 </p>
 
-<p align="center"><img alt="WasmSign" src=".github/images/wasmsign-hero.png" width="100%"></p>
-
 <p align="center">
   <a href="#-download">⬇️ Download</a> ·
   <a href="#-why-wasmsign">✨ Why WasmSign</a> ·
@@ -38,19 +36,11 @@ https://raw.githubusercontent.com/MustafaMohammed12/WasmSign/main/app-repo.json
 
 ## ✨ Why WasmSign?
 
-**Everything RyukSign does — plus a whole layer built on top.** Every addition below is organised by section, with the screenshots that belong to it.
+**Everything RyukSign does — plus a whole layer built on top.** Every addition below is organised by section.
 
 ### 🏠 Home & Discovery
 
 An App Store-style Home that opens instantly from a snapshot, then refreshes behind the scenes — never a blank screen.
-
-| Cards hero — background melts from the app's own colours | Cards hero — every app paints the whole Home |
-| :---: | :---: |
-| <img src=".github/images/hero-cards-nightsky.jpg" width="290"> | <img src=".github/images/hero-cards-flighttracker.jpg" width="290"> |
-
-| Top 10 — big posters from your sources | Games To Try & Recently Added |
-| :---: | :---: |
-| <img src=".github/images/feature-home-top10.jpg" width="290"> | <img src=".github/images/feature-home-games.jpg" width="290"> |
 
 - Full Screen / Cards hero, Icons / Artwork, app banner first at full quality, finger-following background, auto-rotate, greeting header, filter chips (For You / Updates / GitHub / Telegram)
 - Suggested, updates & newest from your top sources, Browse Categories, Top 10 posters, Games To Try & Recently Added
@@ -60,20 +50,12 @@ An App Store-style Home that opens instantly from a snapshot, then refreshes beh
 
 AltStore repositories, GitHub repos and Telegram in one place, with one unified cache — offline-ready, with favorites, groups and hidden apps.
 
-| GitHub Sources — paste `owner/repo`, its Releases become apps | Search — Spotlight-style, across everything |
-| :---: | :---: |
-| <img src=".github/images/github-sources.jpg" width="290"> | <img src=".github/images/search.jpg" width="290"> |
-
-<p align="center"><img src=".github/images/repo-maker.jpg" width="320"><br><sub>Repo Maker — build your own source</sub></p>
-
 - **Repo Maker** — build your own AltStore or jailbreak source from Library apps, GitHub releases, IPA links or tweak packages, validate/auto-repair, then export ready to host
 - Search across sources, Telegram and tweaks from one place
 
 ### ✈️ Telegram
 
 Browse your own channels and groups for `.ipa` / `.dylib` / `.deb` files, pin what matters, download and import — your session never leaves your device.
-
-<p align="center"><img src=".github/images/feature-telegram.jpg" width="320"><br><sub>Telegram — your channels, pinned first</sub></p>
 
 - Important channels pinned first, with file counts and sort by date
 - Continuous browsing with deletable caches, so channels open instantly
@@ -82,20 +64,12 @@ Browse your own channels and groups for `.ipa` / `.dylib` / `.deb` files, pin wh
 
 A full jailbreak Tweak Store inside the signer: real source pictures, All Sources by default, and a Sileo-style package page with icon, screenshots and details.
 
-| Tweak Store — jailbreak sources, All Sources | Icon Themes — full app-icon themes |
-| :---: | :---: |
-| <img src=".github/images/tweak-store-new.jpg" width="290"> | <img src=".github/images/feature-icon-themes.jpg" width="290"> |
-
-<p align="center"><img src=".github/images/feature-app-icons.jpg" width="320"><br><sub>Alternate app icons</sub></p>
-
 - **Every tweak/theme downloads whatever its architecture** — architecture never blocks or warns — then injects while signing; paid sources sign in with your own purchase, privately on device
 - Saved tweaks, multi-source add (paste many links at once), unified cache so the store opens instantly
 
 ### ✍️ Signing & Library
 
 On-device signing with your own `.p12` + `.mobileprovision`, and a redesigned Library that always shows what is signed, imported and ready to install.
-
-<p align="center"><img src=".github/images/library-redesign.jpg" width="320"><br><sub>Library — redesigned cards with signed / expired states</sub></p>
 
 - Batch sign/install, tweak injection (`.dylib` / `.deb` / `.framework` / `.appex`), per-app remembered settings, Fix File Picker built in
 - Library layouts (native / cards / chips), old → new version updates, Escape Scan safety check, revoke rescue to a new certificate in one tap
