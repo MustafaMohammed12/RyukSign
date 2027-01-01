@@ -439,9 +439,9 @@ struct RyukSignApp: App {
 					]
 				)
 			}
-		} else if url.scheme == "ryuksign", url.host == "import-shared" {
+		} else if (url.scheme == "wasmsign" || url.scheme == "ryuksign"), url.host == "import-shared" {
 			SharedImportInbox.drain()
-		} else if let route = url.scheme == "ryuksign" ? url.host.flatMap(AppRoute.init(rawValue:)) : nil {
+		} else if let route = (url.scheme == "wasmsign" || url.scheme == "ryuksign") ? url.host.flatMap(AppRoute.init(rawValue:)) : nil {
 			route.open()
 		} else {
 			let ext = url.pathExtension.lowercased()
