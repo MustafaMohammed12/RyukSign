@@ -12,7 +12,7 @@ extension DownloadPhase {
 	var tint: Color {
 		switch self {
 		case .queued: return .secondary
-		case .downloading: return .accentColor
+		case .downloading: return .primary // white on dark, black on light
 		case .paused: return .orange
 		case .importing, .signing, .installing: return .userTintDeep
 		case .completed: return .green
