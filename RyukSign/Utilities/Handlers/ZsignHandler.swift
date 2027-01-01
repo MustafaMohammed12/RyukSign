@@ -73,13 +73,22 @@ final class ZsignHandler {
 			throw SigningFileHandlerError.missingCertifcate
 		}
 
+		guard
+			let provisionPath = Storage.shared.getFile(.provision, from: cert)?.path,
+			let p12Path = Storage.shared.getFile(.certificate, from: cert)?.path,
+			FileManager.default.fileExists(atPath: provisionPath),
+			FileManager.default.fileExists(atPath: p12Path)
+		else {
+			throw SigningFileHandlerError.missingCertifcate
+		}
+
 		StdoutCapture.shared.start { SigningLog.shared.info($0) }
 		defer { StdoutCapture.shared.stop() }
 
 		let _ = Zsign.sign(
 			appPath: _appUrl.relativePath,
-			provisionPath: Storage.shared.getFile(.provision, from: cert)?.path ?? "",
-			p12Path: Storage.shared.getFile(.certificate, from: cert)?.path ?? "",
+			provisionPath: provisionPath,
+			p12Path: p12Path,
 			p12Password: cert.password ?? "",
 			entitlementsPath: _options.appEntitlementsFile?.path ?? "",
 			removeProvision: _options.removeProvisioning,
@@ -89,8 +98,11 @@ final class ZsignHandler {
 				}
 			}
 		)
+		if let hadError {
+			throw hadError
+		}
 	}
-	
+
 	func adhocSign() async throws {
 		StdoutCapture.shared.start { SigningLog.shared.info($0) }
 		defer { StdoutCapture.shared.stop() }
