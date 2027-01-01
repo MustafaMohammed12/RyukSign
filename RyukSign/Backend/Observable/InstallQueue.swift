@@ -57,12 +57,15 @@ final class InstallQueue: ObservableObject {
 	}
 
 	func enqueue(_ app: AppInfoPresentable, exporting: Bool = false, openAfterInstall: Bool = false) {
+		guard exporting || app.isInstallable else {
+			return Toast.error(String.localized("This copy is not signed yet. Sign it first, then install."))
+		}
 		guard !AppOffload.shared.contains(app) else { return Toast.error(OffloadedError().localizedDescription) }
 		let entry = AnyApp(base: app, archive: exporting, openAfterInstall: openAfterInstall)
-		guard !apps.contains(where: { $0.id == entry.id }) else {
+		guard !apps.contains(where: { $0.id == entry.id && $0.archive == entry.archive }) else {
 			// Already queued: Install & Open still counts.
 			if openAfterInstall,
-			   let queued = apps.firstIndex(where: { $0.id == entry.id }) {
+			   let queued = apps.firstIndex(where: { $0.id == entry.id && $0.archive == entry.archive }) {
 				apps[queued].openAfterInstall = true
 			}
 			return

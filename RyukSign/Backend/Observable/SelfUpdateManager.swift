@@ -472,8 +472,17 @@ content.body = "Update \(available.version) available"
 				// (and manually installable) in All Versions,
 				// which fetches the full list itself.
 				let stable = releases.filter { !$0.isPrerelease }
-				latest = stable.first { $0.downloadURL != nil } ?? stable.first
-				latestSemver = stable.first { $0.isSemver }
+				// Latest is the highest stable version, never a
+				// silent fallback to an older downloadable one:
+				// when the newest asset is missing/unrecognised
+				// recomputeAvailable offers nothing instead of
+				// prompting a downgrade-path release.
+				latest = stable.max {
+					Self.compare($0.version, $1.version) == .orderedAscending
+				}
+				latestSemver = stable.filter(\.isSemver).max {
+					Self.compare($0.version, $1.version) == .orderedAscending
+				}
 			}
 			UserDefaults.standard.set(Date(), forKey: Keys.lastCheck)
 			recomputeAvailable()
@@ -902,12 +911,23 @@ content.body = "Update \(available.version) available"
 		guard (json["draft"] as? Bool) != true else { return nil }
 
 		let assets = json["assets"] as? [[String: Any]] ?? []
-		// Exact asset names only: WasmSign.ipa, or RyukSign.ipa
-		// on old releases (<= v5.7). Never "any .ipa" — a stray
-		// asset must not become the self-update download. The
-		// identity guard in importAndSign is the second gate.
-		let ipa = assets.first { ($0["name"] as? String) == "WasmSign.ipa" }
-			?? assets.first { ($0["name"] as? String) == "RyukSign.ipa" }
+		// Exact asset names only: WasmSign.ipa, the versioned
+		// WasmSign-v<version>.ipa this release itself was
+		// published as (v6.29 shipped that name, and the old
+		// guard silently made its own update undownloadable),
+		// or RyukSign.ipa on old releases (<= v5.7). Never
+		// "any .ipa" — a stray asset must not become the
+		// self-update download. The identity guard in
+		// importAndSign is the second gate.
+		let acceptedNames = [
+			"WasmSign.ipa",
+			"WasmSign-v\(version).ipa",
+			"WasmSign-\(version).ipa",
+			"RyukSign.ipa",
+		]
+		let ipa = acceptedNames.lazy.compactMap { name in
+			assets.first { ($0["name"] as? String) == name }
+		}.first
 		let downloadURL = (ipa?["browser_download_url"] as? String).flatMap(URL.init)
 		let assetSize = (ipa?["size"] as? NSNumber)?.int64Value ?? 0
 		let assetDigest = ipa?["digest"] as? String
@@ -957,6 +977,13 @@ content.body = "Update \(available.version) available"
 	/// One cancellable task per run, cancelling on sheet dismiss stops the poll republishing
 	@MainActor
 	func beginUpdate(to release: SelfUpdateRelease) {
+		// One flow at a time: a double-tap or the Settings
+		// card plus root card must not run two downloads/
+		// signs/installs that delete each other's copies.
+		switch phase {
+		case .idle, .failed(_), .done: break
+		default: return
+		}
 		hiddenRelease = nil
 		_activeReleaseTag = release.tag
 		purgeLibraryUpdateCopies()
@@ -1363,7 +1390,12 @@ try? await Task.sleep(nanoseconds: 100_000_000)
 			options = OptionsManager.shared.options
 		}
 		options.appIdentifier = Bundle.main.bundleIdentifier
-		options.appVersion = release.isBuild ? Bundle.main.version : release.version
+		// Base version only: signing a suffixed version
+		// (6.30-beta) into the bundle would make every later
+		// semver check fail and disable self-update forever.
+		options.appVersion = release.isBuild
+			? Bundle.main.version
+			: String(release.version.prefix { $0.isNumber || $0 == "." })
 		options.escapeScan = false
 		options.removeExtensions = false
 		// Identity must survive the update or iOS gives the new build a
@@ -1372,6 +1404,12 @@ try? await Task.sleep(nanoseconds: 100_000_000)
 		options.ppqProtection = .disabled
 		options.keychainIsolation = false
 		options.removeAppGroups = false
+		// Self-sign whitelist: nothing remembered for other
+		// apps leaks into WasmSign's own bundle.
+		options.injectionFiles = []
+		options.tweakInjections = nil
+		options.mergeEntitlements = false
+		options.appEntitlementsFile = nil
 
 		phase = .signing
 		let signed = try await withCheckedThrowingContinuation { (c: CheckedContinuation<Signed, Error>) in

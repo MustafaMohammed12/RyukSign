@@ -32,6 +32,7 @@ final class AppInstaller: ObservableObject {
 	private var _server: ServerInstaller?
 	private var _archive: ArchiveHandler?
 	private var _packageTask: Task<(package: URL, exported: URL?), Error>?
+	private var _runTask: Task<Void, Never>?
 	private var _progressTask: Task<Void, Never>?
 	private var _statusObserver: AnyCancellable?
 	private var _completion: ((Result<Outcome, Error>) -> Void)?
@@ -80,10 +81,12 @@ final class AppInstaller: ObservableObject {
 				.sink { [viewModel] in JobActivity.shared.updateInstall(viewModel.overallProgress) }
 		}
 
-		Task { await _run() }
+		_runTask = Task { await _run() }
 	}
 
 	func stop() {
+		_runTask?.cancel()
+		_runTask = nil
 		_hasFinished = true
 		_completion = nil
 		_disarmDeclineWatch()
@@ -114,6 +117,16 @@ final class AppInstaller: ObservableObject {
 		defer { keepAlive.stop() }
 
 		do {
+			// Central preflight: every route (queue, batch, web)
+			// lands here. An unsigned or modify-only copy must
+			// fail with the real reason, not a profile error
+			// from installd after a full payload upload.
+			if !_isSharing, !app.isInstallable {
+				throw Self.error(String.localized("This copy is not signed yet. Sign it first, then install."))
+			}
+			if !_isSharing, app.identifier?.isEmpty != false {
+				throw Self.error(String.localized("This copy has no bundle identifier, so it cannot be installed. Re-sign it, then try again."))
+			}
 			let (packageUrl, exported) = try await _package()
 
 			guard !_isSharing else {
@@ -446,7 +459,7 @@ final class AppInstaller: ObservableObject {
 		let replaced = after != nil && after != before
 		FileLogger.log("install ended (\(reason)), started=\(started), delivered=\(delivered), peak=\(peak), installed: \(after?.description ?? "none"), replaced=\(replaced)", category: "install")
 
-		if peak < 0.85, !replaced, started || !delivered, Self.detectsRejection {
+		if peak < 0.85, !replaced, Self.detectsRejection {
 			FileLogger.error("iOS rejected \(app.identifier ?? "?") \(app.version ?? "?")", category: "install")
 			// Different-team install-over is refused by iOS by design:
 			// name it and point at the working routes instead of the
