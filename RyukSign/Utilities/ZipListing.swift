@@ -69,7 +69,8 @@ enum ZipListing {
 			}
 			status = unzGoToNextFile(zip)
 		}
-		return status == UNZ_END_OF_LIST && apps.count == 1 && foundInfoPlist
+		// UNZ_END_OF_LIST (-100) is not exported to Swift by Minizip.
+		return status == -100 && apps.count == 1 && foundInfoPlist
 	}
 
 	/// Zip.unzipFile follows `..` in entry names
