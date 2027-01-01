@@ -7,7 +7,7 @@
 
 import UIKit
 
-/// Places widgets, Home Screen actions and ryuksign:// links can open
+/// Places widgets, Home Screen actions and wasmsign:// links can open
 enum AppRoute: String, CaseIterable {
 	case importApps = "import"
 	case updates

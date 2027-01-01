@@ -86,12 +86,19 @@ enum FR {
 		// bundle ID means a new app container, and keychain isolation /
 		// app-group removal can orphan the Telegram session key. That
 		// combination is what made updates demand a fresh Telegram
-		// login. Pin every self-sign to the running app's identity.
-		let ownIdentifiers: Set<String> = ["ryuk2.anoxclan.com", Bundle.main.bundleIdentifier ?? ""]
-		let isSelf = ownIdentifiers.contains(app.originalIdentifier ?? "")
-			|| ownIdentifiers.contains(app.identifier ?? "")
+		// login. Pin every self-sign to the identity the IPA itself
+		// carries: io.wasmsign.ios is the current identity, and the
+		// legacy ryuk2.anoxclan.com copy stays recognised so signing
+		// either one installs that copy as itself — the new build
+		// lands beside the old app for the backup/restore move
+		// instead of being forced back onto the old bundle ID.
+		let ownIdentifiers: Set<String> = ["io.wasmsign.ios", "ryuk2.anoxclan.com", Bundle.main.bundleIdentifier ?? ""]
+		let incomingIdentifier = [app.identifier, app.originalIdentifier]
+			.compactMap { $0 }
+			.first { ownIdentifiers.contains($0) }
+		let isSelf = incomingIdentifier != nil
 		if isSelf {
-			options.appIdentifier = Bundle.main.bundleIdentifier
+			options.appIdentifier = incomingIdentifier ?? Bundle.main.bundleIdentifier
 			options.ppqProtection = .disabled
 			options.keychainIsolation = false
 			options.removeAppGroups = false
