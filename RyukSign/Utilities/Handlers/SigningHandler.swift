@@ -244,6 +244,18 @@ final class SigningHandler: NSObject {
 			try _ensureOpenScheme(in: finalInfo, at: movedAppPath)
 		}
 
+		// Alternate-icon root fix: a wildcard profile must never
+		// reach the signature as a literal PREFIX.* application
+		// identifier. LaunchServices cannot map that wildcard
+		// identity to this installed app, so setAlternateIconName
+		// is refused (POSIX 35 on current iOS) even when every
+		// icon declaration and rendition is present. This runs
+		// for every certificate signing, Merge Entitlements on
+		// or off, after the final bundle ID is on disk.
+		if _options.signingOption == .default, appCertificate != nil {
+			try _concretizeApplicationIdentifier(for: movedAppPath)
+		}
+
 		let handler = ZsignHandler(appUrl: movedAppPath, options: _options, cert: appCertificate, isSelfBundle: isSelf)
 		try await handler.disinject()
 		
@@ -396,9 +408,12 @@ extension SigningHandler {
 	}
 
 	private func _mergeEntitlements(for app: URL) throws {
+		let finalInfo = NSDictionary(
+			contentsOf: app.appendingPathComponent("Info.plist"))
 		guard
 			_options.appEntitlementsFile == nil,
-			let bundleId = _options.appIdentifier ?? _app.identifier, !bundleId.isEmpty,
+			let bundleId = (finalInfo?["CFBundleIdentifier"] as? String)
+				?? _options.appIdentifier ?? _app.identifier, !bundleId.isEmpty,
 			let entitlements = _baseEntitlements(),
 			let teamId = _teamIdentifier(from: entitlements)
 		else {
@@ -421,18 +436,116 @@ extension SigningHandler {
 		SigningLog.shared.info(String.localized("Merged the app's entitlements"))
 	}
 
+	/// Expands an entitlement identifier pattern against the
+	/// final bundle ID. `PREFIX.*` and a matching
+	/// `PREFIX.com.example.*` both become `PREFIX.<bundleId>`;
+	/// a non-matching or explicit pattern is left alone (nil).
+	/// The old blind `*` -> bundleId substitution turned the
+	/// second form into PREFIX.com.example.<full bundleId>.
+	private func _expandingWildcard(_ value: String, bundleId: String) -> String? {
+		guard value.contains("*") else { return nil }
+		if value == "*" { return bundleId }
+		guard let dot = value.firstIndex(of: ".") else { return nil }
+		let head = String(value[..<dot])
+		let pattern = String(value[value.index(after: dot)...])
+		guard !head.isEmpty, !pattern.isEmpty else { return nil }
+		if pattern == "*" {
+			return "\(head).\(bundleId)"
+		}
+		if pattern.hasSuffix("*"),
+		   bundleId.hasPrefix(String(pattern.dropLast())) {
+			return "\(head).\(bundleId)"
+		}
+		return nil
+	}
+
 	private func _replacingWildcards(in value: Any, with bundleId: String) -> Any {
 		switch value {
-		case let string as String: string.replacingOccurrences(of: "*", with: bundleId)
+		case let string as String: _expandingWildcard(string, bundleId: bundleId) ?? string
 		case let array as [Any]: array.map { _replacingWildcards(in: $0, with: bundleId) }
 		case let dictionary as [String: Any]: dictionary.mapValues { _replacingWildcards(in: $0, with: bundleId) }
 		default: value
 		}
 	}
 
+	/// Writes a concrete `application-identifier` into the
+	/// entitlements Zsign will sign with. The base is the
+	/// user's custom entitlements file when one is chosen,
+	/// otherwise the provisioning profile's own entitlements;
+	/// every other entitlement is preserved verbatim. Only
+	/// the application identifier, wildcard keychain groups
+	/// and a missing team identifier are normalized. When the
+	/// identifier is already concrete and correct, nothing is
+	/// written and Zsign keeps its previous behaviour.
+	private func _concretizeApplicationIdentifier(for app: URL) throws {
+		guard let cert = appCertificate,
+		      let profile = Storage.shared.getProvisionFileDecoded(for: cert),
+		      let entitlements = _baseEntitlements()
+		else { return }
+
+		let finalInfo = NSDictionary(
+			contentsOf: app.appendingPathComponent("Info.plist"))
+		guard let bundleId = (finalInfo?["CFBundleIdentifier"] as? String)
+			?? _options.appIdentifier ?? _app.identifier,
+		      !bundleId.isEmpty
+		else { return }
+
+		let profileAppId = profile.Entitlements?["application-identifier"]?.value as? String
+		let prefix = profileAppId?.split(separator: ".").first.map(String.init)
+			?? profile.ApplicationIdentifierPrefix?.first
+			?? profile.TeamIdentifier.first
+		guard let prefix, !prefix.isEmpty else { return }
+		let concrete = "\(prefix).\(bundleId)"
+
+		// The profile itself must authorize this bundle: a
+		// wildcard pattern matching it, the exact identifier,
+		// or no stated identifier. An explicit-App-ID profile
+		// for a different bundle cannot be rewritten into
+		// claiming this one.
+		if let profileAppId,
+		   profileAppId != concrete,
+		   _expandingWildcard(profileAppId, bundleId: bundleId) != concrete {
+			SigningLog.shared.info(String.localized(
+				"Profile application identifier %@ does not match bundle %@; leaving it unchanged",
+				arguments: profileAppId, bundleId))
+			return
+		}
+
+		var changed = false
+		if entitlements["application-identifier"] as? String != concrete {
+			entitlements["application-identifier"] = concrete
+			changed = true
+		}
+
+		if let groups = entitlements["keychain-access-groups"] as? [String] {
+			let expanded = groups.map {
+				_expandingWildcard($0, bundleId: bundleId) ?? $0
+			}
+			if expanded != groups {
+				entitlements["keychain-access-groups"] = _uniqued(expanded)
+				changed = true
+			}
+		}
+
+		if let teamId = profile.TeamIdentifier.first,
+		   entitlements["com.apple.developer.team-identifier"] as? String != teamId {
+			entitlements["com.apple.developer.team-identifier"] = teamId
+			changed = true
+		}
+
+		guard changed else { return }
+		try _useEntitlements(entitlements)
+		SigningLog.shared.info(String.localized(
+			"Concrete application identifier %@ for alternate icons",
+			arguments: concrete))
+	}
+
 	private func _isolateKeychainGroups(for app: URL) async throws {
+		let finalInfo = NSDictionary(
+			contentsOf: app.appendingPathComponent("Info.plist"))
 		guard
-			let bundleId = _options.appIdentifier ?? _app.identifier, !bundleId.isEmpty,
+			let bundleId = (finalInfo?["CFBundleIdentifier"] as? String)
+				?? _options.appIdentifier ?? _app.identifier, !bundleId.isEmpty,
 			let entitlements = _baseEntitlements(),
 			let teamId = _teamIdentifier(from: entitlements)
 		else {
@@ -506,7 +619,7 @@ extension SigningHandler {
 
 	// Re-prefix with our team so the profile's wildcard authorizes it; Apple-managed groups (e.g. com.apple.token) are dropped since the cert can't claim them.
 	private func _rehomed(_ group: String, teamId: String, bundleId: String) -> String? {
-		let expanded = group.replacingOccurrences(of: "*", with: bundleId)
+		let expanded = _expandingWildcard(group, bundleId: bundleId) ?? group
 		guard
 			let dot = expanded.firstIndex(of: "."),
 			_isTeamIdentifier(String(expanded[..<dot]))
@@ -573,17 +686,13 @@ extension SigningHandler {
 	}
 
 	/// Installed copy always reads WasmSign with the teal primary
-	/// icon. Root cause of the icon-switch refusals (verified in
-	/// the v6.0 IPA): every appiconset was single-size 1024 only,
-	/// so actool emitted alternates as CFBundleIconName-only with
-	/// no home-screen-size renditions, and the primary declared
-	/// AppIcon60x60 while only the @2x file existed (@3x missing
-	/// on @3x phones). LaunchServices then had no usable icon at
-	/// the required size and LSIconAlertManager refused every
-	/// change with POSIX 35. The sets now carry 60@2x/@3x and
-	/// iPad slots (120/180px loose PNGs bundled at the app root
-	/// for every name, Wing included), with the primary
-	/// declaring the full file list. Alternate dicts the
+	/// icon. The icon declarations/renditions are kept complete
+	/// here, but they were not the POSIX 35 root cause: a literal
+	/// wildcard application-identifier in the signature was
+	/// (see _concretizeApplicationIdentifier). The sets carry
+	/// 60@2x/@3x and iPad slots (120/180px loose PNGs bundled at
+	/// the app root for every name, Wing included), with the
+	/// primary declaring the full file list. Alternate dicts the
 	/// incoming IPA already declares are preserved verbatim —
 	/// rebuilding them here stripped file lists/keys a newer
 	/// build chose; only alternates missing from a section are
@@ -611,10 +720,8 @@ extension SigningHandler {
 		// is then normalized below to actool's name-only form
 		// (CFBundleIconName, no CFBundleIconFiles): current iOS
 		// resolves alternates through Assets.car by name, and
-		// the catalog now carries real 60pt renditions (see
-		// scripts/generate-icon-renditions.py) — the single-size
-		// 1024 catalog was the POSIX 35 root cause, and the
-		// v6.26 loose-file declaration did not fix it.
+		// the catalog carries real 60pt renditions (see
+		// scripts/generate-icon-renditions.py).
 		// Materialize the primary renditions actool/resource-copy
 		// drops (AppIcon60x60@3x and the 83.5 iPad file never
 		// reach the bundle): a primary declaring AppIcon60x60
