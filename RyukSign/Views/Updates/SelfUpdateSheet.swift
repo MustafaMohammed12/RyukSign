@@ -1289,7 +1289,13 @@ struct PostUpdateSheet: View {
 		}
 		.environment(\.layoutDirection, .leftToRight)
 		.environment(\.locale, Locale(identifier: "en_US"))
-		.onDisappear { SelfUpdateManager.shared.markPostUpdateSeen() }
+		// Same bubble rule as the update card: the download
+		// bubble stays hidden while this card is up.
+		.onAppear { SelfUpdateManager.shared.setShown(true) }
+		.onDisappear {
+			SelfUpdateManager.shared.setShown(false)
+			SelfUpdateManager.shared.markPostUpdateSeen()
+		}
 	}
 
 	private func _close() {
