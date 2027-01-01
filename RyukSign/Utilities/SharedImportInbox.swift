@@ -9,7 +9,7 @@ import Foundation
 /// tweak ZIPs go to the Tweak Manager. Each file is removed from the inbox
 /// once handed off, so nothing imports twice.
 enum SharedImportInbox {
-    static let appGroup = "group.ryuk2.anoxclan.com"
+    static let appGroup = "group.io.wasmsign.ios"
     static let inboxFolder = "SharedImports"
 
     /// The group the *signed* copy was actually granted. A paid

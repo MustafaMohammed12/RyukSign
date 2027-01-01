@@ -118,9 +118,10 @@
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>CFBundleURLName</key>
-			<string>com.ryuksign</string>
+			<string>io.wasmsign.ios</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
+				<string>wasmsign</string>
 				<string>ryuksign</string>
 			</array>
 		</dict>

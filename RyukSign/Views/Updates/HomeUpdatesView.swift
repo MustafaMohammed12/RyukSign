@@ -60,7 +60,7 @@ final class GeneralUpdatesModel: ObservableObject {
 	private static func _isOwnBundle(_ bundleID: String?) -> Bool {
 		guard let bundleID else { return false }
 		let id = bundleID.lowercased()
-		return id == "ryuk2.anoxclan.com"
+		return id == "io.wasmsign.ios" || id == "ryuk2.anoxclan.com"
 			|| id == Bundle.main.bundleIdentifier?.lowercased()
 	}
 

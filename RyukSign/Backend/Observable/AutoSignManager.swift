@@ -69,6 +69,10 @@ final class AutoSignManager {
 
 		guard case .success(let signed) = result else { return result }
 
+		// A modify-only result is not signed and cannot
+		// install: keep the original and never enqueue it.
+		guard signed.isInstallable else { return result }
+
 		// The unsigned copy only existed to feed the signer.
 		if deletesOriginal { Storage.shared.deleteApp(for: app) }
 

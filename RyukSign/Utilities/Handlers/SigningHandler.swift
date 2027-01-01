@@ -93,10 +93,19 @@ final class SigningHandler: NSObject {
 		// copy, which is exactly what kept showing "Wasm" + grid.
 		let bundleIdentifier = infoDictionary["CFBundleIdentifier"] as? String ?? ""
 		let executable = infoDictionary["CFBundleExecutable"] as? String ?? ""
-		let isSelf = bundleIdentifier == "ryuk2.anoxclan.com"
+		// io.wasmsign.ios is WasmSign's own identity from v6.30;
+		// ryuk2.anoxclan.com is the legacy identity, kept recognised
+		// forever so old copies in Library/sources are still treated
+		// as WasmSign itself. A known identity is preserved as-is:
+		// forcing the running app's ID onto the other copy would
+		// silently undo the bundle-ID move (or overwrite the new
+		// app with an old build). Only an unknown ID on our own
+		// executable is pinned back to the running identity.
+		let ownIdentifiers: Set<String> = ["io.wasmsign.ios", "ryuk2.anoxclan.com"]
+		let isSelf = ownIdentifiers.contains(bundleIdentifier)
 			|| bundleIdentifier == Bundle.main.bundleIdentifier
-			|| _app.originalIdentifier == "ryuk2.anoxclan.com"
-			|| _app.identifier == "ryuk2.anoxclan.com"
+			|| ownIdentifiers.contains(_app.originalIdentifier ?? "")
+			|| ownIdentifiers.contains(_app.identifier ?? "")
 			|| executable == "RyukSign"
 		if isSelf {
 			// Self-update / re-sign must really sign, with the
@@ -105,7 +114,9 @@ final class SigningHandler: NSObject {
 			// from another app must never leak into our copy.
 			_options.signingOption = .default
 			_options.appEntitlementsFile = nil
-			_options.appIdentifier = Bundle.main.bundleIdentifier
+			_options.appIdentifier = ownIdentifiers.contains(bundleIdentifier)
+				? bundleIdentifier
+				: Bundle.main.bundleIdentifier
 			_options.appName = "WasmSign"
 			_options.ppqProtection = .disabled
 			_options.keychainIsolation = false
@@ -301,12 +312,14 @@ final class SigningHandler: NSObject {
 				}
 			}
 		}
-		try await self.move()
-		try await self.addToDatabase()
-		
+		// A failed sign must not leave a registered,
+		// installable-looking copy in the Library: check
+		// before move/database, clean() removes the work dir.
 		if let error = handler.hadError {
 			throw error
 		}
+		try await self.move()
+		try await self.addToDatabase()
 	}
 	
 	func move() async throws {
@@ -496,15 +509,19 @@ extension SigningHandler {
 	/// and correct, nothing is written and Zsign keeps its
 	/// previous behaviour.
 	///
-	/// Fail-closed, always: an explicit-App-ID profile for a
-	/// different bundle, an undecodable profile or missing
-	/// profile entitlements, a missing/invalid final bundle
-	/// ID, or an empty application-identifier prefix stops
-	/// signing with a dedicated error. A wildcard or
-	/// mismatched identity must never reach Zsign — that
-	/// copy installs (if at all) with an identity
-	/// LaunchServices cannot map to the app, which is what
-	/// refused every alternate-icon change (POSIX 35).
+	/// An undecodable profile or missing profile
+	/// entitlements, a missing/invalid final bundle ID, or
+	/// an empty application-identifier prefix stops signing
+	/// with a dedicated error. A wildcard or mismatched
+	/// identity must never reach Zsign — that copy installs
+	/// with an identity LaunchServices cannot map to the
+	/// app, which is what refused every alternate-icon
+	/// change (POSIX 35). Paid-certificate profiles carry
+	/// one fixed explicit App ID (a random suffix that
+	/// matches no app being signed); refusing those broke
+	/// every install, so the identity is rewritten to this
+	/// bundle instead of thrown away — the same concrete
+	/// identity a wildcard profile is expanded to.
 	private func _concretizeApplicationIdentifier(for app: URL) throws {
 		guard let cert = appCertificate else {
 			throw SigningFileHandlerError.missingCertifcate
@@ -562,18 +579,32 @@ extension SigningHandler {
 		}
 		let concrete = "\(prefix).\(bundleId)"
 
-		// The profile itself must authorize this bundle: the
-		// exact identifier, a wildcard pattern matching it,
-		// "*" or no stated identifier. An explicit-App-ID
-		// profile for a different bundle (or a wildcard
-		// pattern that does not match it) cannot be
-		// rewritten into claiming this one.
+		// The profile's stated identifier is not a gate:
+		// paid-certificate profiles state one fixed explicit
+		// App ID that matches none of the apps signed with
+		// them, and those installs worked before this check
+		// existed. What must not happen is that stated
+		// identity reaching the signature, so it is
+		// rewritten to this bundle below, exactly like a
+		// wildcard expansion.
 		if let profileAppId,
 		   profileAppId != concrete,
 		   profileAppId != "*",
 		   _expandingWildcard(profileAppId, bundleId: bundleId) != concrete {
-			throw SigningFileHandlerError.profileAppIDMismatch(
-				profileAppID: profileAppId, bundleID: bundleId)
+			SigningLog.shared.info(String.localized(
+				"Profile identity %@ rewritten to %@ for this app",
+				arguments: profileAppId, concrete))
+			// The embedded profile would contradict both the
+			// bundle ID and the rewritten identity, and iOS
+			// integrity-checks that pair. Paid-certificate
+			// installs have always shipped without the
+			// embedded profile; force that for this sign
+			// whatever the remembered toggle says.
+			if !_options.removeProvisioning {
+				_options.removeProvisioning = true
+				SigningLog.shared.info(String.localized(
+					"Provisioning profile not embedded: its identity does not cover this app"))
+			}
 		}
 
 		var changed = false
@@ -607,9 +638,10 @@ extension SigningHandler {
 					normalized.append(substituted)
 				}
 			}
-			if normalized.isEmpty {
-				normalized = [concrete]
-			}
+			// Concrete group first (where new items belong),
+			// explicit legacy groups kept after it so items
+			// saved under the profile identity stay readable.
+			normalized.insert(concrete, at: 0)
 			let uniqued = _uniqued(normalized)
 			if uniqued != (groups as? [String] ?? []) {
 				entitlements["keychain-access-groups"] = uniqued
@@ -1269,7 +1301,6 @@ enum SigningFileHandlerError: Error, LocalizedError {
 	case missingCertifcate
 	case disinjectFailed
 	case signFailed
-	case profileAppIDMismatch(profileAppID: String, bundleID: String)
 	case profileEntitlementsUnavailable
 	case bundleIdentifierMissing
 	case applicationIdentifierPrefixMissing
@@ -1283,8 +1314,6 @@ enum SigningFileHandlerError: Error, LocalizedError {
 		case .missingCertifcate: .localized("No certificate was specified.")
 		case .disinjectFailed: .localized("Removing mach-O load paths failed.")
 		case .signFailed: .localized("Signing failed.")
-		case .profileAppIDMismatch(let profileAppID, let bundleID):
-			String.localized("The provisioning profile is for %@, so it cannot sign %@. Use a profile for this bundle identifier, or change the bundle identifier to match the profile.", arguments: profileAppID, bundleID)
 		case .profileEntitlementsUnavailable:
 			.localized("Could not read the provisioning profile entitlements. Re-add the certificate and profile, then try again.")
 		case .bundleIdentifierMissing:

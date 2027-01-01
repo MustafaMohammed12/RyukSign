@@ -4,13 +4,13 @@ import UniformTypeIdentifiers
 /// "Import to Library" share extension.
 ///
 /// Copies every shared file into the app-group inbox
-/// (`SharedImports/` inside `group.ryuk2.anoxclan.com`) and then tries to
+/// (`SharedImports/` inside `group.io.wasmsign.ios`) and then tries to
 /// open WasmSign, which imports the inbox into the Library / Tweak Manager
 /// on launch and on every foreground. If opening the host app is refused
 /// by the system, the files still import next time WasmSign is opened —
 /// nothing is lost.
 final class ShareViewController: UIViewController {
-    static let appGroup = "group.ryuk2.anoxclan.com"
+    static let appGroup = "group.io.wasmsign.ios"
     static let inboxFolder = "SharedImports"
 
     private let statusLabel = UILabel()
@@ -195,7 +195,7 @@ final class ShareViewController: UIViewController {
     }
 
     private func openHostApp() {
-        guard let url = URL(string: "ryuksign://import-shared") else { return }
+        guard let url = URL(string: "wasmsign://import-shared") else { return }
         // Share extensions cannot use extensionContext.open for the host
         // app; walk the responder chain to UIApplication instead.
         var responder: UIResponder? = self

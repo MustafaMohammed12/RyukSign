@@ -103,11 +103,43 @@ protocol AppInfoPresentable {
 	var icon: String? { get }
 	var uuid: String? { get }
 	var isSigned: Bool { get }
+	/// True only for a copy actually signed with a certificate.
+	/// An unsigned import, and a modify-only output stored as
+	/// Signed with no certificate, can never install — sending
+	/// either to the installer only earns a provisioning error.
+	var isInstallable: Bool { get }
 	var appDescription: String? { get set }
+}
+
+extension AppInfoPresentable {
+	var isInstallable: Bool { isSigned }
+
+	/// Identity read from the bundle on disk, not the database
+	/// record: a manifest built from drifted DB fields makes
+	/// installd refuse the payload it was handed.
+	var bundleIdentity: (identifier: String, version: String, name: String)? {
+		guard let uuid else { return nil }
+		let dir = isSigned
+			? FileManager.default.signed(uuid)
+			: FileManager.default.unsigned(uuid)
+		guard
+			let appUrl = FileManager.default.getPath(in: dir, for: "app"),
+			let info = NSDictionary(
+				contentsOf: appUrl.appendingPathComponent("Info.plist")),
+			let identifier = info["CFBundleIdentifier"] as? String,
+			!identifier.isEmpty
+		else { return nil }
+		let version = (info["CFBundleShortVersionString"] as? String)
+			?? (info["CFBundleVersion"] as? String) ?? version ?? "1.0"
+		let name = (info["CFBundleDisplayName"] as? String)
+			?? (info["CFBundleName"] as? String) ?? name ?? identifier
+		return (identifier, version, name)
+	}
 }
 
 extension Signed: AppInfoPresentable {
 	var isSigned: Bool { true }
+	var isInstallable: Bool { certificate != nil }
 }
 
 extension Imported: AppInfoPresentable {
