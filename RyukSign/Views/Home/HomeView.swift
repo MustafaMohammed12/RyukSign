@@ -2508,12 +2508,32 @@ struct HomeView: View {
 						// then the row. Same flat glass
 						// chips, no extra blur or height.
 						if _showsHero {
+						if _heroStyle != .card, !_isLandscape {
+							// Full Screen portrait (owner
+							// 2027-01-01): the artwork also
+							// shows under the WHOLE top part
+							// — greeting and chips overlay
+							// the hero, whose height budget
+							// grew by exactly their height,
+							// so the hero bottom, title, GET
+							// and dots stay where they were
+							// and the whole picture starts
+							// at the very top of the screen.
+							ZStack(alignment: .top) {
+								_heroCarousel(showsChrome: false)
+								VStack(alignment: .leading, spacing: 0) {
+									_greetingRow
+									_filterChips.padding(.horizontal, 20)
+								}
+							}
+						} else {
 							_greetingRow
 							_filterChips.padding(.horizontal, 20)
 							// Greeting already sits above the
 							// row, so the carousel carries no
 							// greeting overlay of its own.
 							_heroCarousel(showsChrome: false)
+						}
 						} else {
 							_header
 							_filterChips.padding(.horizontal, 20)
@@ -3585,7 +3605,17 @@ struct HomeView: View {
 		// old fixed 700 Full Screen ran off-screen and
 		// stranded the dots far below GET near the bar.
 		let fit = UIScreen.main.bounds.height - _topSafeInset - 244
-		return min(500, max(400, fit))
+		let base = min(500, max(400, fit))
+		// Full Screen portrait: greeting + chips overlay
+		// the hero (artwork under the whole top part), so
+		// the budget grows by exactly their height —
+		// top inset + 10 pad + greeting ~92 + 2 + chips
+		// 46 — and the hero bottom lands exactly where
+		// the stacked layout put it. Cards keep the base
+		// budget (their greeting stays above the card);
+		// switching style therefore moves nothing below.
+		guard _heroStyle != .card else { return base }
+		return base + _topSafeInset + 150
 	}
 
 	private var _heroHeight: CGFloat {
@@ -4296,9 +4326,10 @@ struct HomeView: View {
 			let artwork = _heroArtworkURL(entry)
 			return HomeHeroSnapshotItem(
 				id: entry.id, name: entry.name, subtitle: entry.subtitle,
-				// Legacy field kept for snapshot decode compat;
-				// the hero shows title + description only now.
-				meta: "",
+				// Reference-style meta line (category, version,
+				// size, year — real fields only), restored with
+				// the snapshot so frame one matches live.
+				meta: _heroMeta(entry),
 				artworkURL: artwork?.absoluteString,
 				isIconArtwork: artwork != nil
 					&& (artwork == entry.app.iconURL
@@ -4333,9 +4364,38 @@ struct HomeView: View {
 		.onAppear { _heroPage = min(max(snapshot.page, 0), snapshot.items.count - 1) }
 	}
 
-	/// Hero headline block at an EXACT finite width: title and
-	/// description ONLY — no meta line (category/version/size/
-	/// date), the hero stays clean. Each gets `textWidth` (page
+	/// Reference-style meta line for the Full Screen hero:
+	/// category, version, size and year, dot-separated like
+	/// the reference (Movie, Comedy, runtime, year, rating).
+	/// Real source fields only — a missing field is omitted,
+	/// never invented; empty when the source states none.
+	private func _heroMeta(_ entry: Entry) -> String {
+		var parts: [String] = []
+		if let category = entry.app.category?
+			.trimmingCharacters(in: .whitespacesAndNewlines),
+		   !category.isEmpty {
+			parts.append(category.capitalized)
+		}
+		if let version = entry.version?
+			.trimmingCharacters(in: .whitespacesAndNewlines),
+		   !version.isEmpty {
+			parts.append(version.lowercased().hasPrefix("v")
+				? version : "v\(version)")
+		}
+		let bytes = entry.app.size
+			?? entry.app.currentAppVersion?.size.map(Int64.init)
+		if let bytes, bytes > 0 {
+			parts.append(ByteCountFormatter.string(
+				fromByteCount: bytes, countStyle: .file))
+		}
+		let year = Calendar.current.component(.year, from: entry.date)
+		if year > 2000 { parts.append(String(year)) }
+		return parts.joined(separator: "  \u{2022}  ")
+	}
+
+	/// Hero headline block at an EXACT finite width: title,
+	/// meta line (Full Screen reference layout) and
+	/// description. Each gets `textWidth` (page
 	/// width minus padding) as a hard frame — never
 	/// maxWidth:.infinity, which under an unbounded proposal
 	/// resolves to the text's ideal single-line width and clips
@@ -4343,7 +4403,8 @@ struct HomeView: View {
 	/// truncate; descriptions wrap to two lines then truncate.
 	/// Nothing can exceed the page.
 	private func _heroTextStack<GET: View>(
-		name: String, subtitle: String, pageWidth: CGFloat,
+		name: String, subtitle: String, meta: String = "",
+		pageWidth: CGFloat,
 		@ViewBuilder get: () -> GET
 	) -> some View {
 		// Landscape text may use more of the wide page but
@@ -4356,12 +4417,18 @@ struct HomeView: View {
 			? min(pageWidth * 0.54, 520)
 			: max(0, pageWidth - 48)
 		let compact = _isLandscape
+		// Full Screen portrait follows the owner's reference
+		// exactly: artwork melts from the top into the colour
+		// field, then huge title, meta line, description,
+		// GET and dots stacked centred in the melt/solid zone.
+		let reference = !compact && _heroStyle != .card
 		// One clean bottom zone in both styles: title (max
 		// 2 lines), description (max 2 lines), GET — sized
 		// so the whole block always ends clear above the
 		// page dots (16pt + 7pt) with a real gap, and never
 		// grows up into the greeting header / icon tile.
-		return VStack(alignment: .center, spacing: compact ? 4 : 8) {
+		return VStack(alignment: .center,
+					  spacing: compact ? 4 : (reference ? 10 : 8)) {
 			Text(name.uppercased())
 				// Steps down by length, then shrinks to fit
 				// two full lines — a hero title is never
@@ -4372,6 +4439,12 @@ struct HomeView: View {
 						: name.count <= 30 ? 22
 						: name.count <= 45 ? 19
 						: name.count <= 60 ? 16 : 15)
+					: reference
+					? (name.count <= 10 ? 58
+						: name.count <= 18 ? 46
+						: name.count <= 30 ? 34
+						: name.count <= 45 ? 27
+						: name.count <= 60 ? 22 : 19)
 					: (name.count <= 10 ? 44
 						: name.count <= 18 ? 37
 						: name.count <= 30 ? 29
@@ -4387,10 +4460,23 @@ struct HomeView: View {
 				.frame(width: textWidth)
 				.shadow(color: .black.opacity(0.35), radius: 3, y: 2)
 				.allowsHitTesting(false)
+			if reference, !meta.isEmpty {
+				Text(meta)
+					.font(.wasm(size: 15, weight: .semibold))
+					.foregroundStyle(.white.opacity(0.95))
+					.multilineTextAlignment(.center)
+					.lineLimit(1)
+					.minimumScaleFactor(0.7)
+					.fixedSize(horizontal: false, vertical: true)
+					.frame(width: textWidth)
+					.shadow(color: .black.opacity(0.3), radius: 2, y: 1)
+					.allowsHitTesting(false)
+			}
 			if !subtitle.isEmpty {
 				Text(subtitle)
-					.font(.wasm(size: compact ? 13 : 18, weight: .semibold))
-					.foregroundStyle(.white.opacity(0.92))
+					.font(.wasm(size: compact ? 13 : (reference ? 16 : 18),
+								weight: reference ? .medium : .semibold))
+					.foregroundStyle(.white.opacity(reference ? 0.82 : 0.92))
 					.multilineTextAlignment(.center)
 					.lineLimit(2)
 					.minimumScaleFactor(0.7)
@@ -4400,7 +4486,7 @@ struct HomeView: View {
 					.allowsHitTesting(false)
 			}
 			get()
-				.padding(.top, compact ? 6 : 12)
+				.padding(.top, compact ? 6 : (reference ? 4 : 12))
 		}
 		.frame(width: textWidth)
 		// GET ends well above the dots capsule (12pt
@@ -4478,7 +4564,8 @@ struct HomeView: View {
 			.allowsHitTesting(false)
 
 			_heroTextStack(name: item.name,
-						   subtitle: item.subtitle, pageWidth: pageWidth) {
+						   subtitle: item.subtitle, meta: item.meta,
+						   pageWidth: pageWidth) {
 				// Visual twin of the live GET pill; the real,
 				// tappable button replaces it with the catalog.
 				Text(verbatim: "GET")
@@ -4560,7 +4647,9 @@ struct HomeView: View {
 			// two-line centred description only, GET under it;
 			// page dots sit below in the carousel overlay.
 			_heroTextStack(name: entry.name,
-						   subtitle: entry.subtitle, pageWidth: pageWidth) {
+						   subtitle: entry.subtitle,
+						   meta: _heroMeta(entry),
+						   pageWidth: pageWidth) {
 				_getButton(entry, style: .onImage)
 			}
 			// Bottom-anchored portrait: GET ends 37pt
@@ -6908,6 +6997,21 @@ struct WasmProfileCropView: View {
 /// @3x in both styles and both orientations. The
 /// deep Poster+ bottom melt carries
 /// title/description/GET/dots.
+///
+/// Full Screen portrait (owner reference, 2027-01-01,
+/// "exactly like this", then "still cropped at the
+/// top"): the WHOLE artwork, from its very top edge,
+/// aspect-fit into the top zone — never scaledToFill,
+/// so nothing is cropped at the top, sides or
+/// anywhere — and only its bottom edge melts into
+/// the ambient colour field (alpha fade, so the
+/// field's own colour is the solid zone, like the
+/// reference's deep teal). Huge title, meta line,
+/// description, GET and dots stack centred in the
+/// melt/solid zone below. Full Screen landscape keeps
+/// the whole-picture seat beside the text when fill
+/// would crop >~15%; Cards are unchanged: the card
+/// itself is always the filled poster.
 private struct _HeroPosterFillImage: View {
 	let image: UIImage
 	let pageWidth: CGFloat
@@ -6920,34 +7024,120 @@ private struct _HeroPosterFillImage: View {
 		let nativeH = CGFloat(image.cgImage?.height ?? Int(image.size.height))
 		let imageAspect = nativeH > 0 ? nativeW / nativeH : 1
 		let heroAspect = height > 0 ? pageWidth / height : 1
+		let visibleFraction = min(imageAspect, heroAspect)
+			/ max(imageAspect, heroAspect)
+		// Portrait Full Screen ALWAYS shows the whole
+		// picture (owner: no crop at the top, ever);
+		// landscape only when fill would crop >~15%.
+		let showsWhole = fullScreen
+			&& (!landscape || visibleFraction < 0.85)
+		// Reference layout: Full Screen portrait artwork
+		// anchored to the top, melting into the field.
+		let reference = fullScreen && !landscape
 		// Taller than the hero: fill crops top/bottom —
 		// anchor top so poster title art survives.
 		// Wider: fill crops the sides — centre the
 		// subject. Either way the picture itself is
 		// the whole card/screen, edge to edge.
-		let alignment: Alignment = imageAspect < heroAspect ? .top : .center
+		let alignment: Alignment = imageAspect < heroAspect
+			? .top : .center
 		return ZStack {
-			Image(uiImage: image).resizable()
-				.interpolation(.high)
-				.scaledToFill()
-				.frame(width: pageWidth, height: height,
-					   alignment: alignment)
-				.clipped()
-			// Poster+ bottom melt: clear through the
-			// artwork, deepening to near-black where
-			// the headline block and dots sit.
-			LinearGradient(
-				stops: [
-					.init(color: .clear, location: 0.38),
-					.init(color: .black.opacity(0.45), location: 0.68),
-					.init(color: .black.opacity(0.88), location: 1),
-				],
-				startPoint: .top, endPoint: .bottom)
-			.frame(width: pageWidth, height: height)
+			if showsWhole {
+				_wholeArtwork(imageAspect: imageAspect)
+			} else {
+				Image(uiImage: image).resizable()
+					.interpolation(.high)
+					.scaledToFill()
+					.frame(width: pageWidth, height: height,
+						   alignment: alignment)
+					.clipped()
+			}
+			if !reference {
+				// Poster+ bottom melt (Cards / landscape):
+				// clear through the artwork, deepening to
+				// near-black where the headline block and
+				// dots sit. Reference portrait melts by
+				// alpha into the colour field instead.
+				LinearGradient(
+					stops: [
+						.init(color: .clear, location: 0.38),
+						.init(color: .black.opacity(0.45), location: 0.68),
+						.init(color: .black.opacity(0.88), location: 1),
+					],
+					startPoint: .top, endPoint: .bottom)
+				.frame(width: pageWidth, height: height)
+			}
 		}
 		.frame(width: pageWidth, height: height)
 		.clipped()
 		.allowsHitTesting(false)
+	}
+
+	/// The whole picture, nothing cropped, in Full
+	/// Screen: aspect-fit at the largest size the
+	/// hero allows, seated above the title block
+	/// (portrait) or in the leading zone beside it
+	/// (landscape, where the text block owns the
+	/// trailing side). Edges feather into the
+	/// ambient colour field behind the hero, so it
+	/// reads as the screen's artwork, not a poster
+	/// pasted inside it. Feathering fades only the
+	/// outermost few percent — no content is cut.
+	@ViewBuilder
+	private func _wholeArtwork(imageAspect: CGFloat) -> some View {
+		let zoneWidth = landscape ? pageWidth * 0.56 : pageWidth
+		// Portrait reference zone: the top ~64% of the
+		// hero. The WHOLE picture aspect-fits inside it
+		// (a tall screenshot scales down whole, a banner
+		// spans the width) — its top edge is the
+		// picture's real top, never cropped, and the
+		// title block owns the melt/solid zone below.
+		let zoneHeight = landscape ? height : height * 0.64
+		let fittedWidth = min(zoneWidth, zoneHeight * imageAspect)
+		let fittedHeight = imageAspect > 0
+			? fittedWidth / imageAspect : zoneHeight
+		Image(uiImage: image).resizable()
+			.interpolation(.high)
+			.scaledToFit()
+			.frame(width: fittedWidth, height: fittedHeight)
+			.mask {
+				LinearGradient(
+					stops: [
+						.init(color: .clear, location: 0),
+						.init(color: .white, location: 0.05),
+						.init(color: .white, location: 0.95),
+						.init(color: .clear, location: 1),
+					],
+					startPoint: .leading, endPoint: .trailing)
+			}
+			.mask {
+				// NO top feather in portrait: fading the
+				// top edge reads as the crop the owner
+				// rejected. Opaque from the picture's
+				// real top almost to its real bottom:
+				// the melt is only the last few percent
+				// (owner: the shadow must not cut the
+				// whole picture off at the bottom), so
+				// the subject stays fully visible and
+				// just the edge dissolves into the
+				// colour field (reference).
+				LinearGradient(
+					stops: landscape ? [
+						.init(color: .clear, location: 0),
+						.init(color: .white, location: 0.07),
+						.init(color: .white, location: 0.93),
+						.init(color: .clear, location: 1),
+					] : [
+						.init(color: .white, location: 0),
+						.init(color: .white, location: 0.93),
+						.init(color: .white.opacity(0.72),
+							  location: 0.98),
+						.init(color: .clear, location: 1),
+					],
+					startPoint: .top, endPoint: .bottom)
+			}
+			.frame(width: pageWidth, height: height,
+				   alignment: landscape ? .leading : .top)
 	}
 }
 
@@ -7082,27 +7272,49 @@ private struct _HeroArtworkImage: View {
 			* CGFloat(image.cgImage?.height ?? Int(image.size.height))
 	}
 
-	/// True when the image FILLS this hero at native
-	/// pixels — aspect-fill needs no upscale, so it
-	/// cannot pixelate. Fill scale is the MAX of the
-	/// two axes (the binding one), not the min the
-	/// old whole-artwork fit used. A small original
-	/// (a 392px thumbnail that refused its high-res
-	/// variant, a tiny source banner) fails this and
-	/// the walk keeps looking for sharper.
-	private func _isSharpEnough(_ image: UIImage) -> Bool {
-		_fillScale(image) <= 1.02
+	/// True when this picture will be shown WHOLE in
+	/// Full Screen instead of cropped (see
+	/// _HeroPosterFillImage): portrait always (owner:
+	/// no crop at the top, ever — the whole picture
+	/// aspect-fits the top zone and melts at its
+	/// bottom edge); landscape when filling would lose
+	/// more than ~15%. Cards always fill.
+	private func _showsWhole(_ image: UIImage) -> Bool {
+		fullScreen
+			&& (!landscape || _visibleFraction(image) < 0.85)
 	}
 
-	/// Upscale factor aspect-fill would need (>1 =
-	/// pixelation); 0 for a degenerate image.
-	private func _fillScale(_ image: UIImage) -> CGFloat {
+	/// True when the image covers its displayed size
+	/// at native pixels — no upscale, so it cannot
+	/// pixelate. A small original (a 392px thumbnail
+	/// that refused its high-res variant, a tiny
+	/// source banner) fails this and the walk keeps
+	/// looking for sharper.
+	private func _isSharpEnough(_ image: UIImage) -> Bool {
+		_displayScale(image) <= 1.02
+	}
+
+	/// Upscale factor the displayed size would need
+	/// (>1 = pixelation); 0 for a degenerate image.
+	/// Fill is bound by the MAX axis; a whole-fit
+	/// picture in Full Screen only needs the MIN
+	/// axis (its fitted size), so a landscape banner
+	/// that fits the width sharp is not failed for
+	/// the height it never has to cover.
+	private func _displayScale(_ image: UIImage) -> CGFloat {
 		let nativeW = CGFloat(image.cgImage?.width ?? Int(image.size.width))
 		let nativeH = CGFloat(image.cgImage?.height ?? Int(image.size.height))
 		guard nativeW > 0, nativeH > 0 else { return 0 }
 		let scale = max(UIScreen.main.scale, 1)
-		return max(pageWidth * scale / nativeW,
-				   height * scale / nativeH)
+		let zoneWidth = landscape && _showsWhole(image)
+			? pageWidth * 0.56 : pageWidth
+		let zoneHeight = !landscape && _showsWhole(image)
+			? height * 0.64 : height
+		let widthScale = zoneWidth * scale / nativeW
+		let heightScale = zoneHeight * scale / nativeH
+		return _showsWhole(image)
+			? min(widthScale, heightScale)
+			: max(widthScale, heightScale)
 	}
 
 	/// Fraction of the picture still visible after
@@ -7120,16 +7332,22 @@ private struct _HeroArtworkImage: View {
 			/ max(imageAspect, heroAspect)
 	}
 
-	/// One score for "sharp fill, minimal crop":
-	/// visible fraction, discounted when filling
-	/// would upscale. Higher wins; the walk stops
-	/// early only on a sharp picture that keeps most
-	/// of itself (see _load).
+	/// One score for "sharp, meaningful picture":
+	/// visible fraction, discounted when displaying
+	/// would upscale. A whole-fit picture in Full
+	/// Screen loses nothing to a crop, so its aspect
+	/// is barely penalised (0.9: a close-aspect
+	/// filled poster still wins when both are sharp,
+	/// but a sharp whole screenshot/banner is not
+	/// swapped away for a closer-aspect crop).
+	/// Higher wins; the walk stops early on a sharp
+	/// picture that keeps most — or all — of itself.
 	private func _fillScore(_ image: UIImage) -> CGFloat {
-		let fill = _fillScale(image)
-		guard fill > 0 else { return 0 }
-		return _visibleFraction(image)
-			* (0.5 + 0.5 * min(1, 1 / fill))
+		let display = _displayScale(image)
+		guard display > 0 else { return 0 }
+		let kept = _showsWhole(image)
+			? 0.9 : _visibleFraction(image)
+		return kept * (0.5 + 0.5 * min(1, 1 / display))
 	}
 
 	private func _load() async {
@@ -7165,7 +7383,9 @@ private struct _HeroArtworkImage: View {
 			bestArea = _pixelArea(current)
 			bestScore = _fillScore(current)
 			bestSharp = _isSharpEnough(current)
-			if bestSharp, _visibleFraction(current) >= 0.62 { return }
+			if bestSharp,
+			   _visibleFraction(current) >= 0.62
+				|| _showsWhole(current) { return }
 		}
 		func consider(_ image: UIImage) -> Bool {
 			// Returns true when the walk can stop.
@@ -7177,7 +7397,9 @@ private struct _HeroArtworkImage: View {
 			bestArea = _pixelArea(image)
 			bestScore = score
 			bestSharp = _isSharpEnough(image)
-			return bestSharp && _visibleFraction(image) >= 0.62
+			return bestSharp
+				&& (_visibleFraction(image) >= 0.62
+					|| _showsWhole(image))
 		}
 		for item in queue {
 			guard let image = await _loadImage(item.url,
