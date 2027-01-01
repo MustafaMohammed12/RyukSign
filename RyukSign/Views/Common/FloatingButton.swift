@@ -142,12 +142,28 @@ final class FloatingButtonStage: UIView {
 	}
 
 	func setShown(_ isShown: Bool) {
-		guard isShown != _isShown else { return }
+		guard isShown != _isShown else {
+			// Re-assert the hidden state even on a repeat call:
+			// an interrupted fade must never leave the bubble
+			// visible over the self-update card (v6.26 fault).
+			if !isShown { button.layer.removeAllAnimations(); button.alpha = 0; button.isHidden = true }
+			return
+		}
 		_isShown = isShown
-		if isShown, button.alpha == 0 { button.transform = CGAffineTransform(scaleX: 0.5, y: 0.5) }
+		if !isShown {
+			// Hide instantly, no fade to interrupt: the bubble
+			// floats in the window above the update card.
+			button.layer.removeAllAnimations()
+			button.alpha = 0
+			button.isHidden = true
+			button.transform = CGAffineTransform(scaleX: 0.5, y: 0.5)
+			return
+		}
+		button.isHidden = false
+		if button.alpha == 0 { button.transform = CGAffineTransform(scaleX: 0.5, y: 0.5) }
 		UIView.animate(withDuration: 0.35, delay: 0, usingSpringWithDamping: 0.8, initialSpringVelocity: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
-			self.button.alpha = isShown ? 1 : 0
-			self.button.transform = isShown ? .identity : CGAffineTransform(scaleX: 0.5, y: 0.5)
+			self.button.alpha = 1
+			self.button.transform = .identity
 		}
 	}
 
