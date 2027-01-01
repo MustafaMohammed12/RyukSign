@@ -15,6 +15,7 @@ struct BackupComponentsView: View {
 	let title: String
 	let confirmTitle: String
 	let available: BackupComponents
+	var initialSelection: BackupComponents?
 	var counts: [BackupComponents: Int] = [:]
 	var detail: String?
 	let footer: String
@@ -28,6 +29,7 @@ struct BackupComponentsView: View {
 		title: String,
 		confirmTitle: String,
 		available: BackupComponents,
+		initialSelection: BackupComponents? = nil,
 		counts: [BackupComponents: Int] = [:],
 		detail: String? = nil,
 		footer: String,
@@ -37,12 +39,14 @@ struct BackupComponentsView: View {
 		self.title = title
 		self.confirmTitle = confirmTitle
 		self.available = available
+		self.initialSelection = initialSelection
 		self.counts = counts
 		self.detail = detail
 		self.footer = footer
 		self.passwordFooter = passwordFooter
 		self.onConfirm = onConfirm
-		__selection = State(initialValue: available)
+		__selection = State(initialValue: (initialSelection ?? available)
+			.intersection(available))
 	}
 
 	// MARK: Body
@@ -63,10 +67,17 @@ struct BackupComponentsView: View {
 						}
 					}
 
-					Button(String.localized("Select All")) {
-						_selection = available
+					HStack {
+						Button(String.localized("Select All")) {
+							_selection = available
+						}
+						.disabled(_selection == available)
+						Spacer()
+						Button(String.localized("Deselect All")) {
+							_selection = []
+						}
+						.disabled(_selection.isEmpty)
 					}
-					.disabled(_selection == available)
 				} footer: {
 					VStack(alignment: .leading, spacing: 6) {
 						if let detail {

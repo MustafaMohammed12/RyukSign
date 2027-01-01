@@ -30,6 +30,25 @@ struct BackupView: View {
 	@State private var _sizes: [BackupComponents: Int64] = [:]
 	@State private var _showGoogleSetup = false
 	@State private var _clientIDField = ""
+	/// Watusi-style switches: what each backup includes, kept
+	/// between visits. Everything on until he turns a switch off.
+	@AppStorage("WasmSign.backup.selectedComponents")
+	private var _selectedRaw = BackupComponents.all.rawValue
+
+	private var _selected: BackupComponents {
+		BackupComponents(rawValue: _selectedRaw).intersection(.all)
+	}
+
+	private func _switch(_ component: BackupComponents) -> Binding<Bool> {
+		Binding(
+			get: { _selected.contains(component) },
+			set: { isOn in
+				var next = _selected
+				if isOn { next.insert(component) } else { next.remove(component) }
+				_selectedRaw = next.rawValue
+			}
+		)
+	}
 
 	private static let _componentColors: [BackupComponents: Color] = [
 		.library: .blue,
@@ -67,10 +86,18 @@ struct BackupView: View {
 					? .localized("Back Up")
 					: .localized("Create"),
 				available: available.components,
+				initialSelection: _selected.intersection(available.components),
 				counts: available.counts,
 				footer: .localized("Choose what to include in this backup. Library Apps and Files can make it large. Accounts & Tokens covers your GitHub token, Telegram sign-in and session, tweak-store sign-ins, Google sign-in and the Web Manager password."),
 				passwordFooter: .localized("Leave it empty for an unencrypted backup. Accounts & Tokens needs a password, so tokens and sessions are never stored in the clear."),
-				onConfirm: { _pendingExport = ($0, $1) }
+				onConfirm: { components, password in
+					// The sheet and the switches are one choice:
+					// confirming there updates the switches here,
+					// keeping switches for empty components as set.
+					let kept = _selected.subtracting(available.components)
+					_selectedRaw = kept.union(components).rawValue
+					_pendingExport = (components, password)
+				}
 			)
 		}
 		.sheet(item: $_archive, onDismiss: _presentRestoreComplete) { archive in
@@ -163,8 +190,9 @@ struct BackupView: View {
 
 				_segmentedBar
 
-				ForEach(BackupComponents.ordered.filter { (_sizes[$0] ?? 0) > 0 },
-						id: \.rawValue) { component in
+				ForEach(BackupComponents.ordered.filter {
+					_selected.contains($0) && (_sizes[$0] ?? 0) > 0
+				}, id: \.rawValue) { component in
 					HStack(spacing: 8) {
 						Circle()
 							.fill(Self._componentColors[component] ?? .gray)
@@ -183,25 +211,29 @@ struct BackupView: View {
 	}
 
 	private var _totalSize: Int64 {
-		let local = _sizes.values.reduce(Int64(0), +)
+		guard !_selected.isEmpty else { return 0 }
+		let local = BackupComponents.ordered
+			.filter { _selected.contains($0) }
+			.reduce(Int64(0)) { $0 + (_sizes[$1] ?? 0) }
 		if local > 0 { return local }
 		return _drive.backups.first?.size ?? 0
 	}
 
 	@ViewBuilder
 	private var _segmentedBar: some View {
-		let total = max(_sizes.values.reduce(Int64(0), +), 1)
+		let total = max(_totalSize, 1)
 		GeometryReader { geometry in
 			HStack(spacing: 2) {
-				ForEach(BackupComponents.ordered.filter { (_sizes[$0] ?? 0) > 0 },
-						id: \.rawValue) { component in
+				ForEach(BackupComponents.ordered.filter {
+					_selected.contains($0) && (_sizes[$0] ?? 0) > 0
+				}, id: \.rawValue) { component in
 					RoundedRectangle(cornerRadius: 3)
 						.fill(Self._componentColors[component] ?? .gray)
 						.frame(width: max(
 							geometry.size.width * CGFloat(_sizes[component] ?? 0) / CGFloat(total) - 2,
 							3))
 				}
-				if _sizes.values.allSatisfy({ $0 == 0 }) {
+				if _totalSize == 0 {
 					RoundedRectangle(cornerRadius: 3)
 						.fill(Color.secondary.opacity(0.3))
 				}
@@ -216,26 +248,44 @@ struct BackupView: View {
 	private var _whatSection: some View {
 		NBSection(String.localized("What to Back Up")) {
 			ForEach(BackupComponents.ordered, id: \.rawValue) { component in
-				HStack(spacing: 12) {
-					Image(systemName: component.icon)
-						.frame(width: 26)
-						.foregroundStyle(Self._componentColors[component] ?? .primary)
-					VStack(alignment: .leading, spacing: 2) {
-						Text(verbatim: component.title)
-						Text(verbatim: _lastBackupText)
-							.font(.wasm(.footnote))
+				Toggle(isOn: _switch(component)) {
+					HStack(spacing: 12) {
+						Image(systemName: component.icon)
+							.frame(width: 26)
+							.foregroundStyle(Self._componentColors[component] ?? .primary)
+						VStack(alignment: .leading, spacing: 2) {
+							Text(verbatim: component.title)
+							Text(verbatim: _lastBackupText)
+								.font(.wasm(.footnote))
+								.foregroundStyle(.secondary)
+						}
+						Spacer()
+						Text(verbatim: _sizes[component].map {
+							ByteCountFormatter.string(fromByteCount: $0, countStyle: .file)
+						} ?? "…")
 							.foregroundStyle(.secondary)
+						Circle()
+							.fill(Self._componentColors[component] ?? .gray)
+							.frame(width: 8, height: 8)
 					}
-					Spacer()
-					Text(verbatim: _sizes[component].map {
-						ByteCountFormatter.string(fromByteCount: $0, countStyle: .file)
-					} ?? "…")
-						.foregroundStyle(.secondary)
-					Circle()
-						.fill(Self._componentColors[component] ?? .gray)
-						.frame(width: 8, height: 8)
 				}
+				.tint(Self._componentColors[component] ?? .accentColor)
 			}
+
+			HStack {
+				Button(String.localized("Select All")) {
+					_selectedRaw = BackupComponents.all.rawValue
+				}
+				.disabled(_selected == .all)
+				Spacer()
+				Button(String.localized("Deselect All")) {
+					_selectedRaw = 0
+				}
+				.disabled(_selected.isEmpty)
+			}
+			.font(.wasm(.footnote).weight(.semibold))
+		} footer: {
+			Text(verbatim: .localized("Only the switched-on items go into a backup, to Google Drive or to Files. Everything is on by default: certificates, library apps, sources, settings, tweaks, files and accounts."))
 		}
 	}
 
@@ -255,6 +305,7 @@ struct BackupView: View {
 		NBSection(String.localized("Google Drive")) {
 			Button {
 				guard _drive.isSignedIn else { _signIn(); return }
+				guard _hasSelection else { _emptySelectionToast(); return }
 				_exportToDrive = true
 				_pendingExport = nil
 				_showExportPicker = true
@@ -323,6 +374,7 @@ struct BackupView: View {
 	private var _filesSection: some View {
 		NBSection(String.localized("Files")) {
 			Button {
+				guard _hasSelection else { _emptySelectionToast(); return }
 				_exportToDrive = false
 				_pendingExport = nil
 				_showExportPicker = true
@@ -390,7 +442,7 @@ struct BackupView: View {
 				} footer: {
 					Text(verbatim: .localized(
 						"1. Create a project and enable the Google Drive API.\n2. OAuth consent screen: External, add your email as a test user.\n3. Credentials → Create OAuth client ID → iOS, bundle ID %@.\n4. Copy the client ID and paste it below.",
-						arguments: Bundle.main.bundleIdentifier ?? "ryuk2.anoxclan.com"))
+						arguments: Bundle.main.bundleIdentifier ?? "io.wasmsign.ios"))
 				}
 
 				NBSection(String.localized("OAuth Client ID")) {
@@ -452,6 +504,16 @@ struct BackupView: View {
 	}
 
 	// MARK: Actions
+
+	private var _hasSelection: Bool {
+		!_selected.intersection(
+			BackupManager.shared.availableComponents().components).isEmpty
+	}
+
+	private func _emptySelectionToast() {
+		Toast.error(String.localized(
+			"Turn on at least one item in What to Back Up first."))
+	}
 
 	private func _signIn() {
 		guard _drive.isConfigured else {
