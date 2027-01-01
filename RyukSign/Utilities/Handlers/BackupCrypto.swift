@@ -56,9 +56,7 @@ enum BackupCrypto {
 
 		guard !password.isEmpty else {
 			try output.write(contentsOf: plainMagic)
-			while let chunk = try input.read(upToCount: _chunkCount), !chunk.isEmpty {
-				try output.write(contentsOf: chunk)
-			}
+			try _copyChunks(input, output)
 			return
 		}
 
@@ -66,13 +64,43 @@ enum BackupCrypto {
 		let key = try _deriveKey(password: password, salt: salt)
 		try output.write(contentsOf: streamMagic)
 		try output.write(contentsOf: salt)
-		while let chunk = try input.read(upToCount: _chunkCount), !chunk.isEmpty {
-			guard let combined = try AES.GCM.seal(chunk, using: key).combined else {
-				throw Failure.cryptoFailed
+		while true {
+			// Pool per chunk: this runs on a detached task, so
+			// without it every 4 MiB chunk's bridged buffers
+			// stay autoreleased until the whole backup is
+			// sealed — the jetsam that killed large backups.
+			let done = try autoreleasepool { () throws -> Bool in
+				guard let chunk = try input.read(upToCount: _chunkCount),
+				      !chunk.isEmpty else { return true }
+				guard let combined = try AES.GCM.seal(chunk, using: key).combined else {
+					throw Failure.cryptoFailed
+				}
+				var length = UInt32(combined.count).bigEndian
+				try output.write(contentsOf: Data(bytes: &length, count: 4))
+				try output.write(contentsOf: combined)
+				return false
 			}
-			var length = UInt32(combined.count).bigEndian
-			try output.write(contentsOf: Data(bytes: &length, count: 4))
-			try output.write(contentsOf: combined)
+			if done { break }
+		}
+	}
+
+	/// Streamed copy, one pool per chunk (see sealFile).
+	private static func _copyChunks(_ input: FileHandle, _ output: FileHandle, progress: (Double) -> Void = { _ in }) throws {
+		let start = (try? input.offset()) ?? 0
+		let total = (try? input.seekToEnd()) ?? 0
+		try input.seek(toOffset: start)
+		while true {
+			try Task.checkCancellation()
+			if total > 0, let offset = try? input.offset() {
+				progress(min(1, Double(offset) / Double(total)))
+			}
+			let done = try autoreleasepool { () throws -> Bool in
+				guard let chunk = try input.read(upToCount: _chunkCount),
+				      !chunk.isEmpty else { return true }
+				try output.write(contentsOf: chunk)
+				return false
+			}
+			if done { break }
 		}
 	}
 
@@ -83,7 +111,7 @@ enum BackupCrypto {
 	/// "isn't enough space" on devices with plenty free for one copy.
 	/// Going backwards is safe: each frame lands past its source
 	/// chunk, over bytes of later chunks that were already sealed.
-	static func sealFileInPlace(_ url: URL, password: String) throws {
+	static func sealFileInPlace(_ url: URL, password: String, progress: (Double) -> Void = { _ in }) throws {
 		let handle = try FileHandle(forUpdating: url)
 		defer { try? handle.close() }
 		let size = try handle.seekToEnd()
@@ -93,13 +121,17 @@ enum BackupCrypto {
 			// Shift backwards by the magic length, then write it.
 			var remaining = size
 			while remaining > 0 {
+				try Task.checkCancellation()
+				progress(size == 0 ? 1 : Double(size - remaining) / Double(size))
 				let count = min(UInt64(_chunkCount), remaining)
 				let start = remaining - count
-				try handle.seek(toOffset: start)
-				let data = try _readExact(handle, Int(count)) ?? Data()
-				guard data.count == Int(count) else { throw Failure.cryptoFailed }
-				try handle.seek(toOffset: start + UInt64(plainMagic.count))
-				try handle.write(contentsOf: data)
+				try autoreleasepool {
+					try handle.seek(toOffset: start)
+					let data = try _readExact(handle, Int(count)) ?? Data()
+					guard data.count == Int(count) else { throw Failure.cryptoFailed }
+					try handle.seek(toOffset: start + UInt64(plainMagic.count))
+					try handle.write(contentsOf: data)
+				}
 				remaining = start
 			}
 			try handle.seek(toOffset: 0)
@@ -114,18 +146,24 @@ enum BackupCrypto {
 		// Frame = 4-byte length + nonce/tag overhead (28) + chunk.
 		let frameOverhead = 4 + 28
 		for index in stride(from: chunks - 1, through: 0, by: -1) {
-			let start = UInt64(index) * UInt64(_chunkCount)
-			let count = min(UInt64(_chunkCount), size - start)
-			try handle.seek(toOffset: start)
-			let chunk = try _readExact(handle, Int(count)) ?? Data()
-			guard chunk.count == Int(count),
-			      let combined = try AES.GCM.seal(chunk, using: key).combined
-			else { throw Failure.cryptoFailed }
-			let destination = UInt64(header + index * (_chunkCount + frameOverhead))
-			var length = UInt32(combined.count).bigEndian
-			try handle.seek(toOffset: destination)
-			try handle.write(contentsOf: Data(bytes: &length, count: 4))
-			try handle.write(contentsOf: combined)
+			try Task.checkCancellation()
+			progress(chunks == 0 ? 1 : Double(chunks - 1 - index) / Double(chunks))
+			// Pool per chunk (see sealFile): chunk + sealed box
+			// are ~8 MiB a round and must die each round.
+			try autoreleasepool {
+				let start = UInt64(index) * UInt64(_chunkCount)
+				let count = min(UInt64(_chunkCount), size - start)
+				try handle.seek(toOffset: start)
+				let chunk = try _readExact(handle, Int(count)) ?? Data()
+				guard chunk.count == Int(count),
+				      let combined = try AES.GCM.seal(chunk, using: key).combined
+				else { throw Failure.cryptoFailed }
+				let destination = UInt64(header + index * (_chunkCount + frameOverhead))
+				var length = UInt32(combined.count).bigEndian
+				try handle.seek(toOffset: destination)
+				try handle.write(contentsOf: Data(bytes: &length, count: 4))
+				try handle.write(contentsOf: combined)
+			}
 		}
 		try handle.seek(toOffset: 0)
 		try handle.write(contentsOf: streamMagic)
@@ -140,7 +178,7 @@ enum BackupCrypto {
 	/// File-to-file unseal for every format ever written: plain (0),
 	/// single-blob encrypted (1, read whole — those backups predate
 	/// Library support and are small), chunked encrypted (2).
-	static func unsealFile(_ source: URL, to destination: URL, password: String) throws {
+	static func unsealFile(_ source: URL, to destination: URL, password: String, progress: (Double) -> Void = { _ in }) throws {
 		let input = try FileHandle(forReadingFrom: source)
 		defer { try? input.close() }
 		guard let head = try input.read(upToCount: plainMagic.count),
@@ -152,9 +190,7 @@ enum BackupCrypto {
 		defer { try? output.close() }
 
 		if head == plainMagic {
-			while let chunk = try input.read(upToCount: _chunkCount), !chunk.isEmpty {
-				try output.write(contentsOf: chunk)
-			}
+			try _copyChunks(input, output, progress: progress)
 			return
 		}
 
@@ -175,20 +211,30 @@ enum BackupCrypto {
 			return
 		}
 
-		while let header = try _readExact(input, 4) {
-			guard header.count == 4 else { throw Failure.badFormat }
-			let length = header.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self).bigEndian }
-			// A frame is one chunk plus nonce and tag; anything
-			// bigger is corruption, not a chunk to allocate.
-			guard length > 0, length <= UInt32(_chunkCount + 64),
-			      let box = try _readExact(input, Int(length)),
-			      box.count == Int(length)
-			else { throw Failure.badFormat }
-			do {
-				try output.write(contentsOf: AES.GCM.open(try AES.GCM.SealedBox(combined: box), using: key))
-			} catch {
-				throw Failure.wrongPassword
+		let totalSize = (try? source.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+		while true {
+			try Task.checkCancellation()
+			if totalSize > 0, let offset = try? input.offset() {
+				progress(min(1, Double(offset) / Double(totalSize)))
 			}
+			let done = try autoreleasepool { () throws -> Bool in
+				guard let header = try _readExact(input, 4) else { return true }
+				guard header.count == 4 else { throw Failure.badFormat }
+				let length = header.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self).bigEndian }
+				// A frame is one chunk plus nonce and tag; anything
+				// bigger is corruption, not a chunk to allocate.
+				guard length > 0, length <= UInt32(_chunkCount + 64),
+				      let box = try _readExact(input, Int(length)),
+				      box.count == Int(length)
+				else { throw Failure.badFormat }
+				do {
+					try output.write(contentsOf: AES.GCM.open(try AES.GCM.SealedBox(combined: box), using: key))
+				} catch {
+					throw Failure.wrongPassword
+				}
+				return false
+			}
+			if done { break }
 		}
 	}
 
@@ -197,9 +243,10 @@ enum BackupCrypto {
 
 		let salt = try _randomBytes(saltCount)
 		let sealed = try AES.GCM.seal(plaintext, using: try _deriveKey(password: password, salt: salt))
+		guard let combined = sealed.combined else { throw Failure.cryptoFailed }
 		var out = magic
 		out.append(salt)
-		out.append(sealed.combined!)
+		out.append(combined)
 		return out
 	}
 
@@ -224,6 +271,7 @@ enum BackupCrypto {
 	/// read(upToCount:) may return short before EOF; frames need exact.
 	private static func _readExact(_ handle: FileHandle, _ count: Int) throws -> Data? {
 		var data = Data()
+		data.reserveCapacity(count)
 		while data.count < count {
 			guard let chunk = try handle.read(upToCount: count - data.count), !chunk.isEmpty else {
 				return data.isEmpty ? nil : data
@@ -235,7 +283,10 @@ enum BackupCrypto {
 
 	private static func _randomBytes(_ count: Int) throws -> Data {
 		var bytes = Data(count: count)
-		let status = bytes.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, count, $0.baseAddress!) }
+		let status = bytes.withUnsafeMutableBytes { buffer -> Int32 in
+			guard let base = buffer.baseAddress else { return errSecAllocate }
+			return SecRandomCopyBytes(kSecRandomDefault, count, base)
+		}
 		guard status == errSecSuccess else { throw Failure.cryptoFailed }
 		return bytes
 	}

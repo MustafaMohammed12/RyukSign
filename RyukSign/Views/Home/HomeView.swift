@@ -181,26 +181,29 @@ enum _HomeDecode {
 	/// Full Screen landscape fits the leading whole zone
 	/// or fills the page, by original aspect; every
 	/// other shape fills the page box, cropped exact.
-	static func hero(pageWidth: CGFloat, height: CGFloat,
-					 fullScreen: Bool, landscape: Bool)
-		-> HomeCoverCropProcessor {
-		if fullScreen, !landscape {
-			// Portrait artwork is lengthened a little
-			// (x1.12 vertically, owner 2027-01-01);
-			// decode the same factor larger so the
-			// lengthened picture stays sharp.
+	static func hero(
+		pageWidth: CGFloat,
+		height: CGFloat,
+		fullScreen: Bool,
+		landscape: Bool
+	) -> HomeCoverCropProcessor {
+
+		if fullScreen {
+			let heroHeight = max(280, height - 185)
+
 			return HomeCoverCropProcessor(
 				width: pageWidth * 3,
-				height: max(280, height - 185) * 3,
-				mode: .fit, anchorTop: true)
+				height: heroHeight * 3,
+				mode: landscape
+					? .fillOrWhole(
+						wholeWidth: pageWidth * 0.56,
+						wholeHeight: height
+					)
+					: .fill,
+				anchorTop: true
+			)
 		}
-		if fullScreen, landscape {
-			return HomeCoverCropProcessor(
-				width: pageWidth, height: height,
-				mode: .fillOrWhole(wholeWidth: pageWidth * 0.56,
-									wholeHeight: height),
-				anchorTop: true)
-		}
+
 		return fill(width: pageWidth, height: height)
 	}
 
@@ -5015,7 +5018,6 @@ struct HomeView: View {
 				.minimumScaleFactor(0.45)
 				.fixedSize(horizontal: false, vertical: true)
 				.frame(width: textWidth)
-				.shadow(color: .black.opacity(0.35), radius: 3, y: 2)
 				.allowsHitTesting(false)
 			if reference, !meta.isEmpty {
 				Text(meta)
@@ -5026,7 +5028,6 @@ struct HomeView: View {
 					.minimumScaleFactor(0.7)
 					.fixedSize(horizontal: false, vertical: true)
 					.frame(width: textWidth)
-					.shadow(color: .black.opacity(0.3), radius: 2, y: 1)
 					.allowsHitTesting(false)
 			}
 			if !subtitle.isEmpty {
@@ -5039,7 +5040,6 @@ struct HomeView: View {
 					.minimumScaleFactor(0.7)
 					.fixedSize(horizontal: false, vertical: true)
 					.frame(width: textWidth)
-					.shadow(color: .black.opacity(0.35), radius: 2, y: 1)
 					.allowsHitTesting(false)
 			}
 			get()

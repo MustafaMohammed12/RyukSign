@@ -12,7 +12,6 @@ import NimbleExtensions
 /// Certificate and properties are set once for the whole batch
 struct BatchAppOptionsView: View {
 	let app: AppInfoPresentable
-	let identifierSuggestion: String?
 	@Binding var options: Options
 	@Binding var appIcon: UIImage?
 	let certificate: CertificatePair?
@@ -25,8 +24,7 @@ struct BatchAppOptionsView: View {
 				SigningCustomizationView(
 					app: app,
 					options: $options,
-					appIcon: $appIcon,
-					identifierSuggestion: identifierSuggestion
+					appIcon: $appIcon
 				)
 
 				SigningAdvancedView(

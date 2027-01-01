@@ -18,18 +18,15 @@ struct SigningCustomizationView: View {
 	let app: AppInfoPresentable
 	@Binding var options: Options
 	@Binding var appIcon: UIImage?
-	var identifierSuggestion: String?
 
 	init(
 		app: AppInfoPresentable,
 		options: Binding<Options>,
-		appIcon: Binding<UIImage?>,
-		identifierSuggestion: String? = nil
+		appIcon: Binding<UIImage?>
 	) {
 		self.app = app
 		self._options = options
 		self._appIcon = appIcon
-		self.identifierSuggestion = identifierSuggestion
 		__displayedDescription = State(initialValue: app.appDescription)
 	}
 
@@ -90,7 +87,6 @@ struct SigningCustomizationView: View {
 					initialValue: options.appIdentifier ?? (app.identifier ?? ""),
 					bindingValue: $options.appIdentifier,
 					originalValue: app.originalIdentifier ?? app.identifier,
-					suggestion: identifierSuggestion,
 					identitiesOf: app
 				)
 			}

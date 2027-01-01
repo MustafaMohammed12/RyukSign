@@ -5,6 +5,7 @@
 //  Created by Ryuk
 //
 
+import Combine
 import CoreData
 import Foundation
 import Zip
@@ -186,9 +187,32 @@ struct BackupRestoreSummary {
 }
 
 @MainActor
-final class BackupManager {
+final class BackupManager: ObservableObject {
 	static let shared = BackupManager()
 	private let _fm = FileManager.default
+
+	/// What the progress card shows while a backup, export,
+	/// open or restore runs: current phase and 0...1 fraction
+	/// (nil while a phase has no measurable progress).
+	@Published private(set) var phaseText: String?
+	@Published private(set) var progress: Double?
+
+	/// Progress callbacks arrive on the detached zip/crypto
+	/// task; hop to the main actor for the published state.
+	nonisolated private func _report(_ phase: String, _ fraction: Double?) {
+		Task { @MainActor in
+			// A queued report must not resurrect the card
+			// after the job finished and cleared its phase.
+			guard BackupManager.shared.phaseText != nil else { return }
+			BackupManager.shared.phaseText = phase
+			BackupManager.shared.progress = fraction
+		}
+	}
+
+	private func _finishPhase() {
+		phaseText = nil
+		progress = nil
+	}
 
 	enum Failure: LocalizedError {
 		case empty
@@ -386,6 +410,9 @@ final class BackupManager {
 	}
 
 	func makeBackup(password: String, components: BackupComponents) async throws -> URL {
+		phaseText = String.localized("Preparing backup…")
+		progress = nil
+		defer { _finishPhase() }
 		// Small generated pieces (manifest, settings, secrets) stage
 		// here; everything big streams into the archive from where
 		// it already lives, so a full backup never copies the
@@ -554,7 +581,13 @@ final class BackupManager {
 					entries.append((Self._telegramDirectory, "accounts/telegram"))
 					skipping["accounts/telegram"] = ["files"]
 				}
-				if hasTelegram, let data = try? Data(contentsOf: Self._telegramChatsCache),
+				// The chats cache is a convenience copy, read
+				// whole on the main actor: cap it so a bloated
+				// cache can never stall or jetsam the backup.
+				let chatsCacheSize = (try? Self._telegramChatsCache
+					.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+				if hasTelegram, chatsCacheSize <= 32 * 1024 * 1024,
+				   let data = try? Data(contentsOf: Self._telegramChatsCache),
 				   var chats = try? JSONDecoder().decode([TelegramChatSummary].self, from: data) {
 					// Cached avatar paths point at this install's container.
 					for index in chats.indices { chats[index].photoPath = nil }
@@ -608,50 +641,96 @@ final class BackupManager {
 		// file and sealed in place. The old pack.zip + sealed copy
 		// needed twice the backup's size in free space and failed
 		// with "isn't enough space" despite plenty being free.
-		let needed = entries.reduce(Int64(0)) {
-			$0 + FileManager.default.allocatedSize(at: $1.url)
-		} + 64 * 1024 * 1024
-		if let free = _fm.availableImportantCapacity(at: outDir), free < needed {
-			try? _fm.removeItem(at: outDir)
-			throw Failure.notEnoughSpace(needed: needed, free: free)
-		}
-
+		//
+		// Sizing, zipping and sealing all run detached: the
+		// recursive allocatedSize walk over Library/Tweaks/
+		// Telegram used to run here on the main actor, freezing
+		// the Working overlay (and risking a watchdog kill)
+		// before the archive even started.
 		// Stored, not deflated: app bundles and IPAs barely shrink,
 		// and a full backup should be fast and light, not a
 		// minutes-long compression job.
 		do {
-			try await Task.detached(priority: .userInitiated) {
-				try ZipWriter.write(entries: entries, skippingTopLevel: skipping, to: file, level: 0)
-				try BackupCrypto.sealFileInPlace(file, password: password)
-			}.value
+			// Detached for the heavy work, but Cancel on the
+			// progress card must reach it: forward cancellation
+			// into the detached task, whose zip/crypto loops
+			// check it between files and chunks.
+			let work = Task.detached(priority: .userInitiated) { [self] in
+				let fm = FileManager.default
+				_report(String.localized("Checking free space…"), nil)
+				let needed = entries.reduce(Int64(0)) {
+					$0 + fm.allocatedSize(at: $1.url)
+				} + 64 * 1024 * 1024
+				if let free = fm.availableImportantCapacity(at: outDir), free < needed {
+					throw Failure.notEnoughSpace(needed: needed, free: free)
+				}
+				do {
+					// Zip is the long part (0-90%); sealing
+					// the finished archive is the last 10%.
+					_report(String.localized("Creating backup…"), 0)
+					try ZipWriter.write(entries: entries, skippingTopLevel: skipping, to: file, level: 0) { fraction in
+						_report(String.localized("Creating backup…"), fraction * 0.9)
+					}
+					_report(password.isEmpty
+						? String.localized("Finishing backup…")
+						: String.localized("Encrypting backup…"), 0.9)
+					try BackupCrypto.sealFileInPlace(file, password: password) { fraction in
+						_report(password.isEmpty
+							? String.localized("Finishing backup…")
+							: String.localized("Encrypting backup…"), 0.9 + fraction * 0.1)
+					}
+					_report(String.localized("Finishing backup…"), 1)
+				} catch {
+					let nsError = error as NSError
+					if nsError.domain == NSCocoaErrorDomain,
+					   nsError.code == NSFileWriteOutOfSpaceError {
+						throw Failure.notEnoughSpace(
+							needed: needed,
+							free: fm.availableImportantCapacity(at: URL.documentsDirectory) ?? 0)
+					}
+					throw error
+				}
+			}
+			try await withTaskCancellationHandler {
+				try await work.value
+			} onCancel: {
+				work.cancel()
+			}
 		} catch {
 			try? _fm.removeItem(at: outDir)
-			let nsError = error as NSError
-			if nsError.domain == NSCocoaErrorDomain,
-			   nsError.code == NSFileWriteOutOfSpaceError {
-				throw Failure.notEnoughSpace(
-					needed: needed,
-					free: _fm.availableImportantCapacity(at: URL.documentsDirectory) ?? 0)
-			}
 			throw error
 		}
 		return file
 	}
 
 	func open(_ url: URL, password: String) async throws -> BackupArchive {
+		phaseText = String.localized("Opening backup…")
+		progress = nil
+		defer { _finishPhase() }
 		let work = _fm.uniqueTemporaryDirectory("RyukRestore")
 		try _fm.createDirectory(at: work, withIntermediateDirectories: true)
 
 		do {
 			let extractDir = work.appendingPathComponent("extract")
-			try await Task.detached(priority: .userInitiated) {
+			let unpack = Task.detached(priority: .userInitiated) { [self] in
 				let packURL = work.appendingPathComponent("pack.zip")
-				try BackupCrypto.unsealFile(url, to: packURL, password: password)
+				_report(String.localized("Decrypting backup…"), 0)
+				try BackupCrypto.unsealFile(url, to: packURL, password: password) { fraction in
+					_report(String.localized("Decrypting backup…"), fraction * 0.5)
+				}
+				// Unzip has no progress callback; the card
+				// shows the phase with a spinner for it.
+				_report(String.localized("Extracting backup…"), nil)
 				try FileManager.default.createDirectory(at: extractDir, withIntermediateDirectories: true)
 				try ZipListing.requireSafe(packURL)
 				try Zip.unzipFile(packURL, destination: extractDir, overwrite: true, password: nil)
 				try? FileManager.default.removeItem(at: packURL)
-			}.value
+			}
+			try await withTaskCancellationHandler {
+				try await unpack.value
+			} onCancel: {
+				unpack.cancel()
+			}
 
 			guard let root = _findRoot(in: extractDir) else { throw BackupCrypto.Failure.badFormat }
 			let manifestData = try Data(contentsOf: root.appendingPathComponent("manifest.json"))
@@ -663,12 +742,28 @@ final class BackupManager {
 		}
 	}
 
-	func restore(_ archive: BackupArchive, components: BackupComponents) -> BackupRestoreSummary {
+	func restore(_ archive: BackupArchive, components: BackupComponents) async -> BackupRestoreSummary {
 		let manifest = archive.manifest
 		let root = archive.root
 		let wanted = components.intersection(archive.contents)
 		var summary = BackupRestoreSummary()
 
+		// Per-component phase + percent on the progress card.
+		// Restore work itself stays on the main actor (CoreData
+		// records), yielding between components so the card
+		// actually paints instead of freezing on "Working…".
+		let steps = BackupComponents.ordered.filter { wanted.contains($0) }
+		var stepIndex = 0
+		func step(_ component: BackupComponents) async {
+			phaseText = String.localized("Restoring %@…", arguments: component.title)
+			progress = steps.isEmpty ? nil
+				: Double(stepIndex) / Double(steps.count)
+			stepIndex += 1
+			await Task.yield()
+		}
+		defer { _finishPhase() }
+
+		if wanted.contains(.certificates) { await step(.certificates) }
 		if wanted.contains(.certificates) {
 			var added = 0
 			var skipped = 0
@@ -708,6 +803,7 @@ final class BackupManager {
 			}
 		}
 
+		if wanted.contains(.library) { await step(.library) }
 		if wanted.contains(.library) {
 			var added = 0
 			var skipped = 0
@@ -767,6 +863,7 @@ final class BackupManager {
 			summary.record(.library, added: added, skipped: skipped)
 		}
 
+		if wanted.contains(.sources) { await step(.sources) }
 		if wanted.contains(.sources) {
 			var added = 0
 			var skipped = 0
@@ -783,6 +880,7 @@ final class BackupManager {
 			summary.record(.sources, added: added, skipped: skipped)
 		}
 
+		if wanted.contains(.settings) { await step(.settings) }
 		if
 			wanted.contains(.settings),
 			let data = try? Data(contentsOf: root.appendingPathComponent("settings.plist")),
@@ -810,6 +908,7 @@ final class BackupManager {
 			}
 		}
 
+		if wanted.contains(.accounts) { await step(.accounts) }
 		if wanted.contains(.accounts) {
 			let accountsDir = root.appendingPathComponent("accounts")
 			var added = 0
@@ -878,11 +977,13 @@ final class BackupManager {
 		}
 
 		let tweaksDir = root.appendingPathComponent("tweaks")
+		if wanted.contains(.tweaks) { await step(.tweaks) }
 		if wanted.contains(.tweaks), _fm.fileExists(atPath: tweaksDir.path) {
 			let added = TweakManager.shared.mergeFromBackup(tweaksDir: tweaksDir)
 			summary.record(.tweaks, added: added, skipped: (manifest.count(of: .tweaks) ?? added) - added)
 		}
 
+		if wanted.contains(.files) { await step(.files) }
 		if wanted.contains(.files) {
 			var added = 0
 			var skipped = 0
@@ -902,6 +1003,7 @@ final class BackupManager {
 			summary.record(.files, added: added, skipped: skipped)
 		}
 
+		progress = 1
 		return summary
 	}
 

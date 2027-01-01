@@ -32,12 +32,13 @@ enum ZipWriter {
 		entries roots: [(url: URL, path: String)],
 		skippingTopLevel: [String: Set<String>] = [:],
 		to destination: URL,
-		level: Int32
+		level: Int32,
+		progress: (Double) -> Void = { _ in }
 	) throws {
 		let entries = roots.flatMap {
 			_entries($0.url, named: $0.path, skippingTopLevel: skippingTopLevel[$0.path] ?? [])
 		}
-		try _write(entries, to: destination, password: nil, level: level) { _ in }
+		try _write(entries, to: destination, password: nil, level: level, progress: progress)
 	}
 
 	static func write(_ urls: [URL], to destination: URL, password: String?, level: Int32, progress: (Double) -> Void) throws {
@@ -51,25 +52,44 @@ enum ZipWriter {
 
 		guard let zip = zipOpen(destination.path, APPEND_STATUS_CREATE) else { throw Failure() }
 		var written: Int64 = 0
+		var lastProgress = -1.0
 
 		do {
 			for entry in entries {
-				var info = _info(entry.date)
-				let crc = password == nil || entry.isDirectory ? 0 : try _crc(entry.url)
-				guard zipOpenNewFileInZip4(
-					zip, entry.path, &info, nil, 0, nil, 0, nil,
-					Z_DEFLATED, level, 0, -MAX_WBITS, DEF_MEM_LEVEL, Z_DEFAULT_STRATEGY,
-					entry.isDirectory ? nil : password, crc, 1, _utf8Names
-				) == ZIP_OK else { throw Failure() }
+				// Cancel from the progress card stops the
+				// archive between files, not at the end.
+				try Task.checkCancellation()
+				// One pool per entry: a backup streams tens of
+				// thousands of files (Telegram/Tweaks) on a
+				// detached task with no pool drain until it
+				// ends, so autoreleased buffers from every
+				// read/write used to pile up for the whole
+				// archive and jetsam the app mid-backup.
+				try autoreleasepool {
+					var info = _info(entry.date)
+					let crc = password == nil || entry.isDirectory ? 0 : try _crc(entry.url)
+					guard zipOpenNewFileInZip4(
+						zip, entry.path, &info, nil, 0, nil, 0, nil,
+						Z_DEFLATED, level, 0, -MAX_WBITS, DEF_MEM_LEVEL, Z_DEFAULT_STRATEGY,
+						entry.isDirectory ? nil : password, crc, 1, _utf8Names
+					) == ZIP_OK else { throw Failure() }
 
-				if !entry.isDirectory {
-					try _stream(entry.url) { buffer in
-						guard zipWriteInFileInZip(zip, buffer.baseAddress, UInt32(buffer.count)) == ZIP_OK else { throw Failure() }
-						written += Int64(buffer.count)
-						progress(Double(written) / Double(total))
+					if !entry.isDirectory {
+						try _stream(entry.url) { buffer in
+							guard zipWriteInFileInZip(zip, buffer.baseAddress, UInt32(buffer.count)) == ZIP_OK else { throw Failure() }
+							written += Int64(buffer.count)
+							// Per-64KiB callbacks flooded the
+							// caller's progress state; a tenth
+							// of a percent is plenty.
+							let fraction = Double(written) / Double(total)
+							if fraction - lastProgress >= 0.001 || fraction >= 1 {
+								lastProgress = fraction
+								progress(fraction)
+							}
+						}
 					}
+					guard zipCloseFileInZip(zip) == ZIP_OK else { throw Failure() }
 				}
-				guard zipCloseFileInZip(zip) == ZIP_OK else { throw Failure() }
 			}
 		} catch {
 			zipClose(zip, nil)
@@ -95,7 +115,7 @@ enum ZipWriter {
 
 	private static func _entries(_ root: URL, named name: String, skippingTopLevel: Set<String> = []) -> [Entry] {
 		let base = root.standardizedFileURL.path
-		let keys: [URLResourceKey] = [.isDirectoryKey, .fileSizeKey, .contentModificationDateKey, .isSymbolicLinkKey]
+		let keys: [URLResourceKey] = [.isDirectoryKey, .isRegularFileKey, .fileSizeKey, .contentModificationDateKey, .isSymbolicLinkKey]
 
 		func entry(_ url: URL) -> Entry? {
 			guard let values = try? url.resourceValues(forKeys: Set(keys)) else { return nil }
@@ -109,6 +129,11 @@ enum ZipWriter {
 				return nil
 			}
 			let isDirectory = values.isDirectory == true
+			// Only directories and regular files can be archived.
+			// A FIFO/socket/device in the tree (TDLib and tweak
+			// bundles both leave odd files behind) would block
+			// forever on open or fail the whole backup.
+			guard isDirectory || values.isRegularFile == true else { return nil }
 			let relative = name + url.standardizedFileURL.path.dropFirst(base.count)
 			return Entry(
 				url: url,
@@ -124,22 +149,55 @@ enum ZipWriter {
 		guard let rootEntry = entry(root) else { return [] }
 		guard rootEntry.isDirectory else { return [rootEntry] }
 
-		let children = FileManager.default.enumerator(at: root, includingPropertiesForKeys: keys)?
-			.compactMap { $0 as? URL }
-			.filter { url in
-				guard !skippingTopLevel.isEmpty else { return true }
+		guard let enumerator = FileManager.default.enumerator(
+			at: root, includingPropertiesForKeys: keys) else { return [rootEntry] }
+		var entries = [rootEntry]
+		while let item = enumerator.nextObject() {
+			guard let url = item as? URL else { continue }
+			// Prune whole subtrees instead of walking them and
+			// filtering after: Telegram's files/ downloads are
+			// excluded from the backup but used to be enumerated
+			// in full, and a symlinked directory must never be
+			// descended (duplication, or a cycle that enumerates
+			// forever and jetsams).
+			let values = try? url.resourceValues(
+				forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+			if values?.isDirectory == true {
 				let relative = url.standardizedFileURL.path.dropFirst(base.count + 1)
-				return !skippingTopLevel.contains(String(relative.split(separator: "/").first ?? ""))
+				let top = String(relative.split(separator: "/").first ?? "")
+				if skippingTopLevel.contains(top)
+					|| values?.isSymbolicLink == true {
+					enumerator.skipDescendants()
+					continue
+				}
+			} else if !skippingTopLevel.isEmpty {
+				let relative = url.standardizedFileURL.path.dropFirst(base.count + 1)
+				if skippingTopLevel.contains(
+					String(relative.split(separator: "/").first ?? "")) {
+					continue
+				}
 			}
-			.compactMap(entry) ?? []
-		return [rootEntry] + children
+			if let child = autoreleasepool(invoking: { entry(url) }) {
+				entries.append(child)
+			}
+		}
+		return entries
 	}
 
 	private static func _stream(_ url: URL, _ body: (UnsafeRawBufferPointer) throws -> Void) throws {
 		let handle = try FileHandle(forReadingFrom: url)
 		defer { try? handle.close() }
-		while let chunk = try handle.read(upToCount: 1 << 16), !chunk.isEmpty {
-			try chunk.withUnsafeBytes(body)
+		while true {
+			// Pool per chunk, same jetsam guard as _write: the
+			// chunk and its bridged buffers die here, not at
+			// the end of a multi-gigabyte archive.
+			let done = try autoreleasepool { () throws -> Bool in
+				guard let chunk = try handle.read(upToCount: 1 << 16),
+				      !chunk.isEmpty else { return true }
+				try chunk.withUnsafeBytes(body)
+				return false
+			}
+			if done { break }
 		}
 	}
 
