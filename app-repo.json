@@ -5,22 +5,22 @@
     "entitlements": [],
     "privacy": {}
    },
-   "bundleIdentifier": "io.wasmsign.ios",
+   "bundleIdentifier": "ryuk2.anoxclan.com",
    "category": "utilities",
    "developerName": "MustafaMohammed12",
-   "downloadURL": "https://github.com/MustafaMohammed12/WasmSign/releases/download/v6.30/WasmSign.ipa",
+   "downloadURL": "https://github.com/MustafaMohammed12/WasmSign/releases/download/v6.31/WasmSign.ipa",
    "iconURL": "https://raw.githubusercontent.com/MustafaMohammed12/WasmSign/main/repo-icon.png",
    "localizedDescription": "WasmSign signs and installs apps entirely on-device with your own certificate, browses GitHub and AltStore sources, manages tweaks (.dylib/.deb), and updates itself from GitHub releases.",
    "name": "WasmSign",
    "screenshotURLs": [],
    "screenshots": [],
-   "size": 102644714,
+   "size": 102647728,
    "subtitle": "On-device iOS app signer and installer",
    "tintColor": "35B5A6",
-   "version": "6.30",
-   "versionDate": "2027-01-01T15:26:00Z",
+   "version": "6.31",
+   "versionDate": "2027-01-01T16:44:00Z",
    "versionDescription": "See the GitHub release notes.",
-   "versions": [
+   "versions": [     {      "date": "2027-01-01T16:44:00Z",      "downloadURL": "https://github.com/MustafaMohammed12/WasmSign/releases/download/v6.31/WasmSign.ipa",      "localizedDescription": "See the GitHub release notes.",      "minOSVersion": "16.0",      "size": 102647728,      "version": "6.31"     },
     {
      "date": "2027-01-01T15:26:00Z",
      "downloadURL": "https://github.com/MustafaMohammed12/WasmSign/releases/download/v6.30/WasmSign.ipa",
@@ -74,7 +74,7 @@
  ],
  "description": "WasmSign is an on-device iOS app signer and installer with Liquid Glass design, GitHub and AltStore sources, a tweak store, and self-updates. New versions are added here as they are released; the newest version is always first.",
  "featuredApps": [
-  "io.wasmsign.ios"
+  "ryuk2.anoxclan.com"
  ],
  "headerURL": "https://raw.githubusercontent.com/MustafaMohammed12/WasmSign/main/repo-icon.png",
  "iconURL": "https://raw.githubusercontent.com/MustafaMohammed12/WasmSign/main/repo-icon.png",
