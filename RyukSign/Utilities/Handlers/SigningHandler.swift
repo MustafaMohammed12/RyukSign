@@ -93,10 +93,19 @@ final class SigningHandler: NSObject {
 		// copy, which is exactly what kept showing "Wasm" + grid.
 		let bundleIdentifier = infoDictionary["CFBundleIdentifier"] as? String ?? ""
 		let executable = infoDictionary["CFBundleExecutable"] as? String ?? ""
-		let isSelf = bundleIdentifier == "ryuk2.anoxclan.com"
+		// io.wasmsign.ios is WasmSign's own identity from v6.30;
+		// ryuk2.anoxclan.com is the legacy identity, kept recognised
+		// forever so old copies in Library/sources are still treated
+		// as WasmSign itself. A known identity is preserved as-is:
+		// forcing the running app's ID onto the other copy would
+		// silently undo the bundle-ID move (or overwrite the new
+		// app with an old build). Only an unknown ID on our own
+		// executable is pinned back to the running identity.
+		let ownIdentifiers: Set<String> = ["io.wasmsign.ios", "ryuk2.anoxclan.com"]
+		let isSelf = ownIdentifiers.contains(bundleIdentifier)
 			|| bundleIdentifier == Bundle.main.bundleIdentifier
-			|| _app.originalIdentifier == "ryuk2.anoxclan.com"
-			|| _app.identifier == "ryuk2.anoxclan.com"
+			|| ownIdentifiers.contains(_app.originalIdentifier ?? "")
+			|| ownIdentifiers.contains(_app.identifier ?? "")
 			|| executable == "RyukSign"
 		if isSelf {
 			// Self-update / re-sign must really sign, with the
@@ -105,7 +114,9 @@ final class SigningHandler: NSObject {
 			// from another app must never leak into our copy.
 			_options.signingOption = .default
 			_options.appEntitlementsFile = nil
-			_options.appIdentifier = Bundle.main.bundleIdentifier
+			_options.appIdentifier = ownIdentifiers.contains(bundleIdentifier)
+				? bundleIdentifier
+				: Bundle.main.bundleIdentifier
 			_options.appName = "WasmSign"
 			_options.ppqProtection = .disabled
 			_options.keychainIsolation = false
