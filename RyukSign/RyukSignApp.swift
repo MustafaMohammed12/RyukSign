@@ -168,6 +168,13 @@ struct RyukSignApp: App {
             .overlay(alignment: .bottom) {
                 StatusPills()
             }
+            // Floating backup capsule: backup/restore jobs
+            // keep running behind it while the app stays
+            // usable; Hide shrinks it to a mini pill.
+            .overlay(alignment: .bottom) {
+                BackupJobCapsule(atRoot: true)
+                    .wasmRootEnvironment()
+            }
             // Hidden update card: browse normally while the
             // update runs behind this pill; tap to reopen.
             .overlay(alignment: .bottomLeading) {
