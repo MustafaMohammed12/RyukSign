@@ -14,6 +14,7 @@ import NimbleViews
 // MARK: - View
 struct BackupView: View {
 	@ObservedObject private var _drive = GoogleDriveBackup.shared
+	@ObservedObject private var _manager = BackupManager.shared
 	@Environment(\.openURL) private var _openURL
 
 	@State private var _isWorking = false
@@ -27,6 +28,7 @@ struct BackupView: View {
 	@State private var _exportToDrive = false
 	@State private var _pendingExport: (components: BackupComponents, password: String)?
 	@State private var _pendingSummary: BackupRestoreSummary?
+	@State private var _pendingRestore: (archive: BackupArchive, components: BackupComponents)?
 	@State private var _sizes: [BackupComponents: Int64] = [:]
 	@State private var _showGoogleSetup = false
 	@State private var _clientIDField = ""
@@ -100,7 +102,7 @@ struct BackupView: View {
 				}
 			)
 		}
-		.sheet(item: $_archive, onDismiss: _presentRestoreComplete) { archive in
+		.sheet(item: $_archive, onDismiss: _runRestore) { archive in
 			BackupComponentsView(
 				title: .localized("Restore from Backup"),
 				confirmTitle: .localized("Restore"),
@@ -113,7 +115,7 @@ struct BackupView: View {
 				),
 				footer: .localized("Nothing is deleted. Anything already here is skipped."),
 				onConfirm: { components, _ in
-					_pendingSummary = BackupManager.shared.restore(archive, components: components)
+					_pendingRestore = (archive, components)
 				}
 			)
 		}
@@ -472,7 +474,20 @@ struct BackupView: View {
 		.onAppear { _clientIDField = _drive.clientID }
 	}
 
-	// MARK: Working overlay
+	// MARK: Progress card
+
+	/// One card for every long backup job — creating, encrypting,
+	/// uploading, downloading, decrypting, extracting, restoring:
+	/// what is happening now, how far along it is, and Cancel.
+	/// Local phases come from BackupManager, Drive transfer
+	/// phases from GoogleDriveBackup; whichever is running wins.
+	private var _phaseText: String {
+		_manager.phaseText ?? _drive.phaseText ?? String.localized("Working…")
+	}
+
+	private var _phaseProgress: Double? {
+		_manager.phaseText != nil ? _manager.progress : _drive.progress
+	}
 
 	@ViewBuilder
 	private var _workingOverlay: some View {
@@ -480,24 +495,35 @@ struct BackupView: View {
 			ZStack {
 				Color(.systemBackground).opacity(0.6).ignoresSafeArea()
 				VStack(spacing: 14) {
-					if let progress = _drive.progress {
-						ProgressView(value: progress)
-							.frame(width: 180)
-						Text(verbatim: "\(Int(progress * 100))%")
-							.font(.wasm(.footnote).weight(.semibold))
+					Image(systemName: "archivebox.fill")
+						.font(.title)
+						.foregroundStyle(.teal)
+
+					Text(verbatim: _phaseText)
+						.font(.wasm(.headline))
+						.multilineTextAlignment(.center)
+						.fixedSize(horizontal: false, vertical: true)
+
+					if let progress = _phaseProgress {
+						Text(verbatim: "\(Int((progress * 100).rounded()))%")
+							.font(.wasm(.largeTitle).weight(.bold))
+							.monospacedDigit()
+						ProgressView(value: min(max(progress, 0), 1))
+							.frame(width: 220)
 					} else {
 						ProgressView()
+							.controlSize(.large)
 					}
-					Text(verbatim: _drive.phaseText ?? String.localized("Working…"))
-						.font(.wasm(.footnote))
-						.foregroundStyle(.secondary)
+
 					Button(String.localized("Cancel"), role: .cancel) {
 						_workTask?.cancel()
 					}
-					.font(.wasm(.footnote).weight(.semibold))
+					.font(.wasm(.body).weight(.semibold))
+					.padding(.top, 2)
 				}
-				.padding(24)
-				.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+				.padding(28)
+				.frame(maxWidth: 300)
+				.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
 			}
 			.transition(.opacity)
 		}
@@ -628,8 +654,24 @@ struct BackupView: View {
 				_archive = archive
 			} catch {
 				_isWorking = false
-				Toast.error(error.localizedDescription)
+				if error is CancellationError {
+					Toast.error(String.localized("Restore cancelled."))
+				} else {
+					Toast.error(error.localizedDescription)
+				}
 			}
+		}
+	}
+
+	private func _runRestore() {
+		guard let pending = _pendingRestore else { return }
+		_pendingRestore = nil
+		_isWorking = true
+		_workTask = Task {
+			_pendingSummary = await BackupManager.shared.restore(
+				pending.archive, components: pending.components)
+			_isWorking = false
+			_presentRestoreComplete()
 		}
 	}
 
