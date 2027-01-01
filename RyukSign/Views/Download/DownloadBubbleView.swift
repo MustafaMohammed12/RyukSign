@@ -16,11 +16,15 @@ enum DownloadBubble {
 struct DownloadBubbleOverlay: View {
 	@ObservedObject private var _manager = DownloadManager.shared
 	@ObservedObject private var _navigator = DownloadsNavigator.shared
+	// Observed directly, not mirrored through onReceive into
+	// @State: the v6.26 card screenshot still showed the failed
+	// bubble beside the open update card, so the hide flag must
+	// be read from the manager in the body itself.
+	@ObservedObject private var _selfUpdate = SelfUpdateManager.shared
 	@StateObject private var _model = DownloadsSummaryModel()
 	@AppStorage(DownloadBubble.sizeKey) private var _size = DownloadBubble.defaultSize
 
 	@State private var _isOpen = false
-	@State private var _isSelfUpdateCardShown = false
 	@State private var _afterClose: (() -> Void)?
 	@State private var _isDone = false
 	@State private var _last: [Download] = []
@@ -40,7 +44,7 @@ struct DownloadBubbleOverlay: View {
 		// update card reports through SelfUpdateManager, so
 		// every presentation surface is covered, and closing
 		// or hiding it restores the bubble as it was.
-		!_isOpen && !_isSelfUpdateCardShown && !_navigator.isPageVisible && (_isDone || !_ids.isSubset(of: _dismissed))
+		!_isOpen && !_selfUpdate.isCardShown && !_navigator.isPageVisible && (_isDone || !_ids.isSubset(of: _dismissed))
 	}
 
 	private var _face: DownloadBubbleFace.State {
@@ -61,11 +65,6 @@ struct DownloadBubbleOverlay: View {
 		}
 		.ignoresSafeArea()
 		.onReceive(_manager.$downloads, perform: _update)
-		// Only this one flag, not the whole manager: update
-		// progress ticks must not re-render the bubble.
-		.onReceive(SelfUpdateManager.shared.$isCardShown) {
-			_isSelfUpdateCardShown = $0
-		}
 		.bottomCard(isPresented: $_isOpen, onDismiss: _closed) {
 			DownloadMenu(isPresented: $_isOpen, afterClose: $_afterClose)
 		}
