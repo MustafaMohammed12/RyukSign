@@ -185,9 +185,13 @@ enum _HomeDecode {
 					 fullScreen: Bool, landscape: Bool)
 		-> HomeCoverCropProcessor {
 		if fullScreen, !landscape {
+			// Portrait artwork is lengthened a little
+			// (x1.12 vertically, owner 2027-01-01);
+			// decode the same factor larger so the
+			// lengthened picture stays sharp.
 			return HomeCoverCropProcessor(
-				width: pageWidth,
-				height: min(height * 0.78, 320),
+				width: pageWidth * 1.12,
+				height: min(height * 0.78, 320) * 1.12,
 				mode: .fit, anchorTop: true)
 		}
 		if fullScreen, landscape {
@@ -7731,6 +7735,14 @@ private struct _HeroPosterFillImage: View {
 		let fittedWidth = min(zoneWidth, zoneHeight * imageAspect)
 		let fittedHeight = imageAspect > 0
 			? fittedWidth / imageAspect : zoneHeight
+		// Lengthened a little in portrait (owner
+		// 2027-01-01): the whole picture, still
+		// uncropped and starting at the very top,
+		// drawn 12% taller so it carries further
+		// down toward the title instead of ending
+		// high above a long blur/shadow band.
+		let displayHeight = landscape
+			? fittedHeight : fittedHeight * 1.12
 		// Side feather only when the picture does not
 		// span the width (a narrow tall screenshot):
 		// feathering a full-width banner framed it in
@@ -7738,22 +7750,45 @@ private struct _HeroPosterFillImage: View {
 		let featherSides = landscape || fittedWidth < pageWidth - 2
 		ZStack {
 			if !landscape {
-				// Melt wash: clear over the artwork's
-				// upper half, its bottom colour by the
-				// picture's bottom edge, solid under
-				// title/meta/GET/dots, then fading out
-				// so the hero bottom dissolves into
-				// the ambient page field — no seam
-				// above the next section.
+				// The blur/wash starts at GET, not
+				// under the picture (owner
+				// 2027-01-01: the shadow/blur under
+				// the artwork was far bigger than
+				// the picture, strong and long;
+				// lengthen the picture a little,
+				// then "from GET the blur begins").
+				// So there is NO wash at all under
+				// the artwork or behind the title
+				// block — the picture's own alpha
+				// melt dissolves into the ambient
+				// page field, and the title sits on
+				// that field. Only from the GET
+				// pill's top edge (GET is 46pt tall
+				// and ends 37pt above the hero edge,
+				// so its top is height - 83) does a
+				// faint tint of the artwork's own
+				// bottom colour gather, peak softly
+				// at GET's bottom, and dissolve by
+				// the hero edge into the field below
+				// the dots. No solid plateau, no
+				// full-opacity colour, no hard line.
 				let wash = _bottomWashColor
+				let getTop = max(0, height - 83)
 				LinearGradient(
 					stops: [
 						.init(color: .clear, location: 0),
 						.init(color: .clear,
-							  location: min(0.95, fittedHeight * 0.55 / height)),
-						.init(color: wash,
-							  location: min(0.97, fittedHeight / height)),
-						.init(color: wash, location: 0.90),
+							  location: height > 0
+								? getTop / height : 0),
+						.init(color: wash.opacity(0.20),
+							  location: height > 0
+								? min(0.97, (getTop + 23) / height) : 1),
+						.init(color: wash.opacity(0.34),
+							  location: height > 0
+								? min(0.985, (height - 37) / height) : 1),
+						.init(color: wash.opacity(0.16),
+							  location: height > 0
+								? min(0.995, (height - 12) / height) : 1),
 						.init(color: .clear, location: 1),
 					],
 					startPoint: .top, endPoint: .bottom)
@@ -7779,13 +7814,14 @@ private struct _HeroPosterFillImage: View {
 				.mask {
 					// NO top feather in portrait: fading
 					// the top edge reads as the crop the
-					// owner rejected. The bottom melt is
-					// long and smooth (owner: flowing,
-					// not a shadow cutting the picture
-					// off): opaque through the subject,
-					// then dissolving over the last
-					// ~30% into the wash, title over it
-					// like the reference.
+					// owner rejected. The bottom melt
+					// dissolves gently over the last
+					// ~20% into the ambient field (the
+					// wash itself only starts at GET,
+					// far below) — soft enough that no
+					// dark shadow edge forms directly
+					// under the picture (owner
+					// 2027-01-01).
 					LinearGradient(
 						stops: landscape ? [
 							.init(color: .clear, location: 0),
@@ -7794,27 +7830,36 @@ private struct _HeroPosterFillImage: View {
 							.init(color: .clear, location: 1),
 						] : [
 							.init(color: .white, location: 0),
-							.init(color: .white, location: 0.70),
-							.init(color: .white.opacity(0.55),
-								  location: 0.88),
+							.init(color: .white, location: 0.80),
+							.init(color: .white.opacity(0.72),
+								  location: 0.92),
+							.init(color: .white.opacity(0.30),
+								  location: 0.98),
 							.init(color: .clear, location: 1),
 						],
 						startPoint: .top, endPoint: .bottom)
 				}
+				.scaleEffect(x: 1,
+							 y: landscape ? 1 : 1.12,
+							 anchor: .top)
 				.frame(width: pageWidth, height: height,
 					   alignment: landscape ? .leading : .top)
 			if !landscape {
 				// Gentle top deepening over the artwork
 				// so the white greeting/chips/status
 				// ink holds on a pale picture — gradual,
-				// no band, under the greeting overlay.
+				// no band, under the greeting overlay,
+				// and bounded to the picture itself,
+				// never stretched down the tall hero.
 				LinearGradient(
 					stops: [
 						.init(color: .black.opacity(0.30), location: 0),
-						.init(color: .clear, location: 0.32),
+						.init(color: .clear, location: 0.65),
 					],
 					startPoint: .top, endPoint: .bottom)
-					.frame(width: pageWidth, height: height)
+					.frame(width: pageWidth, height: displayHeight)
+					.frame(width: pageWidth, height: height,
+						   alignment: .top)
 			}
 		}
 		.frame(width: pageWidth, height: height)
@@ -8084,8 +8129,13 @@ private struct _HeroArtworkImage: View {
 			guard aspect > 0 else { return 0 }
 			let fittedWidth = min(zoneWidth, zoneHeight * aspect)
 			let fittedHeight = fittedWidth / aspect
+			// Portrait display is lengthened x1.12
+			// (see _wholeArtwork); score the taller
+			// box so sharpness matches what is drawn.
+			let displayHeight = landscape
+				? fittedHeight : fittedHeight * 1.12
 			return max(fittedWidth * scale / nativeW,
-					   fittedHeight * scale / nativeH)
+					   displayHeight * scale / nativeH)
 		}
 		return max(pageWidth * scale / nativeW,
 				   height * scale / nativeH)
