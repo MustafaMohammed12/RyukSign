@@ -137,8 +137,7 @@ extension SigningView {
 		SigningCustomizationView(
 			app: app,
 			options: $_temporaryOptions,
-			appIcon: $appIcon,
-			identifierSuggestion: Storage.shared.provisionIdentifier(for: _selectedCert(), app: app.identifier)
+			appIcon: $appIcon
 		)
 		_cert()
 	}

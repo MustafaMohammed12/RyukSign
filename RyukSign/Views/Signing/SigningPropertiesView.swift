@@ -23,7 +23,6 @@ struct SigningPropertiesView: View {
 	var initialValue: String
 	@Binding var bindingValue: String?
 	var originalValue: String? = nil
-	var suggestion: String? = nil
 	var identitiesOf: AppInfoPresentable? = nil
 
 	// MARK: Body
@@ -32,17 +31,6 @@ struct SigningPropertiesView: View {
 			Section {
 				TextField(initialValue, text: $text)
 					.textInputAutocapitalization(.none)
-			}
-			if let suggestion, suggestion != text {
-				Section {
-					Button {
-						text = suggestion
-					} label: {
-						Label(String.localized("Match Certificate Identifier"), systemImage: "checkmark.seal")
-					}
-				} footer: {
-					Text(verbatim: .localized("Use %@ from your selected provisioning profile.", arguments: suggestion))
-				}
 			}
 			if let copy = _copyIdentifier, copy != text {
 				Section {
