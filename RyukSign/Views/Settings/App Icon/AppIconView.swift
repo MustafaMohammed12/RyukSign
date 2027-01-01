@@ -74,7 +74,8 @@ struct AppIconView: View {
 	/// This installed copy's own signed application identifier,
 	/// read once from its executable's entitlements. A copy
 	/// signed by an older build can carry the profile's literal
-	/// wildcard (PREFIX.*): LaunchServices cannot map that
+	/// wildcard (PREFIX.*) or its fixed explicit App ID for a
+	/// different bundle: LaunchServices cannot map that
 	/// identity to this app, so iOS refuses every icon change
 	/// with POSIX 35 no matter how complete the icon
 	/// declarations are. Detecting it here lets the page say
@@ -86,11 +87,15 @@ struct AppIconView: View {
 			.flatMap(MachOEntitlements.read(forExecutableAt:))?["application-identifier"] as? String
 
 	private static var _isWildcardSigned: Bool {
-		_ownApplicationIdentifier?.contains("*") == true
+		guard let identifier = _ownApplicationIdentifier else { return false }
+		if identifier.contains("*") { return true }
+		guard let bundleId = Bundle.main.bundleIdentifier,
+		      let dot = identifier.firstIndex(of: ".") else { return false }
+		return String(identifier[identifier.index(after: dot)...]) != bundleId
 	}
 
 	private static var _wildcardInstruction: String {
-		String.localized("This copy of WasmSign was signed with a wildcard identity, so iOS refuses every icon change. Download WasmSign.ipa again, import it into Library, then sign and install it once in the same session, before relaunching WasmSign. Relaunching first removes the Library copy. After that install, change the icon here.")
+		String.localized("This copy of WasmSign was signed with a mismatched identity, so iOS refuses every icon change. Your certificate only grants one fixed App ID. Back up first, then sign WasmSign.ipa with its bundle ID set to that App ID (shown in your certificate) and install it: it installs beside this copy and replaces any app already using that ID. Icons change in that copy. A wildcard certificate also fixes this without changing the bundle ID.")
 	}
 
 	private func _syncFromSystem() {
@@ -113,11 +118,11 @@ struct AppIconView: View {
 	}
 
 	private func _select(_ icon: AltIcon) {
-		// A wildcard-signed copy can never change its icon:
+		// A mismatched-identity copy can never change its icon:
 		// say what fixes it instead of asking iOS and
 		// surfacing its POSIX 35 refusal after retries.
 		guard !Self._isWildcardSigned else {
-			Toast.error(String.localized("This copy is wildcard-signed. Follow the steps above, then change the icon"))
+			Toast.error(String.localized("This copy is signed with a mismatched identity. Follow the steps above, then change the icon"))
 			return
 		}
 		// Preflight against the INSTALLED bundle: an icon added
@@ -198,14 +203,14 @@ struct AppIconView: View {
 					// instead of surfacing the raw system error.
 					let nsError = error as NSError
 					let isTransient = nsError.domain == NSPOSIXErrorDomain && nsError.code == 35
-					// POSIX 35 on a wildcard-signed copy is not
+					// POSIX 35 on a mismatched-identity copy is not
 					// transient and retrying cannot fix it:
 					// _select already preflights this, so this
 					// only guards a copy whose identity read
 					// raced the tap.
 					if isTransient, Self._isWildcardSigned {
 						_pendingIcon = nil
-						Toast.error(String.localized("This copy is wildcard-signed. Follow the steps above, then change the icon"))
+						Toast.error(String.localized("This copy is signed with a mismatched identity. Follow the steps above, then change the icon"))
 						withAnimation(.easeInOut(duration: 0.2)) {
 							_currentIcon = Self._normalized(UIApplication.shared.alternateIconName)
 						}
