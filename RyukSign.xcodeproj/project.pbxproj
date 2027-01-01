@@ -844,7 +844,7 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.2;
 				MARKETING_VERSION = 6.30;
-				PRODUCT_BUNDLE_IDENTIFIER = ryuk2.anoxclan.com;
+				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "@all devices dist";
@@ -917,7 +917,7 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.2;
 				MARKETING_VERSION = 6.30;
-				PRODUCT_BUNDLE_IDENTIFIER = ryuk2.anoxclan.com;
+				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "@all devices dist";
@@ -1054,7 +1054,7 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.2;
 				MARKETING_VERSION = 6.30;
-				PRODUCT_BUNDLE_IDENTIFIER = ryuk2.anoxclan.com;
+				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "@all devices dist";
@@ -1088,7 +1088,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = thewonderofyou.RyukSignTests;
+				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SDKROOT = iphoneos;
@@ -1207,7 +1207,7 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.2;
 				MARKETING_VERSION = 6.30;
-				PRODUCT_BUNDLE_IDENTIFIER = ryuk2.anoxclan.com;
+				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "@all devices dist";
@@ -1240,7 +1240,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = thewonderofyou.RyukSignTests;
+				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SDKROOT = iphoneos;
@@ -1276,7 +1276,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 6.30;
-				PRODUCT_BUNDLE_IDENTIFIER = ryuk2.anoxclan.com.FeatherWidgetExtension;
+				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios.FeatherWidgetExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "ryuksign widget";
@@ -1317,7 +1317,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 6.30;
-				PRODUCT_BUNDLE_IDENTIFIER = ryuk2.anoxclan.com.FeatherWidgetExtension;
+				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios.FeatherWidgetExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "ryuksign widget";
@@ -1358,7 +1358,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 6.30;
-				PRODUCT_BUNDLE_IDENTIFIER = ryuk2.anoxclan.com.FeatherWidgetExtension;
+				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios.FeatherWidgetExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "ryuksign widget";
@@ -1400,7 +1400,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 6.30;
-				PRODUCT_BUNDLE_IDENTIFIER = ryuk2.anoxclan.com.FeatherWidgetExtension;
+				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios.FeatherWidgetExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "ryuksign widget";
@@ -1432,7 +1432,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = thewonderofyou.RyukSignTests;
+				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SDKROOT = iphoneos;
@@ -1457,7 +1457,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = thewonderofyou.RyukSignTests;
+				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SDKROOT = iphoneos;
@@ -1490,7 +1490,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 6.30;
-				PRODUCT_BUNDLE_IDENTIFIER = ryuk2.anoxclan.com.Tunnel;
+				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios.Tunnel;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SDKROOT = iphoneos;
@@ -1523,7 +1523,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 6.30;
-				PRODUCT_BUNDLE_IDENTIFIER = ryuk2.anoxclan.com.ShareExtension;
+				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios.ShareExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SDKROOT = iphoneos;
@@ -1556,7 +1556,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 6.30;
-				PRODUCT_BUNDLE_IDENTIFIER = ryuk2.anoxclan.com.Tunnel;
+				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios.Tunnel;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "ryuksign tunnel";
@@ -1590,7 +1590,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 6.30;
-				PRODUCT_BUNDLE_IDENTIFIER = ryuk2.anoxclan.com.ShareExtension;
+				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios.ShareExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SDKROOT = iphoneos;
@@ -1623,7 +1623,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 6.30;
-				PRODUCT_BUNDLE_IDENTIFIER = ryuk2.anoxclan.com.Tunnel;
+				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios.Tunnel;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "ryuksign tunnel";
@@ -1658,7 +1658,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 6.30;
-				PRODUCT_BUNDLE_IDENTIFIER = ryuk2.anoxclan.com.ShareExtension;
+				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios.ShareExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SDKROOT = iphoneos;
@@ -1692,7 +1692,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 6.30;
-				PRODUCT_BUNDLE_IDENTIFIER = ryuk2.anoxclan.com.Tunnel;
+				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios.Tunnel;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "ryuksign tunnel";
@@ -1727,7 +1727,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 6.30;
-				PRODUCT_BUNDLE_IDENTIFIER = ryuk2.anoxclan.com.ShareExtension;
+				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios.ShareExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SDKROOT = iphoneos;
