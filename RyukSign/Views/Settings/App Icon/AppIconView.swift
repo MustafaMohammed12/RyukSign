@@ -71,6 +71,28 @@ struct AppIconView: View {
 		name == "WasmTeal" ? nil : name
 	}
 
+	/// This installed copy's own signed application identifier,
+	/// read once from its executable's entitlements. A copy
+	/// signed by an older build can carry the profile's literal
+	/// wildcard (PREFIX.*): LaunchServices cannot map that
+	/// identity to this app, so iOS refuses every icon change
+	/// with POSIX 35 no matter how complete the icon
+	/// declarations are. Detecting it here lets the page say
+	/// what actually fixes it instead of surfacing that raw
+	/// refusal. The identity cannot change within a session —
+	/// fixing it reinstalls the app — so it is read once.
+	private static let _ownApplicationIdentifier: String? =
+		Bundle.main.executableURL
+			.flatMap(MachOEntitlements.read(forExecutableAt:))?["application-identifier"] as? String
+
+	private static var _isWildcardSigned: Bool {
+		_ownApplicationIdentifier?.contains("*") == true
+	}
+
+	private static var _wildcardInstruction: String {
+		String.localized("This copy of WasmSign was signed with a wildcard identity, so iOS refuses every icon change. Download WasmSign.ipa again, import it into Library, then sign and install it once in the same session, before relaunching WasmSign. Relaunching first removes the Library copy. After that install, change the icon here.")
+	}
+
 	private func _syncFromSystem() {
 		guard _pendingIcon == nil else { return }
 		let actual = Self._normalized(UIApplication.shared.alternateIconName)
@@ -91,14 +113,25 @@ struct AppIconView: View {
 	}
 
 	private func _select(_ icon: AltIcon) {
+		// A wildcard-signed copy can never change its icon:
+		// say what fixes it instead of asking iOS and
+		// surfacing its POSIX 35 refusal after retries.
+		guard !Self._isWildcardSigned else {
+			Toast.error(String.localized("This copy is wildcard-signed. Follow the steps above, then change the icon"))
+			return
+		}
 		// Preflight against the INSTALLED bundle: an icon added
 		// in an update that the older signing copy stripped
 		// from CFBundleAlternateIcons can never apply, and the
 		// generic system error hid that for versions. Say so.
 		if let key = icon.key {
-			let declared = ["CFBundleIcons", "CFBundleIcons~ipad"].contains { section in
-				((Bundle.main.infoDictionary?[section] as? [String: Any])?["CFBundleAlternateIcons"]
-					as? [String: Any])?[key] != nil
+			// Both sections, with the asset name matching the
+			// key: a declaration in only one section (or with a
+			// stale CFBundleIconName) is exactly the stripped
+			// copy that setAlternateIconName refuses.
+			let declared = ["CFBundleIcons", "CFBundleIcons~ipad"].allSatisfy { section in
+				(((Bundle.main.infoDictionary?[section] as? [String: Any])?["CFBundleAlternateIcons"]
+					as? [String: Any])?[key] as? [String: Any])?["CFBundleIconName"] as? String == key
 			}
 			guard declared else {
 				Toast.error(String.localized("This icon is not in the installed copy. Update WasmSign again to fix it"))
@@ -165,6 +198,19 @@ struct AppIconView: View {
 					// instead of surfacing the raw system error.
 					let nsError = error as NSError
 					let isTransient = nsError.domain == NSPOSIXErrorDomain && nsError.code == 35
+					// POSIX 35 on a wildcard-signed copy is not
+					// transient and retrying cannot fix it:
+					// _select already preflights this, so this
+					// only guards a copy whose identity read
+					// raced the tap.
+					if isTransient, Self._isWildcardSigned {
+						_pendingIcon = nil
+						Toast.error(String.localized("This copy is wildcard-signed. Follow the steps above, then change the icon"))
+						withAnimation(.easeInOut(duration: 0.2)) {
+							_currentIcon = Self._normalized(UIApplication.shared.alternateIconName)
+						}
+						return
+					}
 					if isTransient, errorRetries < 5 {
 						Task { @MainActor in
 							let delay = UInt64(600_000_000) << UInt64(errorRetries)
@@ -244,6 +290,11 @@ struct AppIconView: View {
 	// MARK: Body
 	var body: some View {
 		NBList(String.localized("App Icon")) {
+			if Self._isWildcardSigned {
+				NBSection(String.localized("Icon changes are blocked")) {
+					Text(verbatim: Self._wildcardInstruction)
+				}
+			}
 			ForEach(sections, id: \.title) { section in
 				NBSection(section.title) {
 					ForEach(section.icons) { icon in
