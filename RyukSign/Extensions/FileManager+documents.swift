@@ -82,7 +82,7 @@ extension FileManager {
 
 	/// On-disk bytes for a file, or the recursive total for a directory.
 	func allocatedSize(at url: URL) -> Int64 {
-		let keys: [URLResourceKey] = [.isDirectoryKey, .totalFileAllocatedSizeKey, .fileAllocatedSizeKey, .fileSizeKey]
+		let keys: [URLResourceKey] = [.isDirectoryKey, .isSymbolicLinkKey, .totalFileAllocatedSizeKey, .fileAllocatedSizeKey, .fileSizeKey]
 
 		func size(of item: URL) -> Int64 {
 			guard let values = try? item.resourceValues(forKeys: Set(keys)), values.isDirectory != true else { return 0 }
@@ -94,9 +94,25 @@ extension FileManager {
 		}
 
 		guard let enumerator = enumerator(at: url, includingPropertiesForKeys: keys, options: []) else { return 0 }
-		return enumerator.reduce(into: Int64(0)) { total, item in
-			if let item = item as? URL { total += size(of: item) }
+		var total: Int64 = 0
+		while let item = enumerator.nextObject() {
+			guard let item = item as? URL else { continue }
+			// Never descend a symlinked directory: it double
+			// counts at best and cycles forever at worst.
+			// Pool per item so a huge tree sized on a detached
+			// task cannot pile up autoreleased buffers.
+			total += autoreleasepool { () -> Int64 in
+				if let values = try? item.resourceValues(
+					forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+				   values.isDirectory == true,
+				   values.isSymbolicLink == true {
+					enumerator.skipDescendants()
+					return 0
+				}
+				return size(of: item)
+			}
 		}
+		return total
 	}
 
 	/// Best-effort free bytes for an important write here; `nil` if undeterminable (don't block on it).
