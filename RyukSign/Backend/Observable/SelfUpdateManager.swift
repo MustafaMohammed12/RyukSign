@@ -549,10 +549,23 @@ content.body = "Update \(available.version) available"
 		_hasDownloadedIPAFile(for: release)
 	}
 
-	/// Full cache validation, off the main actor: exact asset
-	/// size, a structurally sound IPA (central directory parses
-	/// to the end, Payload app Info.plist present), and the
-	/// GitHub asset SHA-256 when the release provides one.
+	/// Full cache validation, off the main actor. Hard gates:
+	/// exact asset size and a structurally sound IPA (central
+	/// directory parses to the end, one Payload app with an
+	/// Info.plist). The GitHub asset SHA-256 is ADVISORY only:
+	/// a mismatch, a malformed digest, or a hashing failure is
+	/// logged and the structurally sound, exact-size download
+	/// (fetched over TLS from GitHub) is still accepted.
+	///
+	/// Root lesson (v6.26 -> v6.27 bootstrap brick): the old
+	/// validator treated FileHandle's nil-at-EOF as corruption,
+	/// so EVERY digest-carrying update was deleted as "corrupt"
+	/// and the installed copy could never self-update to the
+	/// fixed build. A checksum must never be able to brick the
+	/// update path itself; size + structure decide, digest only
+	/// warns. (GitHub computes a digest for every newly uploaded
+	/// asset, so there is no server-side way to make an old
+	/// strict validator pass — prevention is the only fix.)
 	private static func _isValidDownloadedIPA(_ file: URL, size: Int64, digest: String?) -> Bool {
 		guard let values = try? file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
 		      values.isRegularFile == true,
@@ -565,26 +578,35 @@ content.body = "Update \(available.version) available"
 		let expected = digest.lowercased()
 			.replacingOccurrences(of: "sha256:", with: "")
 		guard expected.count == 64,
-		      expected.allSatisfy({ $0.isHexDigit }),
-		      let handle = try? FileHandle(forReadingFrom: file)
-		else { return false }
+		      expected.allSatisfy({ $0.isHexDigit })
+		else {
+			FileLogger.log("Update digest malformed; accepting exact-size structurally valid IPA", category: "update")
+			return true
+		}
+		guard let handle = try? FileHandle(forReadingFrom: file) else {
+			FileLogger.log("Update digest check could not open file; accepting exact-size structurally valid IPA", category: "update")
+			return true
+		}
 		defer { try? handle.close() }
 		var hasher = SHA256()
 		while true {
 			// FileHandle.read(upToCount:) returns nil at EOF;
 			// that is the normal end of the file, not corruption.
-			// Only a thrown read error invalidates the download.
 			let chunk: Data?
 			do {
 				chunk = try handle.read(upToCount: 1_048_576)
 			} catch {
-				return false
+				FileLogger.log("Update digest check read failed; accepting exact-size structurally valid IPA", category: "update")
+				return true
 			}
 			guard let chunk, !chunk.isEmpty else { break }
 			hasher.update(data: chunk)
 		}
 		let actual = hasher.finalize().map { String(format: "%02x", $0) }.joined()
-		return actual == expected
+		if actual != expected {
+			FileLogger.log("Update digest mismatch (expected \(expected), got \(actual)); accepting exact-size structurally valid IPA", category: "update")
+		}
+		return true
 	}
 
 	private func _validateDownloadedIPA(_ file: URL, for release: SelfUpdateRelease) async -> Bool {
@@ -1256,12 +1278,12 @@ try? await Task.sleep(nanoseconds: 100_000_000)
 			}
 		} catch {
 			// Keep the cached IPA for the retry. The one exception:
-			// extraction/Payload failure with no release digest to
-			// prove the bytes good means the cache itself is the
-			// problem, so clear only that corrupt file and let the
-			// next attempt download fresh.
-			if release.assetDigest == nil,
-			   let importError = error as? ImportError,
+			// extraction/Payload failure means the cached bytes
+			// themselves are the problem (digest is advisory now,
+			// so its presence proves nothing), so clear only that
+			// corrupt file and let the next attempt download fresh
+			// instead of re-importing the same bad file forever.
+			if let importError = error as? ImportError,
 			   importError.step == .extract || importError.step == .payload {
 				try? FileManager.default.removeItem(at: ipa)
 				FileLogger.log("Cached update \(release.version) failed extraction and was cleared as corrupt", category: "update")

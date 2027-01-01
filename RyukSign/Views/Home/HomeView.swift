@@ -328,6 +328,18 @@ struct HomeView: View {
 	/// tab bar on the first screen (iPhone 12 landscape
 	/// 844x390, tab-safe viewport ~320pt).
 	@State private var _scrollViewportHeight: CGFloat = 0
+	/// Measured greeting + filter-row height. The hero
+	/// carousel sits below it in Cards / landscape and
+	/// under it in Full Screen portrait, inside ONE
+	/// stable ZStack (see body): only the carousel's top
+	/// padding changes on a style switch, so the pager,
+	/// its pages and their loaded artwork keep identity
+	/// and state instead of being destroyed and rebuilt
+	/// (the Cards<->Full Screen hang: every visible page
+	/// re-ran its artwork walk/decode on the switch).
+	/// Estimate until the first measurement lands.
+	@State private var _heroChromeHeight: CGFloat =
+		UIScreen.main.bounds.width > UIScreen.main.bounds.height ? 76 : 199
 	/// Landscape = wider than tall, from measured geometry
 	/// (never the device orientation API, which lags the
 	/// actual window during rotation / split view).
@@ -2533,41 +2545,61 @@ struct HomeView: View {
 					// pulling or bouncing back; only the
 					// sections below slide with the finger.
 					HomePullPinned(model: _pullRefresh) {
-						// One order in every hero style:
-						// greeting/header first, then the
-						// filter row (For You / Updates /
-						// GitHub / Telegram) directly above
-						// the hero — never at the very top
-						// of the page. No hero: plain header,
-						// then the row. Same flat glass
-						// chips, no extra blur or height.
+						// Greeting, then the filter row
+						// (For You / Updates / GitHub /
+						// Telegram) directly above the hero
+						// in Cards/landscape, over its top
+						// in Full Screen portrait. No hero:
+						// plain header, then the row. Same
+						// flat glass chips, no extra blur.
 						if _showsHero {
-						if _heroStyle != .card, !_isLandscape {
-							// Full Screen portrait (owner
-							// 2027-01-01): the artwork also
-							// shows under the WHOLE top part
-							// — greeting and chips overlay
-							// the hero, whose height budget
-							// grew by exactly their height,
-							// so the hero bottom, title, GET
-							// and dots stay where they were
-							// and the whole picture starts
-							// at the very top of the screen.
+							// ONE hierarchy in every hero style:
+							// carousel first, greeting + chips
+							// over it, always the same two
+							// children in the same order. Full
+							// Screen portrait pads the carousel
+							// 0 (artwork from the very top,
+							// behind status bar/greeting/chips,
+							// melting into the title); Cards
+							// and landscape pad it by the
+							// measured greeting+chips height,
+							// so it sits exactly below them as
+							// before. The old if/else made the
+							// two styles different view types,
+							// so switching destroyed the pager
+							// and every page's artwork state —
+							// visible pages re-ran their whole
+							// candidate walk and 2560px decode,
+							// scroll position reset, and Home
+							// hung hard on every switch. Now a
+							// switch is a padding/frame change
+							// on living views: artwork, page
+							// and scroll position survive it.
 							ZStack(alignment: .top) {
 								_heroCarousel(showsChrome: false)
+									.padding(.top, _heroStyle != .card && !_isLandscape
+										? 0 : _heroChromeHeight)
 								VStack(alignment: .leading, spacing: 0) {
 									_greetingRow
 									_filterChips.padding(.horizontal, 20)
 								}
+								.background {
+									GeometryReader { proxy in
+										Color.clear
+											.onAppear {
+												if abs(proxy.size.height - _heroChromeHeight) > 0.5 {
+													_heroChromeHeight = proxy.size.height
+												}
+											}
+											.onChange(of: proxy.size.height) { height in
+												if abs(height - _heroChromeHeight) > 0.5 {
+													_heroChromeHeight = height
+												}
+											}
+									}
+								}
 							}
-						} else {
-							_greetingRow
-							_filterChips.padding(.horizontal, 20)
-							// Greeting already sits above the
-							// row, so the carousel carries no
-							// greeting overlay of its own.
-							_heroCarousel(showsChrome: false)
-						}
+							.animation(nil, value: _heroStyleRaw)
 						} else {
 							_header
 							_filterChips.padding(.horizontal, 20)
@@ -3641,15 +3673,31 @@ struct HomeView: View {
 		let fit = UIScreen.main.bounds.height - _topSafeInset - 244
 		let base = min(500, max(400, fit))
 		// Full Screen portrait: greeting + chips overlay
-		// the hero (artwork under the whole top part), so
-		// the budget grows by exactly their height —
-		// top inset + 10 pad + greeting ~92 + 2 + chips
-		// 46 — and the hero bottom lands exactly where
-		// the stacked layout put it. Cards keep the base
-		// budget (their greeting stays above the card);
-		// switching style therefore moves nothing below.
+		// the hero (artwork under the whole top part,
+		// status bar included). The budget must NOT grow
+		// by their full height: the whole artwork is
+		// width-bound (~290pt for a banner on iPhone 12),
+		// so a ~697pt hero stranded it as a top strip
+		// over a ~200pt colour void above the
+		// bottom-anchored title (owner screenshots
+		// 2027-01-01: "where did you put the pictures").
+		// Reference composition instead: artwork from
+		// the very top, melting straight into the title
+		// block, dots, then the next section. 470 on
+		// iPhone 12 puts the title right at a banner's
+		// bottom edge, in its melt, with no void, and
+		// Top 10 starts on the first screen; the floor
+		// keeps the title clear of the overlaid
+		// greeting/chips on short screens.
 		guard _heroStyle != .card else { return base }
-		return base + _topSafeInset + 150
+		// Icons style keeps the tall composition: its
+		// huge tile seats between the overlaid greeting
+		// and the title, which the reference artwork
+		// height has no room for.
+		if _heroArtworkStyle == .icons {
+			return base + _topSafeInset + 150
+		}
+		return max(base - 30, _topSafeInset + 420)
 	}
 
 	private var _heroHeight: CGFloat {
@@ -7142,71 +7190,152 @@ private struct _HeroPosterFillImage: View {
 		.allowsHitTesting(false)
 	}
 
+	/// Artwork palettes by image identity, for the
+	/// Full Screen melt wash below: extracted once per
+	/// picture (32x32 sample), never per render.
+	private static let _paletteCache =
+		NSCache<NSString, _HeroPaletteBox>()
+
+	/// The artwork's own bottom colour, deepened for
+	/// white title ink: the solid zone the picture
+	/// melts into (reference: deep teal under the
+	/// poster), not the icon field's unrelated blue —
+	/// a black/red artwork melting into blue read as
+	/// a strip pasted over a void.
+	private var _bottomWashColor: Color {
+		let key = "\(ObjectIdentifier(image))" as NSString
+		let palette = Self._paletteCache.object(forKey: key)?.palette
+			?? _HeroColourField.extract(image)
+		if let palette {
+			Self._paletteCache.setObject(
+				_HeroPaletteBox(palette), forKey: key)
+		}
+		guard let palette else {
+			return Color(red: 0.10, green: 0.14, blue: 0.20)
+		}
+		var hue: CGFloat = 0, saturation: CGFloat = 0
+		var brightness: CGFloat = 0, alpha: CGFloat = 1
+		UIColor(palette.bottom).getHue(
+			&hue, saturation: &saturation,
+			brightness: &brightness, alpha: &alpha)
+		return Color(
+			hue: Double(hue),
+			saturation: Double(min(0.85, saturation * 1.15 + 0.05)),
+			brightness: Double(min(max(brightness, 0.16), 0.40)))
+	}
+
 	/// The whole picture, nothing cropped, in Full
 	/// Screen: aspect-fit at the largest size the
-	/// hero allows, seated above the title block
-	/// (portrait) or in the leading zone beside it
-	/// (landscape, where the text block owns the
-	/// trailing side). Edges feather into the
-	/// ambient colour field behind the hero, so it
-	/// reads as the screen's artwork, not a poster
-	/// pasted inside it. Feathering fades only the
-	/// outermost few percent — no content is cut.
+	/// hero allows, from the very top of the screen
+	/// (portrait, under the greeting/chips/status
+	/// bar) or in the leading zone beside the text
+	/// (landscape). Portrait melts smoothly at its
+	/// bottom into a wash of its OWN bottom colour
+	/// that carries the title block and then fades
+	/// into the page field below the dots — no
+	/// colour void, no abrupt shadow cut, no blue
+	/// frame around a full-width picture.
 	@ViewBuilder
 	private func _wholeArtwork(imageAspect: CGFloat) -> some View {
 		let zoneWidth = landscape ? pageWidth * 0.56 : pageWidth
-		// Portrait reference zone: the top ~64% of the
+		// Portrait reference zone: the top ~78% of the
 		// hero. The WHOLE picture aspect-fits inside it
 		// (a tall screenshot scales down whole, a banner
 		// spans the width) — its top edge is the
 		// picture's real top, never cropped, and the
-		// title block owns the melt/solid zone below.
-		let zoneHeight = landscape ? height : height * 0.64
+		// title block sits in the melt below it.
+		let zoneHeight = landscape ? height : min(height * 0.78, 320)
 		let fittedWidth = min(zoneWidth, zoneHeight * imageAspect)
 		let fittedHeight = imageAspect > 0
 			? fittedWidth / imageAspect : zoneHeight
-		Image(uiImage: image).resizable()
-			.interpolation(.high)
-			.scaledToFit()
-			.frame(width: fittedWidth, height: fittedHeight)
-			.mask {
+		// Side feather only when the picture does not
+		// span the width (a narrow tall screenshot):
+		// feathering a full-width banner framed it in
+		// the field colour on both sides.
+		let featherSides = landscape || fittedWidth < pageWidth - 2
+		ZStack {
+			if !landscape {
+				// Melt wash: clear over the artwork's
+				// upper half, its bottom colour by the
+				// picture's bottom edge, solid under
+				// title/meta/GET/dots, then fading out
+				// so the hero bottom dissolves into
+				// the ambient page field — no seam
+				// above the next section.
+				let wash = _bottomWashColor
 				LinearGradient(
 					stops: [
 						.init(color: .clear, location: 0),
-						.init(color: .white, location: 0.05),
-						.init(color: .white, location: 0.95),
-						.init(color: .clear, location: 1),
-					],
-					startPoint: .leading, endPoint: .trailing)
-			}
-			.mask {
-				// NO top feather in portrait: fading the
-				// top edge reads as the crop the owner
-				// rejected. Opaque from the picture's
-				// real top almost to its real bottom:
-				// the melt is only the last few percent
-				// (owner: the shadow must not cut the
-				// whole picture off at the bottom), so
-				// the subject stays fully visible and
-				// just the edge dissolves into the
-				// colour field (reference).
-				LinearGradient(
-					stops: landscape ? [
-						.init(color: .clear, location: 0),
-						.init(color: .white, location: 0.07),
-						.init(color: .white, location: 0.93),
-						.init(color: .clear, location: 1),
-					] : [
-						.init(color: .white, location: 0),
-						.init(color: .white, location: 0.93),
-						.init(color: .white.opacity(0.72),
-							  location: 0.98),
+						.init(color: .clear,
+							  location: min(0.95, fittedHeight * 0.55 / height)),
+						.init(color: wash,
+							  location: min(0.97, fittedHeight / height)),
+						.init(color: wash, location: 0.90),
 						.init(color: .clear, location: 1),
 					],
 					startPoint: .top, endPoint: .bottom)
+					.frame(width: pageWidth, height: height)
 			}
-			.frame(width: pageWidth, height: height,
-				   alignment: landscape ? .leading : .top)
+			Image(uiImage: image).resizable()
+				.interpolation(.high)
+				.scaledToFit()
+				.frame(width: fittedWidth, height: fittedHeight)
+				.mask {
+					LinearGradient(
+						stops: featherSides ? [
+							.init(color: .clear, location: 0),
+							.init(color: .white, location: 0.05),
+							.init(color: .white, location: 0.95),
+							.init(color: .clear, location: 1),
+						] : [
+							.init(color: .white, location: 0),
+							.init(color: .white, location: 1),
+						],
+						startPoint: .leading, endPoint: .trailing)
+				}
+				.mask {
+					// NO top feather in portrait: fading
+					// the top edge reads as the crop the
+					// owner rejected. The bottom melt is
+					// long and smooth (owner: flowing,
+					// not a shadow cutting the picture
+					// off): opaque through the subject,
+					// then dissolving over the last
+					// ~30% into the wash, title over it
+					// like the reference.
+					LinearGradient(
+						stops: landscape ? [
+							.init(color: .clear, location: 0),
+							.init(color: .white, location: 0.07),
+							.init(color: .white, location: 0.93),
+							.init(color: .clear, location: 1),
+						] : [
+							.init(color: .white, location: 0),
+							.init(color: .white, location: 0.70),
+							.init(color: .white.opacity(0.55),
+								  location: 0.88),
+							.init(color: .clear, location: 1),
+						],
+						startPoint: .top, endPoint: .bottom)
+				}
+				.frame(width: pageWidth, height: height,
+					   alignment: landscape ? .leading : .top)
+			if !landscape {
+				// Gentle top deepening over the artwork
+				// so the white greeting/chips/status
+				// ink holds on a pale picture — gradual,
+				// no band, under the greeting overlay.
+				LinearGradient(
+					stops: [
+						.init(color: .black.opacity(0.30), location: 0),
+						.init(color: .clear, location: 0.32),
+					],
+					startPoint: .top, endPoint: .bottom)
+					.frame(width: pageWidth, height: height)
+			}
+		}
+		.frame(width: pageWidth, height: height)
+		.clipped()
 	}
 }
 
@@ -7378,7 +7507,7 @@ private struct _HeroArtworkImage: View {
 		let zoneWidth = landscape && _showsWhole(image)
 			? pageWidth * 0.56 : pageWidth
 		let zoneHeight = !landscape && _showsWhole(image)
-			? height * 0.64 : height
+			? height * 0.78 : height
 		let widthScale = zoneWidth * scale / nativeW
 		let heightScale = zoneHeight * scale / nativeH
 		return _showsWhole(image)
@@ -7411,12 +7540,45 @@ private struct _HeroArtworkImage: View {
 	/// swapped away for a closer-aspect crop).
 	/// Higher wins; the walk stops early on a sharp
 	/// picture that keeps most — or all — of itself.
+	private func _imageAspect(_ image: UIImage) -> CGFloat {
+		let nativeW = CGFloat(image.cgImage?.width ?? Int(image.size.width))
+		let nativeH = CGFloat(image.cgImage?.height ?? Int(image.size.height))
+		return nativeH > 0 ? nativeW / nativeH : 1
+	}
+
 	private func _fillScore(_ image: UIImage) -> CGFloat {
 		let display = _displayScale(image)
 		guard display > 0 else { return 0 }
-		let kept = _showsWhole(image)
-			? 0.9 : _visibleFraction(image)
+		// Full Screen portrait shows the picture whole
+		// at the top: a wide banner/poster spans the
+		// screen and melts into the title, a narrow
+		// tall screenshot strands itself in the middle
+		// with colour voids at its sides. Score by
+		// width coverage there, so the walk keeps
+		// looking past a sharp screenshot for the
+		// banner instead of stopping on it.
+		let kept: CGFloat
+		if fullScreen, !landscape {
+			kept = 0.55 + 0.45 * min(1, _imageAspect(image) / 1.15)
+		} else {
+			kept = _showsWhole(image)
+				? 0.9 : _visibleFraction(image)
+		}
 		return kept * (0.5 + 0.5 * min(1, 1 / display))
+	}
+
+	/// True when this picture is good enough to end
+	/// the walk: sharp, and (Full Screen portrait)
+	/// wide enough to span the top zone — a sharp
+	/// narrow screenshot is only a placeholder while
+	/// a banner/poster candidate may still land.
+	private func _endsWalk(_ image: UIImage) -> Bool {
+		guard _isSharpEnough(image) else { return false }
+		if fullScreen, !landscape {
+			return _imageAspect(image) >= 0.8
+		}
+		return _visibleFraction(image) >= 0.62
+			|| _showsWhole(image)
 	}
 
 	private func _load() async {
@@ -7452,9 +7614,7 @@ private struct _HeroArtworkImage: View {
 			bestArea = _pixelArea(current)
 			bestScore = _fillScore(current)
 			bestSharp = _isSharpEnough(current)
-			if bestSharp,
-			   _visibleFraction(current) >= 0.62
-				|| _showsWhole(current) { return }
+			if _endsWalk(current) { return }
 		}
 		func consider(_ image: UIImage) -> Bool {
 			// Returns true when the walk can stop.
@@ -7466,9 +7626,7 @@ private struct _HeroArtworkImage: View {
 			bestArea = _pixelArea(image)
 			bestScore = score
 			bestSharp = _isSharpEnough(image)
-			return bestSharp
-				&& (_visibleFraction(image) >= 0.62
-					|| _showsWhole(image))
+			return _endsWalk(image)
 		}
 		for item in queue {
 			guard let image = await _loadImage(item.url,
@@ -7651,10 +7809,13 @@ private struct _HeroLetterTile: View {
 		// centre so it clears the dots strip.
 		let tile: CGFloat = landscape
 			? max(72, min(104, height * 0.44))
-			: (height < 560 ? 120 : 140)
+			: (fullScreen && height < 560 ? 88
+				: height < 560 ? 120 : 140)
 		let centerOffset: CGFloat = landscape
 			? -height * 0.06
-			: (height - 261 - tile / 2) - height / 2
+			: fullScreen && height < 560
+				? height * 0.477 - height / 2
+				: (height - 261 - tile / 2) - height / 2
 		return Text(String(name.prefix(1)).uppercased())
 			.font(.wasm(size: tile * 0.46, weight: .heavy))
 			.foregroundStyle(.white.opacity(0.92))
@@ -7698,23 +7859,29 @@ private struct _HeroIconTileImage: View {
 		// title block (see _HeroLetterTile).
 		let tile: CGFloat = landscape
 			? max(72, min(104, height * 0.44))
-			: (height < 560 ? 120 : 140)
-		let radius: CGFloat = landscape ? tile * 0.24 : (height < 560 ? 28 : 34)
+			: (fullScreen && height < 560 ? 88
+				: height < 560 ? 120 : 140)
+		let radius: CGFloat = landscape ? tile * 0.24
+			: (fullScreen && height < 560 ? 21
+				: height < 560 ? 28 : 34)
 		return Image(uiImage: image).resizable().scaledToFit()
 			.frame(width: tile, height: tile)
 			.clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
 			.overlay(RoundedRectangle(cornerRadius: radius, style: .continuous)
 				.strokeBorder(.white.opacity(0.22), lineWidth: 0.7))
 			.shadow(color: .black.opacity(0.3), radius: 8, y: 4)
-			// Full Screen (700pt): 140pt tile (36% of a
-			// 390pt page, as pictured), centre ~54% down
-			// the page with clear gradient space between
-			// tile and title. Cards (500pt): 120pt tile
-			// (36% of the card), centre ~41% down, same
-			// composition inside the peek card.
+			// Icons-style Full Screen (tall): 140pt tile
+			// between greeting and title. Cards (500pt):
+			// 120pt tile, same composition in the peek
+			// card. Full Artwork icon fallback in the
+			// short reference hero: 88pt tile centred in
+			// the melt zone, never under the greeting.
 			.offset(x: landscape
 				? -pageWidth * 0.28 * (_layoutDirection == .rightToLeft ? -1 : 1) : 0,
-					y: landscape ? -height * 0.06 : (height - 261 - tile / 2) - height / 2)
+					y: landscape ? -height * 0.06
+					: fullScreen && height < 560
+						? height * 0.477 - height / 2
+						: (height - 261 - tile / 2) - height / 2)
 			.frame(width: pageWidth, height: height, alignment: .center)
 			.clipped()
 			.allowsHitTesting(false)
