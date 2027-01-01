@@ -190,8 +190,8 @@ enum _HomeDecode {
 			// decode the same factor larger so the
 			// lengthened picture stays sharp.
 			return HomeCoverCropProcessor(
-				width: pageWidth * 1.12,
-				height: min(height * 0.78, 320) * 1.12,
+				width: pageWidth * 3,
+				height: max(280, height - 185) * 3,
 				mode: .fit, anchorTop: true)
 		}
 		if fullScreen, landscape {
@@ -1300,7 +1300,25 @@ struct HomeView: View {
 
 	private var _entries: [Entry] { _sections.entries }
 	private var _categories: [(name: String, count: Int)] { _sections.categories }
-	private var _browseCategories: [BrowseCategory] { _sections.browseCategories }
+	/// Browse Categories is a fixed Home section: it stays
+	/// visible even with no sources at all, showing the
+	/// named category tiles (empty until sources feed them).
+	private var _browseCategories: [BrowseCategory] {
+		_sections.browseCategories.isEmpty
+			? Self._defaultBrowseCategories
+			: _sections.browseCategories
+	}
+
+	private static let _defaultBrowseCategories: [BrowseCategory] = [
+		("Switch Ports", 0x7C3AED, 0x4C1D95),
+		("Modded Games", 0x22D3EE, 0x0E7490),
+		("Photo & Video", 0xF43F5E, 0xDB2777),
+		("Streaming & TV", 0x38BDF8, 0x2563EB),
+		("Pro Unlocked", 0x6366F1, 0x4338CA),
+		("Action", 0xEF4444, 0xB91C1C),
+		("Adventure", 0x34D399, 0x047857),
+		("RPG", 0xA855F7, 0x6D28D9),
+	].map { BrowseCategory(name: $0.0, count: 0, entries: [], colorA: $0.1, colorB: $0.2) }
 
 	/// Drops apps/sources hidden from Home (cheap: shelf-sized lists).
 	private func _visible(_ entries: [Entry], limit: Int? = nil) -> [Entry] {
@@ -3107,7 +3125,7 @@ struct HomeView: View {
 				if hasUpdates { _updatesSection }
 			}
 		case .categories:
-			if !_browseCategories.isEmpty { _categoriesSection }
+			_categoriesSection
 		case .gamesToTry:
 			if !_gamesToTry.isEmpty { _gamesToTrySection }
 		case .suggested:
@@ -4051,7 +4069,7 @@ struct HomeView: View {
 		// artwork's top placement was ordered fixed,
 		// not a shorter hero or a moved title/section.
 		guard style != .card else { return base }
-		return base + _topSafeInset + 150
+		return base + _topSafeInset + 60
 	}
 
 	private var _heroHeight: CGFloat {
@@ -7731,7 +7749,7 @@ private struct _HeroPosterFillImage: View {
 		// spans the width) — its top edge is the
 		// picture's real top, never cropped, and the
 		// title block sits in the melt below it.
-		let zoneHeight = landscape ? height : min(height * 0.78, 320)
+		let zoneHeight = landscape ? height : max(280, height - 185)
 		let fittedWidth = min(zoneWidth, zoneHeight * imageAspect)
 		let fittedHeight = imageAspect > 0
 			? fittedWidth / imageAspect : zoneHeight
@@ -7780,10 +7798,10 @@ private struct _HeroPosterFillImage: View {
 						.init(color: .clear,
 							  location: height > 0
 								? getTop / height : 0),
-						.init(color: wash.opacity(0.20),
+						.init(color: wash.opacity(0.10),
 							  location: height > 0
 								? min(0.97, (getTop + 23) / height) : 1),
-						.init(color: wash.opacity(0.34),
+						.init(color: wash.opacity(0.18),
 							  location: height > 0
 								? min(0.985, (height - 37) / height) : 1),
 						.init(color: wash.opacity(0.16),
@@ -7830,9 +7848,9 @@ private struct _HeroPosterFillImage: View {
 							.init(color: .clear, location: 1),
 						] : [
 							.init(color: .white, location: 0),
-							.init(color: .white, location: 0.80),
-							.init(color: .white.opacity(0.72),
-								  location: 0.92),
+							.init(color: .white, location: 0.93),
+							.init(color: .white.opacity(0.55),
+								  location: 0.97),
 							.init(color: .white.opacity(0.30),
 								  location: 0.98),
 							.init(color: .clear, location: 1),
