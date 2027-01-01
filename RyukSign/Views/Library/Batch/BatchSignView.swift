@@ -176,7 +176,6 @@ struct BatchSignView: View {
 			NavigationLink {
 				BatchAppOptionsView(
 					app: app,
-					identifierSuggestion: Storage.shared.provisionIdentifier(for: _selectedCert(), app: app.identifier),
 					options: _binding(for: app),
 					appIcon: _icon(for: app),
 					certificate: _selectedCert(),
