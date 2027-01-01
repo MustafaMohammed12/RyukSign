@@ -69,8 +69,18 @@ final class GoogleDriveBackup: ObservableObject {
 
 	// MARK: - Client ID
 
+	// One iOS OAuth client per bundle ID; selected automatically so
+	// both identities (old and new) can sign in.
+	private static let _clientIDsByBundle: [String: String] = [
+		"io.wasmsign.ios": "378286610923-l7gqts6i0692e403lb8uh5ffdhnk7qcj.apps.googleusercontent.com",
+		"ryuk2.anoxclan.com": "378286610923-dde4ju22vohisiu6ig3j6um5u2p11f26.apps.googleusercontent.com", // filled with the old-bundle iOS client
+	]
+
 	var clientID: String {
-		get { UserDefaults.standard.string(forKey: Self._clientIDKey) ?? "378286610923-l7gqts6i0692e403lb8uh5ffdhnk7qcj.apps.googleusercontent.com" }
+		get {
+			if let stored = UserDefaults.standard.string(forKey: Self._clientIDKey), !stored.isEmpty { return stored }
+			return Self._clientIDsByBundle[Bundle.main.bundleIdentifier ?? ""] ?? ""
+		}
 		set {
 			let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
 			UserDefaults.standard.set(trimmed.isEmpty ? nil : trimmed, forKey: Self._clientIDKey)
