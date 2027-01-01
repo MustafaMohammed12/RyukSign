@@ -453,40 +453,12 @@ enum AppOpener {
 			return VerifiedTarget(bundleID: id, bundlePath: path)
 		}
 		// Root fallback: the installed copy may live under an
-		// ID none of our records know (certificate profile
-		// fixed ID, renamed at signing, stale Library row).
+		// ID none of our records know (renamed at signing,
+		// stale Library row).
 		// Enumerate what iOS actually has installed and match
 		// it by name / bundle-ID variants / version / schemes,
 		// instead of refusing because our ID list missed it.
 		return enumeratedTarget(entries: entries)
-	}
-
-	/// Bundle IDs the signing certificate's provisioning
-	/// profile wants. Evidence for enumeration matching
-	/// only — never a blind launch candidate, because a
-	/// fixed profile ID could currently hold a different
-	/// app signed with the same certificate.
-	private static func provisionIDs(entries: [AppInfoPresentable]) -> [String] {
-		var ids: [String] = []
-		func add(_ id: String?) {
-			if let id, !id.isEmpty, !ids.contains(id) { ids.append(id) }
-		}
-		for entry in relatedEntries(entries: entries) {
-			let bases = [entry.identifier, entry.originalIdentifier,
-						 libraryInfoPlist(for: entry)?["CFBundleIdentifier"] as? String]
-			if let cert = Storage.shared.getCertificate(from: entry) {
-				for base in bases {
-					add(Storage.shared.provisionIdentifier(for: cert, app: base))
-				}
-			}
-			if let settings = LastSigningSettingsStore.shared.settings(for: entry),
-			   let cert = Storage.shared.certificate(for: settings.certificateUUID) {
-				for base in bases {
-					add(Storage.shared.provisionIdentifier(for: cert, app: base))
-				}
-			}
-		}
-		return ids
 	}
 
 	private struct InstalledProxy {
@@ -641,17 +613,15 @@ enum AppOpener {
 	/// Match the tapped app against everything iOS has
 	/// installed. Only a clear, unique winner launches:
 	/// exact name, bundle variant, version, executable,
-	/// declared schemes and signing team all count, and
+	/// declared schemes all count, and
 	/// a near-tie refuses instead of opening the wrong app.
 	private static func enumeratedTarget(entries: [AppInfoPresentable]) -> VerifiedTarget? {
 		let related = relatedEntries(entries: entries)
 		let candidates = candidateIDs(entries: entries)
-		let provision = provisionIDs(entries: entries)
 		var wantedNames: [String] = []
 		var wantedVersions: [String] = []
 		var wantedExecutables: [String] = []
 		var wantedSchemes: [String] = []
-		var wantedTeams: [String] = []
 		for entry in related {
 			if let name = entry.name, !name.isEmpty { wantedNames.append(name) }
 			if let version = entry.version, !version.isEmpty {
@@ -674,13 +644,8 @@ enum AppOpener {
 			where !wantedSchemes.contains(scheme) {
 				wantedSchemes.append(scheme)
 			}
-			if let cert = Storage.shared.getCertificate(from: entry),
-			   let team = CertTransfer.teamID(for: cert),
-			   !wantedTeams.contains(team) {
-				wantedTeams.append(team)
-			}
 		}
-		for id in candidates + provision {
+		for id in candidates {
 			let scheme = openScheme(for: id)
 			if !wantedSchemes.contains(scheme) { wantedSchemes.append(scheme) }
 		}
@@ -690,12 +655,6 @@ enum AppOpener {
 		for proxy in installedProxies() {
 			var score = _bundleVariantScore(proxy.bundleID,
 											candidates: candidates)
-			// Provision-profile ID is strong evidence only
-			// together with the name/version checks below.
-			if provision.contains(where: {
-				$0.caseInsensitiveCompare(proxy.bundleID) == .orderedSame
-			}) { score = max(score, 55) }
-
 			let proxyNames = Set(proxy.names.map(_normalized).filter { !$0.isEmpty })
 			if !normalizedNames.isDisjoint(with: proxyNames) {
 				score += 60
@@ -717,14 +676,11 @@ enum AppOpener {
 			if !Set(proxy.schemes).isDisjoint(with: wantedSchemes) {
 				score += 40
 			}
-			if let team = proxy.teamID, !wantedTeams.isEmpty {
-				score += wantedTeams.contains(team) ? 20 : -10
-			}
 			if score > 0 { scored.append((proxy, score)) }
 		}
 		scored.sort { $0.score > $1.score }
 		FileLogger.log(
-			"enumerated open candidates=\(candidates.joined(separator: ",")) provision=\(provision.joined(separator: ",")) best=\(scored.prefix(3).map { "\($0.proxy.bundleID):\($0.score)" }.joined(separator: ","))",
+			"enumerated open candidates=\(candidates.joined(separator: ",")) best=\(scored.prefix(3).map { "\($0.proxy.bundleID):\($0.score)" }.joined(separator: ","))",
 			category: "open"
 		)
 		guard let best = scored.first, best.score >= 60 else { return nil }

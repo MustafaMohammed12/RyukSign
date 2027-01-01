@@ -98,8 +98,15 @@ enum FR {
 			.first { ownIdentifiers.contains($0) }
 		let isSelf = incomingIdentifier != nil
 		if isSelf {
-			options.appIdentifier = incomingIdentifier ?? Bundle.main.bundleIdentifier
+			// Do not pin appIdentifier here: SigningHandler is
+			// the funnel and decides — it keeps a requested ID
+			// only when it is exactly the certificate profile's
+			// explicit App ID suffix (the alternate-icon route),
+			// otherwise it pins the IPA's own identity. Pinning
+			// here silently overwrote that opt-in, so the icon
+			// route could never trigger through this path.
 			options.ppqProtection = .disabled
+			options.mergeEntitlements = false
 			options.keychainIsolation = false
 			options.removeAppGroups = false
 			options.removeExtensions = false
