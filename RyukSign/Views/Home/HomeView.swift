@@ -1135,7 +1135,34 @@ struct HomeView: View {
 		return out
 	}
 	private var _hero: [Entry] { _heroPool }
-	private var _suggested: [Entry] { _visible(_sections.suggested, limit: 12) }
+	/// One card per app on a poster shelf: the same app
+	/// mirrored by several sources (or re-uploaded under
+	/// another bundle id / name variant) shows once.
+	/// Bundle id AND normalized name must both be new —
+	/// either match is the same app. Display-side as well
+	/// as build-side, so a restored snapshot built before
+	/// this dedupe can never show repeats either.
+	private func _dedupedVisible(_ entries: [Entry], limit: Int? = nil) -> [Entry] {
+		var seenBundles = Set<String>()
+		var seenNames = Set<String>()
+		var out: [Entry] = []
+		for entry in entries
+		where !_prefs.isAppHidden(appKey: entry.appKey, sourceKey: entry.sourceKey) {
+			// Register both keys even on a reject: a copy
+			// turned away by name still proves its bundle
+			// id is the same app, so a third copy under
+			// that bundle and yet another name stays out.
+			let bundleNew = seenBundles.insert(
+				Self._heroBundleKey(entry)).inserted
+			let nameNew = entry.normalizedName.isEmpty
+				|| seenNames.insert(entry.normalizedName).inserted
+			guard bundleNew, nameNew else { continue }
+			out.append(entry)
+			if let limit, out.count >= limit { break }
+		}
+		return out
+	}
+	private var _suggested: [Entry] { _dedupedVisible(_sections.suggested, limit: 12) }
 	private var _gamesToTry: [Entry] { _visible(_sections.gamesToTry, limit: 9) }
 	private var _news: [(source: ASRepository, sourceKey: String, item: ASRepository.News)] {
 		_sections.news.filter { !_prefs.hiddenSources.contains($0.sourceKey) }
@@ -1769,11 +1796,18 @@ struct HomeView: View {
 			}
 			if !gate.isCurrent(generation) { return Sections() }
 			var seen = Set<String>()
+			var seenNames = Set<String>()
 			for e in out.hero + byDate where e.hasScreenshots {
-				// Bundle key, not entry id: an Arcade hero game
-				// and its origin-source copy are one game and
-				// must not both land in Suggested.
-				if seen.insert(heroKey(e)).inserted { out.suggested.append(e) }
+				// Bundle key AND normalized name, not entry id:
+				// an Arcade hero game and its origin-source copy
+				// are one game, and the same app re-uploaded
+				// under another bundle id / name variant is one
+				// app — neither may land in Suggested twice.
+				let bundleNew = seen.insert(heroKey(e)).inserted
+				let nameNew = e.normalizedName.isEmpty
+					|| seenNames.insert(e.normalizedName).inserted
+				guard bundleNew, nameNew else { continue }
+				out.suggested.append(e)
 				if out.suggested.count >= 30 { break }
 			}
 			// Games to Try = the MOST IMPORTANT games in the
@@ -4710,54 +4744,64 @@ struct HomeView: View {
 	}
 
 
-	/// App Store-style card shared by Suggested and Updates:
-	/// artwork on top, then one compact bottom row with the
-	/// icon, name, subtitle and GET. Fixed reasonable size
-	/// (302 wide, 150 artwork + 72 bottom row) — no empty
-	/// space, nothing stretched.
+	/// Poster card shared by Suggested and Updates: the
+	/// card IS the poster (owner 2027-01-01, "these cards
+	/// too, make them posters") — artwork fills the whole
+	/// card edge-to-edge like Top 10, deep same-colour
+	/// bottom melt carrying icon, name, subtitle and GET.
+	/// No artwork strip over a dark slab, no grey void with
+	/// a lone icon: an app with no poster gets its own
+	/// colour gradient + big icon (see _ShelfPoster).
+	/// Same footprint as before (302/340 wide, 222 tall).
 	private func _appStoreCard(source: ASRepository, app: ASRepository.App,
 							   name: String, subtitle: String,
 							   getButton: @escaping () -> HomeGetButton) -> some View {
 		let width: CGFloat = _isLandscape ? 340 : 302
-		return VStack(alignment: .leading, spacing: 0) {
+		let height: CGFloat = 222
+		let colors = _Top10Poster.gradientColors(
+			tint: app.tintColor, id: app.id, name: name)
+		return ZStack(alignment: .bottom) {
 			NavigationLink {
 				SourceAppsDetailView(source: source, app: app)
 			} label: {
-				ZStack {
-					Color.white.opacity(_showsHero ? 0.10 : 0.35)
-					if let art = app.bannerURL ?? app.firstScreenshotURL {
-						LazyImage(url: art) { state in
-							if let image = state.image {
-								image.resizable().scaledToFill()
-							} else {
-								HomeAppIcon(url: app.iconURL, size: 72)
-							}
-						}
-						.processors([.resize(width: 640)])
-					} else {
-						HomeAppIcon(url: app.iconURL, size: 72)
-					}
-				}
-				.frame(width: width, height: 150)
-				.clipped()
-				.contentShape(Rectangle())
+				_ShelfPoster(app: app, name: name,
+							 width: width, height: height)
 			}
-			.buttonStyle(.plain)
+			.buttonStyle(PressableStyle(scale: 0.97))
+			.frame(width: width, height: height)
+			// Deep bottom melt in the app's own colours,
+			// transparent through the artwork — the info
+			// row sits on this, never on a separate slab.
+			LinearGradient(
+				colors: [.clear, colors[1].opacity(0.42),
+						 colors[1].opacity(0.94), .black.opacity(0.90)],
+				startPoint: .top, endPoint: .bottom)
+			.frame(height: 138)
+			.frame(maxHeight: .infinity, alignment: .bottom)
+			.allowsHitTesting(false)
 			HStack(spacing: 10) {
 				NavigationLink {
 					SourceAppsDetailView(source: source, app: app)
 				} label: {
 					HStack(spacing: 10) {
 						HomeAppIcon(url: app.iconURL, size: 48)
+							.overlay(RoundedRectangle(cornerRadius: 13,
+														  style: .continuous)
+									.strokeBorder(.white.opacity(0.38),
+												  lineWidth: 0.7))
 						VStack(alignment: .leading, spacing: 1) {
 							Text(name)
 								.font(.wasm(.subheadline).weight(.semibold))
-								.foregroundStyle(_fieldInk)
+								.foregroundStyle(.white)
+								.shadow(color: .black.opacity(0.45),
+										radius: 3, y: 1)
 								.lineLimit(2).minimumScaleFactor(0.75)
 								.fixedSize(horizontal: false, vertical: true)
 							Text(subtitle)
 								.font(.wasm(.caption))
-								.foregroundStyle(_fieldInkSecondary)
+								.foregroundStyle(.white.opacity(0.88))
+								.shadow(color: .black.opacity(0.45),
+										radius: 3, y: 1)
 								.lineLimit(2).minimumScaleFactor(0.8)
 								.fixedSize(horizontal: false, vertical: true)
 						}
@@ -4769,11 +4813,13 @@ struct HomeView: View {
 				getButton().fixedSize(horizontal: true, vertical: false)
 			}
 			.padding(.horizontal, 12)
-			.frame(width: width, height: 72)
+			.padding(.bottom, 10)
+			.frame(width: width, height: 80, alignment: .bottom)
 		}
-		.frame(width: width)
-		.homeGlass(corner: 20, tone: _showsHero ? .onDarkSurface : .adaptiveSurface)
+		.frame(width: width, height: height)
 		.clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+		.overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+			.strokeBorder(.white.opacity(0.18), lineWidth: 0.7))
 		// Whole card opens the app page inside WasmSign —
 		// never an external store/browser. Behind the card
 		// so the GET pill keeps its own tap.
@@ -4790,8 +4836,31 @@ struct HomeView: View {
 	private var _updatesSection: some View {
 		// Read directly; _HomeUpdatesGate observes the
 		// models and re-renders this shelf when they change.
-		let updates = AppUpdateChecker.shared.updates
-		let newVersions = GeneralUpdatesModel.shared.newVersions
+		// One card per app across BOTH lists: the same app
+		// installed under two bundle ids, mirrored by
+		// several sources, or present as an installed update
+		// and a new version shows once (installed first).
+		// Bundle id AND normalized name must both be new.
+		var seenBundles = Set<String>()
+		var seenNames = Set<String>()
+		func claim(bundle: String?, name: String) -> Bool {
+			let bundleKey = bundle?.lowercased()
+			let nameKey = Entry.normalizedName(forNameLower: name.lowercased())
+			// Both keys register even on a reject (see
+			// _dedupedVisible): no transitive duplicates.
+			let bundleNew = bundleKey.map {
+				$0.isEmpty || seenBundles.insert($0).inserted
+			} ?? true
+			let nameNew = nameKey.isEmpty
+				|| seenNames.insert(nameKey).inserted
+			return bundleNew && nameNew
+		}
+		let updates = AppUpdateChecker.shared.updates.filter {
+			claim(bundle: $0.best.app.id ?? $0.id, name: $0.name)
+		}
+		let newVersions = GeneralUpdatesModel.shared.newVersions.filter {
+			claim(bundle: $0.app.id, name: $0.app.currentName)
+		}
 		return _shelf(
 			HomeSectionID.updates.title,
 			subtitle: updates.isEmpty
@@ -4824,7 +4893,7 @@ struct HomeView: View {
 		) {
 			HomeGetButton(app: update.best.app, source: update.best.repository,
 						  sourceID: update.best.sourceID,
-						  style: _showsHero ? .onField : .standard)
+						  style: .onImage)
 		}
 	}
 
@@ -4839,7 +4908,7 @@ struct HomeView: View {
 			].compactMap { $0 }.joined(separator: " · ")
 		) {
 			HomeGetButton(app: item.app, source: item.source, sourceID: item.sourceID,
-						  style: _showsHero ? .onField : .standard)
+						  style: .onImage)
 		}
 	}
 
@@ -4942,7 +5011,7 @@ struct HomeView: View {
 			subtitle: .localized("Featured and newest from your sources"),
 			section: .suggested,
 			seeAll: { AnyView(_seeAllPage(title: HomeSectionID.suggested.title,
-										entries: _visible(_sections.suggested))) }
+										entries: _dedupedVisible(_sections.suggested))) }
 		) {
 			ScrollView(.horizontal, showsIndicators: false) {
 				LazyHStack(alignment: .top, spacing: 14) {
@@ -4964,7 +5033,7 @@ struct HomeView: View {
 			subtitle: entry.subtitle.isEmpty ? _tileMeta(entry) : entry.subtitle
 		) {
 			HomeGetButton(app: entry.app, source: entry.source, sourceID: entry.sourceID,
-						  style: _showsHero ? .onField : .standard)
+						  style: .onImage)
 		}
 		.contextMenu { _rowMenu(entry) }
 	}
@@ -8171,15 +8240,24 @@ private struct _Top10Poster: View {
 	/// tint) fall back to a vivid colour hashed from the
 	/// app's identity — stable per app, never black.
 	static func gradientColors(for entry: HomeView.Entry) -> [Color] {
+		gradientColors(tint: entry.app.tintColor,
+					   id: entry.app.id, name: entry.name)
+	}
+
+	/// Same colours from the raw fields, for poster cards
+	/// that carry an app without a Home entry (Suggested /
+	/// Updates shelf cards).
+	static func gradientColors(tint: Color?, id: String?,
+							   name: String) -> [Color] {
 		var hue: CGFloat = 0, saturation: CGFloat = 0
 		var brightness: CGFloat = 0, alpha: CGFloat = 1
-		if let tint = entry.app.tintColor {
+		if let tint {
 			UIColor(tint).getHue(&hue, saturation: &saturation,
 								 brightness: &brightness, alpha: &alpha)
 		}
 		if saturation < 0.22 || brightness < 0.34 || brightness > 0.97 {
 			var hash = 0
-			for scalar in (entry.app.id ?? entry.name).unicodeScalars {
+			for scalar in (id ?? name).unicodeScalars {
 				hash = hash &* 31 &+ Int(scalar.value)
 			}
 			hue = CGFloat(abs(hash) % 360) / 360
@@ -8448,6 +8526,215 @@ private struct _Top10Poster: View {
 			.frame(width: 92, height: 92)
 			.background(.white.opacity(0.16),
 						in: RoundedRectangle(cornerRadius: 26,
+											 style: .continuous))
+	}
+}
+
+/// Poster artwork for the Suggested / Updates shelf
+/// cards: the picture fills the whole card edge-to-edge
+/// (owner 2027-01-01 — these cards are posters too, same
+/// treatment as Top 10). The load walk prefers the
+/// candidate that fills sharp with the least crop; an app
+/// with no usable poster (no banner/screenshot, or only
+/// its icon listed as one) falls back to its own colour
+/// gradient + big icon — never a grey void. App Store
+/// screenshots compete only when the source ships no
+/// poster at all, so shelf scrolling stays light.
+private struct _ShelfPoster: View {
+	let app: ASRepository.App
+	let name: String
+	let width: CGFloat
+	let height: CGFloat
+	@State private var _image: UIImage?
+	/// Owner of the stored image: identity reuse must never
+	/// show the previous app's poster.
+	@State private var _imageKey: String?
+	@State private var _iconFailed = false
+	/// App Store icon, only when the source ships no icon
+	/// for the colour + icon fallback.
+	@State private var _artwork: URL?
+
+	private var _candidates: [URL] {
+		var seen = Set<String>()
+		return ([app.bannerURL].compactMap { $0 }
+			+ Array(app.currentScreenshotURLs.prefix(3)))
+			.filter { $0 != app.iconURL
+				&& seen.insert($0.absoluteString).inserted }
+	}
+	private var _key: String {
+		(app.id ?? name) + "#"
+			+ _candidates.map(\.absoluteString).joined(separator: "|")
+	}
+	private var _cardAspect: CGFloat { width / height }
+
+	var body: some View {
+		ZStack {
+			LinearGradient(
+				colors: _Top10Poster.gradientColors(
+					tint: app.tintColor, id: app.id, name: name),
+				startPoint: .topLeading, endPoint: .bottomTrailing)
+			Circle()
+				.fill(.white.opacity(0.18))
+				.frame(width: 190, height: 190)
+				.offset(x: width * 0.34, y: -height * 0.42)
+			Circle()
+				.fill(.white.opacity(0.10))
+				.frame(width: 130, height: 130)
+				.offset(x: -width * 0.38, y: -height * 0.10)
+			_fallback
+				.offset(y: -42)
+			if let _image, _imageKey == _key {
+				_fillPoster(_image)
+					.transition(.opacity)
+			}
+		}
+		.frame(width: width, height: height)
+		.clipped()
+		.animation(.easeInOut(duration: 0.25),
+				   value: _image != nil && _imageKey == _key)
+		.accessibilityHidden(true)
+		.task(id: _key) { await _load() }
+	}
+
+	/// Aspect-fill the whole card: taller than the card
+	/// anchors to the top (poster title art stays, crop
+	/// falls at the bottom under the melt), wider centres.
+	private func _fillPoster(_ image: UIImage) -> some View {
+		let nativeW = CGFloat(image.cgImage?.width ?? Int(image.size.width))
+		let nativeH = CGFloat(image.cgImage?.height ?? Int(image.size.height))
+		let imageAspect = nativeH > 0 ? nativeW / nativeH : 1
+		let alignment: Alignment = imageAspect < _cardAspect ? .top : .center
+		return Image(uiImage: image).resizable()
+			.interpolation(.high)
+			.scaledToFill()
+			.frame(width: width, height: height, alignment: alignment)
+			.clipped()
+	}
+
+	private func _fillScale(_ image: UIImage) -> CGFloat {
+		let nativeW = CGFloat(image.cgImage?.width ?? Int(image.size.width))
+		let nativeH = CGFloat(image.cgImage?.height ?? Int(image.size.height))
+		guard nativeW > 0, nativeH > 0 else { return 0 }
+		let scale = max(UIScreen.main.scale, 1)
+		return max(width * scale / nativeW, height * scale / nativeH)
+	}
+
+	private func _visibleFraction(_ image: UIImage) -> CGFloat {
+		let nativeW = CGFloat(image.cgImage?.width ?? Int(image.size.width))
+		let nativeH = CGFloat(image.cgImage?.height ?? Int(image.size.height))
+		guard nativeW > 0, nativeH > 0 else { return 0 }
+		let imageAspect = nativeW / nativeH
+		return min(imageAspect, _cardAspect)
+			/ max(imageAspect, _cardAspect)
+	}
+
+	/// Sharp fill, minimal crop — same score as the
+	/// Top 10 walk. Higher wins.
+	private func _fillScore(_ image: UIImage) -> CGFloat {
+		let fill = _fillScale(image)
+		guard fill > 0 else { return 0 }
+		return _visibleFraction(image)
+			* (0.5 + 0.5 * min(1, 1 / fill))
+	}
+
+	private func _load() async {
+		// Decode cap 960px wide: the card is 906x666 at
+		// @3x, so the fill cannot pixelate; smaller
+		// originals pass through and simply score lower.
+		let decodeWidth: CGFloat = 960
+		var bestScore: CGFloat = 0
+		if let current = _image, _imageKey == _key {
+			bestScore = _fillScore(current)
+			if _fillScale(current) <= 1.02,
+			   _visibleFraction(current) >= 0.62 { return }
+		}
+		func consider(_ image: UIImage) -> Bool {
+			let score = _fillScore(image)
+			guard score > bestScore + 0.02 else { return false }
+			_image = image
+			_imageKey = _key
+			bestScore = score
+			return _fillScale(image) <= 1.02
+				&& _visibleFraction(image) >= 0.62
+		}
+		var tried = Set<String>()
+		func walk(_ urls: [URL]) async -> Bool {
+			for url in urls {
+				for variant in AppStoreHelper.highResolutionVariants(url)
+				where tried.insert(variant.absoluteString).inserted {
+					guard let image = try? await ImagePipeline.shared.image(
+						for: ImageRequest(url: variant,
+										  processors: [.resize(width: decodeWidth)]))
+					else { continue }
+					guard !Task.isCancelled else { return true }
+					// Square decode = the icon listed as a
+					// "screenshot": not a poster, keep walking.
+					if _HeroArtworkImage.isIconLike(image) { continue }
+					if consider(image) { return true }
+				}
+			}
+			return false
+		}
+		if await walk(_candidates) { return }
+		guard !Task.isCancelled else { return }
+		// Source poster found (even a cropped one): it is
+		// the app's own artwork, keep it — no App Store
+		// round-trip per shelf card. Only a card with NO
+		// poster at all asks the App Store listing.
+		guard _image == nil || _imageKey != _key else { return }
+		guard let bundleID = app.id, !bundleID.isEmpty else { return }
+		let meta = await AppMetadataLookup.metadata(for: bundleID)
+		_artwork = meta.artworkURL
+		var shots = meta.screenshotURLs ?? []
+		if shots.isEmpty {
+			shots = await AppStoreHelper.screenshots(for: bundleID)
+		}
+		_ = await walk(Array(shots.prefix(3)))
+	}
+
+	/// No poster image: the app's colour gradient (behind)
+	/// with its own big icon centred on it. The letter is
+	/// only for an app with no icon either.
+	private var _fallback: some View {
+		Group {
+			if let iconURL = (!_iconFailed ? app.iconURL : nil) ?? _artwork {
+				LazyImage(url: iconURL) { state in
+					if let image = state.image {
+						image.resizable().scaledToFill()
+					} else {
+						_letter
+					}
+				}
+				.processors([.resize(width: 256)])
+				.frame(width: 84, height: 84)
+				.clipShape(RoundedRectangle(cornerRadius: 24,
+											style: .continuous))
+				.overlay(RoundedRectangle(cornerRadius: 24,
+											  style: .continuous)
+					.strokeBorder(.white.opacity(0.35), lineWidth: 0.8))
+				.shadow(color: .black.opacity(0.35), radius: 14, y: 7)
+				.background {
+					_PosterFailureProbe(url: iconURL, width: 256) { _ in
+						if iconURL == app.iconURL {
+							_iconFailed = true
+						} else {
+							_artwork = nil
+						}
+					}
+				}
+			} else {
+				_letter
+			}
+		}
+	}
+
+	private var _letter: some View {
+		Text(String(name.prefix(1)).uppercased())
+			.font(.wasm(size: 64, weight: .heavy))
+			.foregroundStyle(.white.opacity(0.92))
+			.frame(width: 84, height: 84)
+			.background(.white.opacity(0.16),
+						in: RoundedRectangle(cornerRadius: 24,
 											 style: .continuous))
 	}
 }
