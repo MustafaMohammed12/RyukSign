@@ -443,6 +443,47 @@ enum TweakStoreAccount {
 		}
 	}
 
+	/// Backup & Restore (encrypted backups only): every stored
+	/// account item except the payment secret, which is
+	/// biometric-gated and this-device-only by design — signing
+	/// in again on the new install re-issues it. Tokens,
+	/// endpoints, account summaries and the device id travel.
+	static func backupItems() -> [String: String] {
+		let query: [String: Any] = [
+			kSecClass as String: kSecClassGenericPassword,
+			kSecAttrService as String: _service,
+			kSecReturnAttributes as String: true,
+			kSecMatchLimit as String: kSecMatchLimitAll,
+		]
+		var result: CFTypeRef?
+		guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+		      let items = result as? [[String: Any]]
+		else { return [:] }
+		var exported: [String: String] = [:]
+		for item in items {
+			guard let account = item[kSecAttrAccount as String] as? String,
+			      !account.hasSuffix("|payment_secret"),
+			      let value = _read(account)
+			else { continue }
+			exported[account] = value
+		}
+		return exported
+	}
+
+	static func restoreBackupItems(_ items: [String: String]) {
+		for (account, value) in items where !account.hasSuffix("|payment_secret") {
+			_write(value, account: account)
+		}
+	}
+
+	/// Signed-in stores, for the backup picker's count.
+	static var signedInStoreCount: Int {
+		Set(backupItems().keys.compactMap { account -> String? in
+			guard !account.contains("|"), account != "device-id" else { return nil }
+			return account
+		}).count
+	}
+
 	/// Stable per-install device id in UDID shape (40 hex).
 	/// A sideloaded app cannot read the real UDID; the
 	/// vendor links this id to the account at sign-in and
