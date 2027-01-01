@@ -260,8 +260,8 @@ final class BatchJobRunner: ObservableObject {
 	private func _isInstallable(_ item: BatchItem) -> Bool {
 		guard item.installable.isInstallable else { return false }
 		switch item.state {
-		case .signed, .alreadySigned, .queued: true
-		default: false
+		case .signed, .alreadySigned, .queued: return true
+		default: return false
 		}
 	}
 

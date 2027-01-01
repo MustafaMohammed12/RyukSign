@@ -11,14 +11,18 @@ import NimbleExtensions
 // MARK: - Model
 
 enum ToastDuration {
-	case short, normal, long, sticky
+	case short, normal, long
+	/// Errors that used to stay until dismissed by hand. They are timed
+	/// like every other toast now — same length as `.long`, countdown
+	/// ring included — so nothing sits on screen forever or blocks the
+	/// queue behind it.
+	case sticky
 
-	var seconds: TimeInterval? {
+	var seconds: TimeInterval {
 		switch self {
 		case .short: return 1.6
 		case .normal: return 2.4
-		case .long: return 5.0
-		case .sticky: return nil
+		case .long, .sticky: return 5.0
 		}
 	}
 }
@@ -28,7 +32,7 @@ struct ToastItem: Identifiable, Equatable {
 	let kind: ToastKind
 	let message: String
 	let systemImage: String
-	let duration: TimeInterval?
+	let duration: TimeInterval
 	var action: ToastAction? = nil
 
 	static func == (lhs: ToastItem, rhs: ToastItem) -> Bool { lhs.id == rhs.id }
@@ -80,7 +84,7 @@ final class ToastManager: ObservableObject {
 				kind: kind,
 				message: message,
 				systemImage: systemImage ?? kind.systemImage,
-				duration: duration.seconds.map { $0 * ToastPreferences.pace.scale },
+				duration: duration.seconds * ToastPreferences.pace.scale,
 				action: action
 			)
 			ToastWindowManager.shared.ensure()
@@ -96,7 +100,7 @@ final class ToastManager: ObservableObject {
 			} else {
 				if action == nil {
 					if self.current?.message == message {
-						if let secs = item.duration { self._scheduleDismiss(after: secs) }
+						self._scheduleDismiss(after: item.duration)
 						return
 					}
 					if self._queue.last?.message == message { return }
@@ -144,11 +148,7 @@ final class ToastManager: ObservableObject {
 			current = item
 		}
 		if ToastPreferences.hapticsEnabled { _haptic(for: item.kind) }
-		if let secs = item.duration {
-			_scheduleDismiss(after: secs)
-		} else {
-			_dismissWork?.cancel()
-		}
+		_scheduleDismiss(after: item.duration)
 	}
 
 	private func _haptic(for kind: ToastKind) {

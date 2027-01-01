@@ -1129,7 +1129,7 @@ content.body = "Update \(available.version) available"
 		// independent network waits; run them together instead
 		// of one after the other.
 		async let manifest: URL? = server.getServerMethod() == 1
-			? ManifestService.resolve(for: signed, payload: server.payloadEndpoint)
+			? await ManifestService.resolve(for: signed, payload: server.payloadEndpoint)
 			: nil
 		async let checkFailure: Error? = server.selfCheck()
 		server.manifestUrl = await manifest

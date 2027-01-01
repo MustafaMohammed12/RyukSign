@@ -70,7 +70,7 @@ final class GoogleDriveBackup: ObservableObject {
 	// MARK: - Client ID
 
 	var clientID: String {
-		get { UserDefaults.standard.string(forKey: Self._clientIDKey) ?? "" }
+		get { UserDefaults.standard.string(forKey: Self._clientIDKey) ?? "378286610923-l7gqts6i0692e403lb8uh5ffdhnk7qcj.apps.googleusercontent.com" }
 		set {
 			let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
 			UserDefaults.standard.set(trimmed.isEmpty ? nil : trimmed, forKey: Self._clientIDKey)
