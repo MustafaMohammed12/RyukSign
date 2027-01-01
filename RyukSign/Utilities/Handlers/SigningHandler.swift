@@ -114,9 +114,37 @@ final class SigningHandler: NSObject {
 			// from another app must never leak into our copy.
 			_options.signingOption = .default
 			_options.appEntitlementsFile = nil
-			_options.appIdentifier = ownIdentifiers.contains(bundleIdentifier)
-				? bundleIdentifier
-				: Bundle.main.bundleIdentifier
+			// Explicit-profile icon route: the only identity
+			// an explicit paid-certificate profile grants is
+			// its fixed App ID suffix. Signing WasmSign
+			// itself under that suffix makes bundle ID and
+			// signed identity match, which is what
+			// setAlternateIconName requires, while the
+			// verbatim entitlements keep install working.
+			// It is opt-in only (the user sets that exact
+			// bundle ID in signing options): it installs
+			// beside the current copy and replaces any app
+			// already using that ID, so it must never be
+			// forced silently.
+			let profileSuffix = appCertificate
+				.flatMap { Storage.shared.getProvisionFileDecoded(for: $0) }
+				.flatMap { $0.Entitlements?["application-identifier"]?.value as? String }
+				.flatMap { appId -> String? in
+					guard !appId.contains("*"),
+					      let dot = appId.firstIndex(of: ".") else { return nil }
+					return String(appId[appId.index(after: dot)...])
+				}
+			if let requested = _options.appIdentifier,
+			   let profileSuffix, requested == profileSuffix {
+				_options.appIdentifier = requested
+				SigningLog.shared.info(String.localized(
+					"Signing WasmSign under the certificate App ID %@ so alternate icons can change",
+					arguments: requested))
+			} else {
+				_options.appIdentifier = ownIdentifiers.contains(bundleIdentifier)
+					? bundleIdentifier
+					: Bundle.main.bundleIdentifier
+			}
 			_options.appName = "WasmSign"
 			_options.ppqProtection = .disabled
 			_options.keychainIsolation = false
@@ -590,21 +618,26 @@ extension SigningHandler {
 		if let profileAppId,
 		   profileAppId != concrete,
 		   profileAppId != "*",
-		   _expandingWildcard(profileAppId, bundleId: bundleId) != concrete {
-			SigningLog.shared.info(String.localized(
-				"Profile identity %@ rewritten to %@ for this app",
-				arguments: profileAppId, concrete))
-			// The embedded profile would contradict both the
-			// bundle ID and the rewritten identity, and iOS
-			// integrity-checks that pair. Paid-certificate
-			// installs have always shipped without the
-			// embedded profile; force that for this sign
-			// whatever the remembered toggle says.
+		   !profileAppId.contains("*") {
+			// Explicit paid-certificate profile for another
+			// fixed App ID: the only route proven to install
+			// on device is the pre-6.29 one — profile
+			// entitlements verbatim (identity and keychain
+			// groups untouched), profile not embedded.
+			// Rewriting the identity to this bundle (6.30/31)
+			// is rejected by iOS at install (92%), and
+			// refusing to sign (6.29) broke every install.
+			// Tradeoff: alternate icons may be refused again
+			// (POSIX 35) under such a certificate; a working
+			// install wins. Wildcard profiles still expand
+			// to the concrete identity below.
 			if !_options.removeProvisioning {
 				_options.removeProvisioning = true
-				SigningLog.shared.info(String.localized(
-					"Provisioning profile not embedded: its identity does not cover this app"))
 			}
+			SigningLog.shared.info(String.localized(
+				"Explicit profile identity %@ kept verbatim for install",
+				arguments: profileAppId))
+			return
 		}
 
 		var changed = false
