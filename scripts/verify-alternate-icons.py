@@ -149,15 +149,15 @@ def check_icon_dict(bundle, section, name, value):
         error(f"{label} has unexpected keys {sorted(unexpected)}: {value!r}")
     if value.get("CFBundleIconName") != name:
         error(f"{label} CFBundleIconName is {value.get('CFBundleIconName')!r}")
-    # Name-only dicts are the refusal root cause: actool emits
-    # them, self-signing + current iOS rejects them. The loose
-    # file list is mandatory, exactly the alternate's own name.
-    files = value.get("CFBundleIconFiles")
-    if files != [name]:
-        error(f"{label} CFBundleIconFiles must be [{name!r}], "
-              f"got {files!r}")
-    else:
-        declared_file_resolves(bundle, name, label)
+    # Name-only is actool's form and current iOS resolves
+    # alternates through Assets.car by name. The v6.26 loose
+    # CFBundleIconFiles declaration still refused (POSIX 35);
+    # the real fix is device-size renditions in the catalog,
+    # checked in check_source_lists. A file list here means
+    # an old signer/normalizer rewrote the dict.
+    if "CFBundleIconFiles" in value:
+        error(f"{label} must be name-only, got "
+              f"CFBundleIconFiles={value['CFBundleIconFiles']!r}")
 
 
 def check_primary(bundle, section, icons):
@@ -211,6 +211,40 @@ def check_source_lists():
 
     icon_view = read_source("RyukSign/Views/Settings/App Icon/AppIconView.swift")
     compare("AppIconView rows", re.findall(r'key: "([^"]+)"', icon_view))
+
+    # Every appiconset-backed icon must carry device-size
+    # renditions (generated pre-build); single-size 1024 sets
+    # are the POSIX 35 root cause. Icon Composer .icon bundles
+    # are exempt: they carry layered renditions themselves.
+    import json as _json
+    composer = {"Feather", "RyukSignWhite", "RyukSignBlack",
+                "RyukSignV2", "RyukSignClassic", "RyukSignOG"}
+    required = {("iphone", "60x60", "2x"), ("iphone", "60x60", "3x"),
+                ("ipad", "76x76", "2x"), ("ipad", "83.5x83.5", "2x"),
+                ("ios-marketing", "1024x1024", "1x")}
+    for name in sorted((EXPECTED - composer) | {"AppIcon", "WasmTeal"}):
+        relative = (f"RyukSign/Resources/Assets.xcassets/"
+                    f"{name}.appiconset/Contents.json")
+        raw = read_source(relative)
+        if not raw:
+            continue
+        try:
+            images = _json.loads(raw).get("images", [])
+        except Exception as exc:  # noqa: BLE001
+            error(f"{relative} does not parse: {exc}")
+            continue
+        slots = {(i.get("idiom"), i.get("size"), i.get("scale"))
+                 for i in images}
+        if not required <= slots:
+            error(f"{name}.appiconset missing renditions "
+                  f"{sorted(required - slots)} "
+                  "(run scripts/generate-icon-renditions.py)")
+        for image in images:
+            filename = image.get("filename")
+            if filename and not os.path.isfile(os.path.join(
+                    repo, os.path.dirname(relative), filename)):
+                error(f"{name}.appiconset declares missing "
+                      f"file {filename}")
 
     handler = read_source("RyukSign/Utilities/Handlers/SigningHandler.swift")
     match = re.search(r"let alternateNames = \[(.*?)\]", handler, re.S)

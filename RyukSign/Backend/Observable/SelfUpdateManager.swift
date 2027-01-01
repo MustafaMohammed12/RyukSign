@@ -571,8 +571,16 @@ content.body = "Update \(available.version) available"
 		defer { try? handle.close() }
 		var hasher = SHA256()
 		while true {
-			guard let chunk = try? handle.read(upToCount: 1_048_576) else { return false }
-			if chunk.isEmpty { break }
+			// FileHandle.read(upToCount:) returns nil at EOF;
+			// that is the normal end of the file, not corruption.
+			// Only a thrown read error invalidates the download.
+			let chunk: Data?
+			do {
+				chunk = try handle.read(upToCount: 1_048_576)
+			} catch {
+				return false
+			}
+			guard let chunk, !chunk.isEmpty else { break }
 			hasher.update(data: chunk)
 		}
 		let actual = hasher.finalize().map { String(format: "%02x", $0) }.joined()

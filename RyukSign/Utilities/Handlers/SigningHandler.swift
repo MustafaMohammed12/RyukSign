@@ -607,14 +607,14 @@ extension SigningHandler {
 		// breakage) — that is exactly why Violet/Mint refused in
 		// the installed v6.25, which v6.24's signer had stripped.
 		// Each section therefore starts from its incoming dicts,
-		// known or not, unioned across sections. But verbatim is
-		// not enough either: actool emits name-only alternate
-		// dicts (CFBundleIconName, no CFBundleIconFiles) backed by
-		// a single-size 1024 Assets.car rendition, and after
-		// self-signing LaunchServices on current iOS refuses
-		// those. Every alternate is therefore normalized below
-		// to also declare its loose @2x/@3x files, which ship at
-		// the bundle root for exactly this.
+		// known or not, unioned across sections. Every alternate
+		// is then normalized below to actool's name-only form
+		// (CFBundleIconName, no CFBundleIconFiles): current iOS
+		// resolves alternates through Assets.car by name, and
+		// the catalog now carries real 60pt renditions (see
+		// scripts/generate-icon-renditions.py) — the single-size
+		// 1024 catalog was the POSIX 35 root cause, and the
+		// v6.26 loose-file declaration did not fix it.
 		// Materialize the primary renditions actool/resource-copy
 		// drops (AppIcon60x60@3x and the 83.5 iPad file never
 		// reach the bundle): a primary declaring AppIcon60x60
@@ -643,15 +643,11 @@ extension SigningHandler {
 				as? [String: Any]) ?? [:]
 		}
 		func synthesized(_ name: String) -> [String: Any] {
-			// Only declare loose files that actually exist in
-			// the bundle; a dangling CFBundleIconFiles entry
-			// makes LaunchServices refuse the whole set.
-			let hasFile = ["@3x.png", "@2x.png", ".png"].contains {
-				FileManager.default.fileExists(atPath: app.appendingPathComponent(name + $0).path)
-			}
-			return hasFile
-				? ["CFBundleIconFiles": [name], "CFBundleIconName": name]
-				: ["CFBundleIconName": name]
+			// Name-only, exactly as actool emits: current iOS
+			// resolves alternates through Assets.car by name.
+			// Declaring loose files instead (v6.26) still
+			// refused with POSIX 35.
+			["CFBundleIconName": name]
 		}
 		for key in ["CFBundleIcons", "CFBundleIcons~ipad"] {
 			var alternates = declaredBySection[key] ?? [:]
@@ -671,18 +667,13 @@ extension SigningHandler {
 				alternates[name] = declared
 			}
 			// Normalize EVERY alternate dict (incoming, copied or
-			// synthesized): correct asset name, plus the loose
-			// file list whenever both phone scales ship. Extra
-			// keys a newer build chose are preserved.
+			// synthesized) to actool's name-only form: correct
+			// asset name, no loose-file list. Extra keys a newer
+			// build chose are preserved.
 			for (name, value) in alternates {
 				var dict = (value as? [String: Any]) ?? [:]
 				dict["CFBundleIconName"] = name
-				let hasLoosePair = ["@2x.png", "@3x.png"].allSatisfy {
-					_fileManager.fileExists(atPath: app.appendingPathComponent(name + $0).path)
-				}
-				if hasLoosePair {
-					dict["CFBundleIconFiles"] = [name]
-				}
+				dict.removeValue(forKey: "CFBundleIconFiles")
 				alternates[name] = dict
 			}
 			var icons = (infoDictionary[key] as? [String: Any]) ?? [:]

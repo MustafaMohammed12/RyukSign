@@ -15,6 +15,7 @@ clean:
 	rm -rf Payload
 
 $(SCHEMES):
+	python3 scripts/generate-icon-renditions.py
 	xcodebuild \
 	    -project RyukSign.xcodeproj \
 	    -scheme "$@" \
@@ -54,8 +55,8 @@ $(SCHEMES):
 	@echo "Arcade Games icon verified in bundle"
 	# EVERY alternate icon verified, not just the newest: Info.plist
 	# declarations (both sections), loose @2x/@3x at the bundle root
-	# (preview loads them; LaunchServices refuses name-only icons
-	# after self-signing) and Assets.car renditions.
+	# (preview loads them) and Assets.car device-size renditions
+	# (LaunchServices resolves alternates by catalog name).
 	python3 scripts/normalize-alternate-icons.py "$(STAGE)/Payload/$@.app"
 	python3 scripts/verify-alternate-icons.py "$(STAGE)/Payload/$@.app"
 

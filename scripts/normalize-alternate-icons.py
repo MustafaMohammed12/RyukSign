@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
 """Make the staged .app's icon declarations self-sufficient.
 
-actool emits alternate-icon dicts with only CFBundleIconName,
-backed by single-size 1024 appiconsets in Assets.car, and the
-primary AppIcon60x60@3x / AppIcon83.5x83.5 files never reach
-the bundle. After self-signing, LaunchServices on current iOS
-refuses name-only alternates ("The icon did not change"), and
-an older installed copy signing an update used to strip new
-icons entirely. So the unsigned IPA itself must declare, for
-every alternate in both sections, CFBundleIconFiles pointing
-at the loose @2x/@3x PNGs that ship at the bundle root, and
-the primary renditions must really exist. SigningHandler
-re-applies the same normalization at sign time; this script
-fixes the artifact so any signer preserves working icons.
+Alternate icons resolve through the asset catalog by name
+(CFBundleIconName) on current iOS; the v6.26 attempt to also
+declare loose @2x/@3x PNGs via CFBundleIconFiles still failed
+with NSPOSIXErrorDomain 35 because the appiconsets were
+single-size 1024 and Assets.car had no 60pt rendition.
+scripts/generate-icon-renditions.py now supplies device-size
+renditions before actool runs. This script keeps every
+alternate dict in both sections exactly as actool emits it
+(name-only, no loose-file list to confuse resolution), and
+guarantees the primary renditions really exist. SigningHandler
+re-applies the same normalization at sign time.
 
 Usage: normalize-alternate-icons.py <path-to-.app>
 """
@@ -68,12 +67,7 @@ def main():
         for name, value in alternates.items():
             dict_value = dict(value) if isinstance(value, dict) else {}
             dict_value["CFBundleIconName"] = name
-            for suffix in ("@2x.png", "@3x.png"):
-                if not os.path.isfile(bundle_file(name + suffix)):
-                    print(f"error: {name}{suffix} missing at "
-                          "bundle root", file=sys.stderr)
-                    return 1
-            dict_value["CFBundleIconFiles"] = [name]
+            dict_value.pop("CFBundleIconFiles", None)
             alternates[name] = dict_value
         primary_files = (["AppIcon60x60", "AppIcon76x76",
                           "AppIcon83.5x83.5"]
@@ -88,7 +82,7 @@ def main():
     with open(info_path, "wb") as fh:
         plistlib.dump(info, fh, fmt=plistlib.FMT_BINARY)
     print(f"Alternate icons normalized in {app} "
-          "(CFBundleIconFiles x2 sections, primary renditions)")
+          "(name-only alternates x2 sections, primary renditions)")
     return 0
 
 
