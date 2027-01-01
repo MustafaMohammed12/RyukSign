@@ -31,17 +31,17 @@ enum ManifestService {
 			Logger.misc.error("Manifest endpoint unusable: \(candidate.host ?? "?", privacy: .public)")
 		}
 
-		return candidates.first
+		// Both probes failed: handing installd a dead manifest
+		// only earns a silent refusal. Nil lets the caller
+		// surface the real failure / fall back a method.
+		return nil
 	}
 	
 	private static func _candidates(for app: AppInfoPresentable, payload: URL) -> [URL] {
-		guard
-			let identifier = app.identifier,
-			let name = app.name,
-			let version = app.version
-		else {
+		guard let identity = app.bundleIdentity else {
 			return []
 		}
+		let (identifier, version, name) = identity
 		
 		let items = [
 			URLQueryItem(name: "bundleid", value: identifier),

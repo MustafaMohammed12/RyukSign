@@ -39,7 +39,9 @@ extension ServerInstaller {
 	}
 	
 	var iTunesLink: String {
-		_iTunesLink(with: plistEndpoint.absoluteString)
+		_iTunesLink(with: plistEndpoint.absoluteString
+			.addingPercentEncoding(withAllowedCharacters: .alphanumerics)
+			?? plistEndpoint.absoluteString)
 	}
 	
 	var iTunesLinkExternal: String? {
@@ -92,7 +94,7 @@ extension ServerInstaller {
 	var html: String {
 		"""
 		<html style="background-color: black;">
-		<script type="text/javascript">window.location="\(iTunesLinkExternal ?? "")"</script>
+		<script type="text/javascript">window.location="\(iTunesLinkExternal ?? iTunesLink)"</script>
 		</html>
 		"""
 	}
@@ -114,10 +116,10 @@ extension ServerInstaller {
 				],
 			],
 			"metadata": [
-				"bundle-identifier": app.identifier,
-				"bundle-version": app.version,
+				"bundle-identifier": app.bundleIdentity?.identifier ?? app.identifier ?? "",
+				"bundle-version": app.bundleIdentity?.version ?? app.version ?? "",
 				"kind": "software",
-				"title": app.name,
+				"title": app.bundleIdentity?.name ?? app.name ?? "",
 			],
 		],],
 	]}
