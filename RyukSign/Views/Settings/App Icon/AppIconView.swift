@@ -279,6 +279,11 @@ extension AppIconView {
 					linelimit: 0
 				)
 
+				if icon.key == nil {
+					// The new glass primary icon (v6.26) carries
+					// its own NEW mark on the primary row.
+					NewTag(setting: "appIcon.newPrimaryIcon")
+				}
 				if ["WasmAurora", "WasmSunset", "WasmOcean", "WasmRose"].contains(icon.key ?? "") {
 					NewTag(setting: "appIcon.newIcons")
 				}

@@ -90,7 +90,14 @@ enum GlassTransparency {
 	/// system glass, adaptive labels and content behind the
 	/// bar remain visible at every slider position.
 	static func tabBarFrost(_ clarity: Double) -> Double {
-		min(surfaceFrost(clarity) * 0.45, 0.42)
+		// Stronger than the first capped curve: at 0.42
+		// max (and ~0.06 at the default) the bar barely
+		// moved against coloured Home artwork, so the
+		// slider read as dead on the bar even when the
+		// wash was seated correctly (2027-01-01
+		// screenshot). 0.55 at Frosted is still plainly
+		// translucent glass, never the old opaque pill.
+		min(surfaceFrost(clarity) * 0.6, 0.55)
 	}
 
 	/// Continuous page-coloured frost laid under the real
