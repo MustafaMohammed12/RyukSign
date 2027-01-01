@@ -18,7 +18,8 @@ final class ArcadeGamesClassifierTests: XCTestCase {
 		id: String? = nil,
 		subtitle: String? = nil,
 		description: String? = nil,
-		category: String? = nil
+		category: String? = nil,
+		size: Int64? = nil
 	) -> ASRepository.App {
 		ASRepository.App(
 			id: id ?? "com.example.\(name.lowercased().filter { $0.isLetter })",
@@ -29,8 +30,34 @@ final class ArcadeGamesClassifierTests: XCTestCase {
 			downloadURL: URL(string: "https://example.com/app.ipa"),
 			localizedDescription: description,
 			iconURL: URL(string: "https://example.com/icon.png"),
+			size: size,
 			category: category
 		)
+	}
+
+	/// App with a versions array, for current-version
+	/// size tests (Version has no memberwise init).
+	private func versionedApp(
+		_ name: String, appSize: Int64?, versionSize: Int?
+	) throws -> ASRepository.App {
+		var dict: [String: Any] = [
+			"name": name,
+			"bundleIdentifier": "com.example.versioned",
+			"developerName": "Example",
+			"iconURL": "https://example.com/icon.png",
+			"category": "Games",
+			"version": "1.0",
+			"downloadURL": "https://example.com/app.ipa",
+		]
+		if let appSize { dict["size"] = appSize }
+		var version: [String: Any] = [
+			"version": "1.0",
+			"downloadURL": "https://example.com/app.ipa",
+		]
+		if let versionSize { version["size"] = versionSize }
+		dict["versions"] = [version]
+		let data = try JSONSerialization.data(withJSONObject: dict)
+		return try JSONDecoder().decode(ASRepository.App.self, from: data)
 	}
 
 	private func isGame(
@@ -226,6 +253,170 @@ final class ArcadeGamesClassifierTests: XCTestCase {
 		XCTAssertTrue(catalog.apps.isEmpty)
 	}
 
+	// MARK: Every emulator variant vetoed (v6.29)
+
+	func testEveryEmulatorVariantVetoed() {
+		for name in [
+			// The named blockers and their dressing.
+			"PojavLauncher", "PojavLaunch", "Pojav Launcher",
+			"PPSSPP PSP", "PPSSPP Nightly", "PPSSPPEMU",
+			"DolphiniOS", "Dolphin GameCube", "Folium 3DS",
+			"Manic EMU", "Delta GBA", "Delta DS", "Delta JIT",
+			"Delta Lite", "RetroArch Metal", "RetroArchMetal",
+			"UTM HV", "UTMApp", "Provenance TV", "Ignited GBA",
+			"AetherSX2 PS2", "PlayCover Nightly",
+			"Ryujinx Canary", "Yuzu EA",
+			// Generic emulator wording / compounds.
+			"GBA Emulator", "PSP Emulator", "Retro EMU",
+			"GBAEmulator", "DeltaEmulator", "iEmulator",
+			"Gamma PS1", "Eden Switch", "Skyline Switch",
+			// Remaining well-known emulators/frontends.
+			"OpenEmu", "BizHawk", "DuckStation", "DOSBox",
+			"ScummVM", "EmulationStation", "EmuDeck",
+			"Mupen64Plus", "Winlator", "John GBA", "Libretro",
+			"Citron", "Torzu", "Mobox", "ExaGear",
+			"GameNative", "Mednafen", "Flycast", "Redream",
+			"Mesen", "FCEUX", "Project64", "Yabause", "iDOS",
+		] {
+			XCTAssertFalse(
+				isGame(app(name, category: "Games")),
+				"\(name) must never enter Arcade Games")
+			XCTAssertFalse(
+				isGame(app(name), fromGamesSource: true),
+				"\(name) must never enter Arcade Games")
+		}
+		// Bundle-ID spellings give it away under a clean name.
+		for id in [
+			"com.ppsspp.ppssppemu", "org.libretro.retroarch",
+			"com.utmapp.utm", "net.kdt.pojavlaunch",
+			"com.example.deltagba", "org.dolphin-emu.dolphin",
+			"com.rileytestut.delta",
+		] {
+			XCTAssertFalse(
+				isGame(app("Play Everything", id: id, category: "Games")),
+				"bundle \(id) must never enter Arcade Games")
+		}
+		// Generic wording in subtitle/description/category.
+		XCTAssertFalse(isGame(app(
+			"PSP Player", subtitle: "Play PSP games on iOS",
+			category: "Games")))
+		XCTAssertFalse(isGame(app(
+			"Amethyst", subtitle: "Minecraft launcher",
+			category: "Games")))
+		XCTAssertFalse(isGame(app(
+			"Retro Player",
+			description: "Load your ROMs and play classic games.",
+			category: "Games")))
+		XCTAssertFalse(isGame(app(
+			"Retro Player",
+			description: "Import ISO files from Files.",
+			category: "Games")))
+		for category in ["Emulator Games", "Games - Emulators", "Emulation"] {
+			XCTAssertFalse(
+				isGame(app("Star Racer Game", category: category)),
+				"category \(category) must veto")
+		}
+		// Generic emulator words alone do not kill real
+		// games that merely share the word.
+		for name in [
+			"Delta Force", "Dolphin Tale", "Ignited Racing",
+			"Manic Miner", "Gamma Ray", "Skyline Racer",
+			"Eden Falls", "Emu Run",
+		] {
+			XCTAssertTrue(
+				isGame(app(name, category: "Games")),
+				"\(name) is a real game and must stay")
+		}
+	}
+
+	func testCrossSourceEmulatorVariantVeto() {
+		// Clean copy under one dressing, revealing copy
+		// under emulator dressing, different bundles: the
+		// identity name still links them.
+		let catalog = BuiltInSources.gamesCatalog(from: [
+			ASRepository(id: "a", name: "A", apps: [app(
+				"Retro Player", id: "com.example.clean",
+				category: "Games")]),
+			ASRepository(id: "b", name: "B", apps: [app(
+				"Retro Player Emulator", id: "com.example.other",
+				category: "Entertainment")]),
+		])
+		XCTAssertTrue(catalog.apps.isEmpty)
+		// An unrelated real game in the same rebuild stays.
+		let mixed = BuiltInSources.gamesCatalog(from: [
+			ASRepository(id: "a", name: "A", apps: [
+				app("Retro Player", id: "com.example.clean",
+				    category: "Games"),
+				app("Star Racer", id: "com.example.racer",
+				    category: "Games"),
+			]),
+			ASRepository(id: "b", name: "B", apps: [
+				app("Retro Player Emulator", id: "com.example.other",
+				    category: "Entertainment"),
+				app("PojavLauncher", id: "net.kdt.pojavlaunch",
+				    category: "Games"),
+			]),
+		])
+		XCTAssertEqual(mixed.apps.map(\.currentName), ["Star Racer"])
+	}
+
+	// MARK: Broken tiny-size entries excluded
+
+	func testTinyKnownSizeExcludedUnknownStays() throws {
+		let floor = BuiltInSources.gamesMinimumDownloadSize
+		// Bytes / few-KB rows are broken placeholders.
+		for size: Int64 in [1, 512, 4_096, 50_000, floor - 1] {
+			XCTAssertFalse(
+				isGame(app("Star Racer", category: "Games", size: size)),
+				"size \(size) must be excluded as broken")
+		}
+		// At/above the floor, unknown, and 0/negative
+		// placeholder values (sources emit those for
+		// "not given") all stay.
+		for size: Int64? in [floor, 5_000_000, nil, 0, -1] {
+			XCTAssertTrue(
+				isGame(app("Star Racer", category: "Games", size: size)),
+				"size \(String(describing: size)) must stay")
+		}
+		// Current-version size counts too, whichever
+		// field claims the broken tiny size.
+		XCTAssertFalse(isGame(try versionedApp(
+			"Star Racer", appSize: nil, versionSize: 512)))
+		XCTAssertFalse(isGame(try versionedApp(
+			"Star Racer", appSize: 5_000_000, versionSize: 512)))
+		XCTAssertFalse(isGame(try versionedApp(
+			"Star Racer", appSize: 512, versionSize: 5_000_000)))
+		XCTAssertTrue(isGame(try versionedApp(
+			"Star Racer", appSize: nil, versionSize: 5_000_000)))
+		XCTAssertTrue(isGame(try versionedApp(
+			"Star Racer", appSize: nil, versionSize: nil)))
+		XCTAssertTrue(isGame(try versionedApp(
+			"Star Racer", appSize: nil, versionSize: 0)))
+	}
+
+	func testTinyCopyDoesNotVetoSaneCopy() {
+		// Tiny size is per-entry brokenness, not identity:
+		// the same game's sane copy from another source
+		// still enters, the broken copy does not.
+		let catalog = BuiltInSources.gamesCatalog(from: [
+			ASRepository(id: "a", name: "A", apps: [app(
+				"Star Racer", id: "com.example.racer",
+				category: "Games", size: 512)]),
+			ASRepository(id: "b", name: "B", apps: [app(
+				"Star Racer", id: "com.example.racer",
+				category: "Games", size: 5_000_000)]),
+		])
+		XCTAssertEqual(catalog.apps.map(\.currentName), ["Star Racer"])
+		XCTAssertEqual(catalog.apps.first?.size, 5_000_000)
+		// Only the broken copy anywhere: nothing enters.
+		let brokenOnly = BuiltInSources.gamesCatalog(from: [
+			ASRepository(id: "a", name: "A", apps: [app(
+				"Star Racer", id: "com.example.racer",
+				category: "Games", size: 512)]),
+		])
+		XCTAssertTrue(brokenOnly.apps.isEmpty)
+	}
+
 	// MARK: Cached catalog
 
 	func testStaleCacheWithoutEvidenceRefused() {
@@ -258,11 +449,42 @@ final class ArcadeGamesClassifierTests: XCTestCase {
 		  {"name":"Fit Level Up","bundleIdentifier":"com.example.fit",
 		   "iconURL":"https://example.com/i.png","category":"games",
 		   "downloadURL":"https://example.com/c.ipa","version":"1.0",
-		   "wasmOriginalCategory":"Sports","wasmFromGamesSource":true}
+		   "wasmOriginalCategory":"Sports","wasmFromGamesSource":true},
+		  {"name":"PojavLauncher","bundleIdentifier":"net.kdt.pojavlaunch",
+		   "iconURL":"https://example.com/i.png","category":"games",
+		   "downloadURL":"https://example.com/d.ipa","version":"1.0",
+		   "wasmOriginalCategory":"Games","wasmFromGamesSource":true},
+		  {"name":"Broken Bytes","bundleIdentifier":"com.example.broken",
+		   "iconURL":"https://example.com/i.png","category":"games",
+		   "downloadURL":"https://example.com/e.ipa","version":"1.0",
+		   "size":512,
+		   "wasmOriginalCategory":"Games","wasmFromGamesSource":true},
+		  {"name":"Broken Version","bundleIdentifier":"com.example.brokenv",
+		   "iconURL":"https://example.com/i.png","category":"games",
+		   "downloadURL":"https://example.com/f.ipa","version":"1.0",
+		   "versions":[{"version":"1.0","size":512,
+		     "downloadURL":"https://example.com/f.ipa"}],
+		   "wasmOriginalCategory":"Games","wasmFromGamesSource":true},
+		  {"name":"Unknown Size","bundleIdentifier":"com.example.unknown",
+		   "iconURL":"https://example.com/i.png","category":"games",
+		   "downloadURL":"https://example.com/g.ipa","version":"1.0",
+		   "wasmOriginalCategory":"Games","wasmFromGamesSource":false}
 		 ]}
 		"""
 		let catalog = try XCTUnwrap(
 			BuiltInSources.sanitizedCachedGamesCatalog(Data(cached.utf8)))
-		XCTAssertEqual(catalog.apps.map(\.currentName), ["Star Racer"])
+		// Emulators and broken tiny-size rows never paint
+		// from cache; unknown size stays.
+		XCTAssertEqual(
+			catalog.apps.map(\.currentName),
+			["Star Racer", "Unknown Size"])
+		// A cache written by the previous classifier is
+		// refused outright, however clean it looks.
+		let staleVersion = cached.replacingOccurrences(
+			of: "\"wasmArcadeClassifierVersion\":\(version)",
+			with: "\"wasmArcadeClassifierVersion\":\(version - 1)")
+		XCTAssertNil(
+			BuiltInSources.sanitizedCachedGamesCatalog(
+				Data(staleVersion.utf8)))
 	}
 }

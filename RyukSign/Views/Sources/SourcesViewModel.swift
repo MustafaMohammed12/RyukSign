@@ -344,6 +344,12 @@ final class SourcesViewModel: ObservableObject {
 		// at all — foregrounding the app used to rebuild Home
 		// from scratch even when every catalog was still fresh.
 		var needsPublish = false
+		// Any catalog actually landing/changing in this pass.
+		// Arcade Games is a pure function of these catalogs:
+		// rebuilding it (classifying every app in every
+		// source) on a pass where nothing changed was pure
+		// CPU competing with Home/hero on every resume.
+		var catalogChanged = false
 		var lastPublish = Date.distantPast
 		func publishIfNeeded(force: Bool = false) {
 			guard needsPublish else { return }
@@ -418,6 +424,7 @@ final class SourcesViewModel: ObservableObject {
 					if working[source] == nil {
 						working[source] = hit.repo
 						needsPublish = true
+						catalogChanged = true
 						publishIfNeeded()
 					}
 				}
@@ -426,8 +433,34 @@ final class SourcesViewModel: ObservableObject {
 		// A removed source must also leave Home: seeding dropped
 		// it from `working`, so a key-count change is a publish
 		// even when no catalog landed.
-		if working.count != sources.count { needsPublish = true }
+		if working.count != sources.count { needsPublish = true; catalogChanged = true }
 		publishIfNeeded(force: true)
+
+		// Arcade Games early paint: the aggregate used to
+		// rebuild only after EVERY source's network fetch
+		// finished, so a hero fed by the games source sat
+		// empty/stale behind the slowest catalog even
+		// though the cached catalogs already held the
+		// games. When no usable aggregate is published
+		// yet, build it now from the cached catalogs and
+		// publish before the network pass; the final
+		// rebuild below still replaces it with the fresh
+		// one. Skipped when a cached aggregate already
+		// paints, so a normal launch pays nothing extra.
+		var gamesBuiltFromCurrentCatalogs = false
+		if !gamesSources.isEmpty,
+		   gamesSources.allSatisfy({ working[$0]?.apps.isEmpty != false }),
+		   working.values.contains(where: { !$0.apps.isEmpty }) {
+			let repositories = Array(working.values)
+			let catalog = await Task.detached(priority: .utility) {
+				BuiltInSources.gamesCatalog(from: repositories)
+			}.value
+			if !catalog.apps.isEmpty {
+				for source in gamesSources { working[source] = catalog }
+				sources = working
+				gamesBuiltFromCurrentCatalogs = true
+			}
+		}
 
 		do {
 			items = items.filter { item in
@@ -504,6 +537,8 @@ final class SourcesViewModel: ObservableObject {
 					working[source] = repo
 				}
 				needsPublish = true
+				catalogChanged = true
+				gamesBuiltFromCurrentCatalogs = false
 				publishIfNeeded()
 			}
 		}
@@ -512,7 +547,9 @@ final class SourcesViewModel: ObservableObject {
 		// Arcade Games: rebuild the games-only aggregate
 		// from the catalogs that just loaded (in-memory,
 		// off the network path) and publish it with them.
-		if !gamesSources.isEmpty {
+		let previousGames = gamesSources.first.flatMap { working[$0] }
+		if !gamesSources.isEmpty,
+		   (catalogChanged && !gamesBuiltFromCurrentCatalogs) || force || previousGames == nil {
 			let repositories = Array(working.values)
 			let catalog = await Task.detached(priority: .utility) {
 				BuiltInSources.gamesCatalog(from: repositories)
@@ -521,7 +558,7 @@ final class SourcesViewModel: ObservableObject {
 			// `sources` unconditionally re-rendered Home
 			// and restarted its full rebuild on every
 			// fetch/resume, even when nothing changed.
-			let previous = gamesSources.first.flatMap { working[$0] }
+			let previous = previousGames
 			let changed = previous == nil
 				|| previous!.apps.count != catalog.apps.count
 				|| zip(previous!.apps, catalog.apps).contains {

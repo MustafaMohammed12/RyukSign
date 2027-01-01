@@ -53,6 +53,25 @@ final class GeneralUpdatesModel: ObservableObject {
 	/// a complete background refresh replaces it silently.
 	var badgeCount: Int { cachedBadgeCount }
 
+	/// WasmSign itself never counts toward this badge: its
+	/// update is owned by SelfUpdateManager (card + its own
+	/// notification), so counting it here double-counted the
+	/// same update the self-update route already surfaces.
+	private static func _isOwnBundle(_ bundleID: String?) -> Bool {
+		guard let bundleID else { return false }
+		let id = bundleID.lowercased()
+		return id == "ryuk2.anoxclan.com"
+			|| id == Bundle.main.bundleIdentifier?.lowercased()
+	}
+
+	/// Installed-update half of the badge, own bundle excluded.
+	private var _installedUpdateCount: Int {
+		AppUpdateChecker.shared.hasComputed
+			? AppUpdateChecker.shared.updates
+				.filter { !Self._isOwnBundle($0.id) }.count
+			: cachedInstalledCount
+	}
+
 	private func _persistBadge(installed: Int, unseen: Int) {
 		// Equality guards: identical recomputes must not
 		// republish, rewrite defaults, or re-set the icon
@@ -105,7 +124,7 @@ final class GeneralUpdatesModel: ObservableObject {
 		UserDefaults.standard.set(Array(seen.suffix(500)), forKey: Self._seenKey)
 		UserDefaults.standard.set(true, forKey: Self._seededKey)
 		unseenKeys = []
-		_persistBadge(installed: AppUpdateChecker.shared.updateCount, unseen: 0)
+		_persistBadge(installed: _installedUpdateCount, unseen: 0)
 	}
 
 	private struct _Snapshot: Sendable {
@@ -219,7 +238,7 @@ final class GeneralUpdatesModel: ObservableObject {
 			if newVersions.map(\.key) != built.map(\.key) { newVersions = built }
 			_updateUnseen()
 			_persistBadge(
-				installed: AppUpdateChecker.shared.updates.count,
+				installed: _installedUpdateCount,
 				unseen: unseenKeys.count
 			)
 		}
@@ -239,7 +258,10 @@ final class GeneralUpdatesModel: ObservableObject {
 			return
 		}
 		let seen = Set(defaults.stringArray(forKey: Self._seenKey) ?? [])
-		let unseen = keys.subtracting(seen)
+		// Own bundle stays listed, but never unseen/badge-counted.
+		let ownKeys = Set(newVersions
+			.filter { Self._isOwnBundle($0.app.id) }.map(\.key))
+		let unseen = keys.subtracting(seen).subtracting(ownKeys)
 		if unseenKeys != unseen { unseenKeys = unseen }
 	}
 }

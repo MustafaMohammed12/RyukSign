@@ -13,25 +13,36 @@ import AltSourceKit
 
 @MainActor
 enum UpdateNotifications {
-	static let enabledKey = "RyukSign.updateNotifications"
-	static let libraryKey = "RyukSign.updateNotifications.library"
-	static let releasesKey = "RyukSign.updateNotifications.releases"
-	static let gitHubKey = "RyukSign.updateNotifications.github"
-	static let backgroundKey = "RyukSign.updateNotifications.background"
+	nonisolated static let enabledKey = "RyukSign.updateNotifications"
+	nonisolated static let libraryKey = "RyukSign.updateNotifications.library"
+	nonisolated static let releasesKey = "RyukSign.updateNotifications.releases"
+	nonisolated static let gitHubKey = "RyukSign.updateNotifications.github"
+	nonisolated static let backgroundKey = "RyukSign.updateNotifications.background"
 
-	private static let _perSourceKey = "RyukSign.updateNotifications.perSource"
-	private static let _knownReleasesKey = "RyukSign.updateNotifications.knownReleases"
-	private static let _seededKey = "RyukSign.updateNotifications.seeded"
-	private static let _notifiedUpdatesKey = "RyukSign.updateNotifications.notifiedUpdates"
-	private static let _notifiedRevokedKey = "RyukSign.updateNotifications.notifiedRevoked"
-	private static let _lastCheckKey = "RyukSign.updateNotifications.lastCheck"
-	private static let _seededSourcesKey = "RyukSign.updateNotifications.seededSources"
-	private static let _claimedAppVersionsKey = "RyukSign.updateNotifications.claimedAppVersions"
-	private static let _stableBaselineKey = "RyukSign.updateNotifications.stableBaseline"
+	private nonisolated static let _perSourceKey = "RyukSign.updateNotifications.perSource"
+	private nonisolated static let _knownReleasesKey = "RyukSign.updateNotifications.knownReleases"
+	private nonisolated static let _seededKey = "RyukSign.updateNotifications.seeded"
+	private nonisolated static let _notifiedUpdatesKey = "RyukSign.updateNotifications.notifiedUpdates"
+	private nonisolated static let _notifiedRevokedKey = "RyukSign.updateNotifications.notifiedRevoked"
+	private nonisolated static let _lastCheckKey = "RyukSign.updateNotifications.lastCheck"
+	private nonisolated static let _seededSourcesKey = "RyukSign.updateNotifications.seededSources"
+	private nonisolated static let _claimedAppVersionsKey = "RyukSign.updateNotifications.claimedAppVersions"
+	private nonisolated static let _stableBaselineKey = "RyukSign.updateNotifications.stableBaseline"
 	/// Per check at most this many individual alerts; anything beyond
 	/// collapses into ONE summary notification (and is still marked
 	/// seen, so it never re-alerts on the next refresh/relaunch).
-	private static let _maxIndividual = 3
+	private nonisolated static let _maxIndividual = 3
+
+	/// WasmSign itself: its update is owned by SelfUpdateManager
+	/// (card + its own notification, claiming nothing in the
+	/// app-version ledger), so the general library/source paths
+	/// must never post a second banner for it.
+	private static func _isOwnBundle(_ bundleID: String?) -> Bool {
+		guard let bundleID else { return false }
+		let id = bundleID.lowercased()
+		return id == "ryuk2.anoxclan.com"
+			|| id == Bundle.main.bundleIdentifier?.lowercased()
+	}
 
 	private static var _isChecking = false
 
@@ -74,7 +85,7 @@ enum UpdateNotifications {
 
 	/// "v1.2", " 1.2 " and "1.2" are the same release; sources
 	/// disagree on the spelling, so the ledger normalizes it.
-	static func normalizedVersion(_ version: String) -> String {
+	nonisolated static func normalizedVersion(_ version: String) -> String {
 		var v = version.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
 		if v.hasPrefix("v"), v.dropFirst().first?.isNumber == true {
 			v = String(v.dropFirst())
@@ -82,7 +93,7 @@ enum UpdateNotifications {
 		return v
 	}
 
-	private static func _claimKeys(bundleID: String?, version: String, fallbackName: String?) -> [String] {
+	private nonisolated static func _claimKeys(bundleID: String?, version: String, fallbackName: String?) -> [String] {
 		let version = normalizedVersion(version)
 		guard !version.isEmpty else { return [] }
 		var keys: [String] = []
@@ -120,7 +131,7 @@ enum UpdateNotifications {
 	/// The same deterministic identifier on every path, so even if a
 	/// claim ever raced, iOS replaces the delivered notification
 	/// instead of stacking a second banner for the same app version.
-	static func appVersionNotificationID(bundleID: String?, version: String, fallbackName: String? = nil) -> String {
+	nonisolated static func appVersionNotificationID(bundleID: String?, version: String, fallbackName: String? = nil) -> String {
 		let key = _claimKeys(bundleID: bundleID, version: version, fallbackName: fallbackName).first
 			?? "unknown|" + normalizedVersion(version)
 		return "app-update." + key
@@ -161,10 +172,16 @@ enum UpdateNotifications {
 		await check()
 	}
 
-	struct CheckSummary {
+	nonisolated struct CheckSummary: Sendable {
 		let ran: Bool
 		let authorized: Bool
 		let libraryUpdates: Int
+
+		nonisolated init(ran: Bool, authorized: Bool, libraryUpdates: Int) {
+			self.ran = ran
+			self.authorized = authorized
+			self.libraryUpdates = libraryUpdates
+		}
 	}
 
 	/// Manual "Check Now": never silently dropped. If a launch or
@@ -255,6 +272,8 @@ enum UpdateNotifications {
 		let notifiedSet = Set(notified)
 		var fresh: [AppUpdate] = []
 		for update in AppUpdateChecker.shared.updates {
+			// Self-update route owns WasmSign; never duplicate it.
+			guard !_isOwnBundle(update.id) else { continue }
 			let key = update.id.lowercased() + "|" + normalizedVersion(update.best.version)
 			guard !notifiedSet.contains(key) else { continue }
 			fresh.append(update)
@@ -326,6 +345,11 @@ enum UpdateNotifications {
 			let sourceName = source.name ?? repo.name ?? sourceID
 			for app in repo.apps {
 				guard let version = app.currentVersion, !version.isEmpty else { continue }
+				// WasmSign in its own source: SelfUpdateManager
+				// already notified/card-prompted for it; skipping
+				// here stops the second banner. Other apps in the
+				// same source are unaffected.
+				guard !_isOwnBundle(app.id) else { continue }
 				// STABLE identity only: bundle ID, else normalized name.
 				// currentUniqueId embeds the download URL — or a fresh
 				// per-decode UUID for versions[] catalogs — so keying the
@@ -463,9 +487,23 @@ enum UpdateNotifications {
 /// notification, when the app is installed. Title stays
 /// the app name; no main-icon replacement.
 enum NotificationAppIcon {
+	/// UNMutableNotificationContent is not Sendable, so it stays on
+	/// the main actor end to end; only the icon download/decode
+	/// runs off-actor, with Sendable inputs and a file URL out.
+	@MainActor
 	static func decorate(_ content: UNMutableNotificationContent,
 						 appName: String, bundleID: String?,
 						 iconURL: URL?) async -> UNNotificationContent {
+		if let file = await _iconFile(bundleID: bundleID, iconURL: iconURL),
+		   let attachment = try? UNNotificationAttachment(
+			identifier: "app-icon", url: file) {
+			content.attachments = [attachment]
+		}
+		return content
+	}
+
+	private nonisolated static func _iconFile(bundleID: String?,
+											  iconURL: URL?) async -> URL? {
 		guard let bundleID, !bundleID.isEmpty,
 			  AppOpener.isInstalled(bundleID),
 			  let iconURL,
@@ -475,18 +513,13 @@ enum NotificationAppIcon {
 			  // bytes, and JPEG data in a .png file made
 			  // UNNotificationAttachment reject/blank it.
 			  let png = image.pngData()
-		else { return content }
+		else { return nil }
 		// Unique per notification: a shared path let a
 		// second alert overwrite the first's thumbnail
 		// before iOS copied it.
 		let file = FileManager.default.temporaryDirectory
 			.appendingPathComponent("notif-icon-\(UUID().uuidString).png")
-		let pngData = png
-		if (try? pngData.write(to: file)) != nil,
-		   let attachment = try? UNNotificationAttachment(
-			identifier: "app-icon", url: file) {
-			content.attachments = [attachment]
-		}
-		return content
+		guard (try? png.write(to: file)) != nil else { return nil }
+		return file
 	}
 }
