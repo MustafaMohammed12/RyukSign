@@ -1164,7 +1164,7 @@ extension SigningHandler {
 			app.appendingPathComponent($0)
 		}
 		
-		await files += try _locateCodeSignatureDirectories(for: app)
+		files += try await _locateCodeSignatureDirectories(for: app)
 		
 		for file in files {
 			try _fileManager.removeFileIfNeeded(at: file)
