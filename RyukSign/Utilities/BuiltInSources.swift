@@ -72,7 +72,46 @@ enum BuiltInSources {
 	/// aggregates written by an older classifier are then
 	/// refused at paint time instead of showing non-games
 	/// until the rebuild lands.
-	static let gamesClassifierVersion = 3
+	/// v4: every known/generic emulator variant vetoed
+	/// (PojavLauncher, PPSSPP/Dolphin/Delta/Folium/Manic/
+	/// RetroArch/UTM/Provenance/Ignited/AetherSX2/
+	/// PlayCover/Ryujinx/Yuzu dressing, console-paired
+	/// generic names, identity-name cross-source veto)
+	/// and broken entries with an implausibly tiny known
+	/// download size excluded.
+	static let gamesClassifierVersion = 4
+
+	/// Smallest download size a real game entry may
+	/// claim. 100 KiB is deliberately conservative: even
+	/// a minimal signed iOS game IPA (executable, icon,
+	/// plist, assets) is several times larger, so a known
+	/// size below this — the "512 bytes" / few-KB rows
+	/// some sources publish — is a broken placeholder,
+	/// not a game. Unknown size (nil, or 0/negative
+	/// placeholder values sources emit for "not given")
+	/// stays: only a known positive tiny size excludes.
+	static let gamesMinimumDownloadSize: Int64 = 100 * 1024
+
+	/// Per-entry broken-listing test: either size field
+	/// (app-level or current version) claiming a known
+	/// positive size under the floor marks this copy
+	/// broken, whichever field the UI would show. This
+	/// is NOT an identity veto — another source's copy
+	/// of the same game with sane sizes still enters.
+	private static func _hasImplausiblyTinyDownloadSize(
+		_ app: ASRepository.App
+	) -> Bool {
+		if let size = app.size, size > 0,
+		   size < gamesMinimumDownloadSize {
+			return true
+		}
+		if let size = app.currentAppVersion?.size, size > 0,
+		   UInt64(size) < UInt64(gamesMinimumDownloadSize) {
+			return true
+		}
+		return false
+	}
+
 	private static let _gamesSeededKey = "wasm.builtin.arcade-games.seeded.v1"
 
 	static func isGames(_ url: URL) -> Bool {
@@ -107,7 +146,7 @@ enum BuiltInSources {
 		}
 	}
 
-	private struct _GamesEntry {
+	private struct _GamesEntry: Sendable {
 		var app: ASRepository.App
 		var fromGamesSource: Bool
 	}
@@ -123,83 +162,178 @@ enum BuiltInSources {
 	/// catalog (never nil) when no games qualify yet, so the
 	/// source still opens and fills in as sources load.
 	static func gamesCatalog(from repositories: [ASRepository]) -> ASRepository {
+		// Candidate-first, veto-second (same verdicts, far
+		// less work): the hard identity veto tokenizes the
+		// name/headline and phrase-scans the full
+		// description, and it used to run over EVERY app in
+		// EVERY source on every rebuild — that scan was the
+		// Arcade aggregate's cost, paid again on each fetch
+		// before the hero could show a game. A veto only
+		// matters for an identity that could otherwise
+		// enter, so collect the category/headline
+		// candidates first, then run the veto only over
+		// copies sharing a candidate's bundle or name.
+		// One bounded memo cache serves the whole rebuild
+		// (category verdicts, normalized/identity names,
+		// bundle IDs, veto verdicts for duplicated copies)
+		// and is freed with it — no stale cross-rebuild
+		// state, no unbounded growth.
+		let cache = _GamesClassifierCache()
+		struct Candidate {
+			let app: ASRepository.App
+			let fromGamesSource: Bool
+			let key: String
+			let bundleID: String?
+			let normalizedName: String
+			let identityName: String
+		}
+		var candidates: [Candidate] = []
+		var candidateBundleIDs: Set<String> = []
+		var candidateNames: Set<String> = []
+		var candidateIdentityNames: Set<String> = []
+		for repo in repositories where repo.id != gamesIdentifier {
+			let fromGamesSource = _isGamesSource(repo, cache: cache)
+			for app in repo.apps {
+				// Cheap prefilters first: no icon/download
+				// or a broken tiny size never reaches the
+				// category/headline classifier at all.
+				guard app.iconURL != nil,
+					  app.currentDownloadUrl != nil,
+					  !_hasImplausiblyTinyDownloadSize(app),
+					  _isRealGame(app, fromGamesSource: fromGamesSource,
+					              skipIdentityVeto: true, cache: cache)
+				else { continue }
+				let bundleID = _lowercasedBundleID(app.id, cache: cache)
+				let normalizedName = _normalizedName(
+					app.currentName, cache: cache)
+				let identityName = _identityName(
+					app.currentName, cache: cache)
+				candidates.append(Candidate(
+					app: app, fromGamesSource: fromGamesSource,
+					key: (bundleID ?? "name:") + "|" + normalizedName,
+					bundleID: bundleID,
+					normalizedName: normalizedName,
+					identityName: identityName))
+				if let bundleID, !bundleID.isEmpty {
+					candidateBundleIDs.insert(bundleID)
+				}
+				candidateNames.insert(normalizedName)
+				candidateIdentityNames.insert(identityName)
+			}
+		}
 		// Cross-source identity veto: if ANY copy of the
-		// same bundle or same exact name reveals itself as an emulator/
-		// tool/store (name, bundle ID, headline or
-		// description), no cleaner-filed copy of it may
+		// same bundle, same exact name, or same identity
+		// name (dressing stripped: "Retro Player" vs
+		// "Retro Player Emulator") reveals itself as an
+		// emulator/tool/store (name, bundle ID, headline
+		// or description), no cleaner-filed copy of it may
 		// enter under a Games category elsewhere.
 		var vetoedBundleIDs: Set<String> = []
 		var vetoedNames: Set<String> = []
-		for repo in repositories where repo.id != gamesIdentifier {
-			for app in repo.apps where _hasHardIdentityVeto(app) {
-				if let id = app.id?.lowercased(), !id.isEmpty {
-					vetoedBundleIDs.insert(id)
+		var vetoedIdentityNames: Set<String> = []
+		if !candidates.isEmpty {
+			for repo in repositories where repo.id != gamesIdentifier {
+				for app in repo.apps {
+					let bundleID = _lowercasedBundleID(app.id, cache: cache)
+					let bundleMatches = bundleID.map {
+						candidateBundleIDs.contains($0)
+					} ?? false
+					let normalizedName = _normalizedName(
+						app.currentName, cache: cache)
+					let nameMatches = candidateNames.contains(normalizedName)
+					// Memoized per unique name: duplicated
+					// copies across sources tokenize once.
+					let identityName = _identityName(
+						app.currentName, cache: cache)
+					guard bundleMatches || nameMatches
+						|| candidateIdentityNames.contains(identityName)
+					else { continue }
+					// Already vetoed under every key this
+					// copy could add: skip the description
+					// scan entirely.
+					let bundleVetoed = bundleID.map {
+						vetoedBundleIDs.contains($0)
+					} ?? true
+					if bundleVetoed,
+					   vetoedNames.contains(normalizedName),
+					   vetoedIdentityNames.contains(identityName) {
+						continue
+					}
+					guard _hasHardIdentityVeto(app, cache: cache)
+					else { continue }
+					if let bundleID, !bundleID.isEmpty {
+						vetoedBundleIDs.insert(bundleID)
+					}
+					vetoedNames.insert(normalizedName)
+					vetoedIdentityNames.insert(identityName)
 				}
-				vetoedNames.insert(_normalizedName(app.currentName))
 			}
 		}
 		var best: [String: _GamesEntry] = [:]
-		for repo in repositories where repo.id != gamesIdentifier {
-			let fromGamesSource = _isGamesSource(repo)
-			for app in repo.apps {
-				let key = _gamesKey(app)
-				guard !(app.id.map { vetoedBundleIDs.contains($0.lowercased()) } ?? false),
-					  !vetoedNames.contains(_normalizedName(app.currentName)),
-					  app.iconURL != nil,
-					  app.currentDownloadUrl != nil,
-					  // Identity veto already settled by
-					  // the cross-source pre-pass above.
-					  _isRealGame(app, fromGamesSource: fromGamesSource,
-					              skipIdentityVeto: true)
-				else { continue }
-				if let existing = best[key] {
-					// Newest copy wins for version/download, but
-					// artwork merges across copies: the newest
-					// listing often ships no banner/screenshots
-					// while another source's copy has the game's
-					// real picture — losing it left the hero on
-					// a bare icon/letter.
-					var winner = _isNewerCopy(app, than: existing.app)
-						? app : existing.app
-					let donor = _isNewerCopy(app, than: existing.app)
-						? existing.app : app
-					if winner.bannerURL == nil { winner.bannerURL = donor.bannerURL }
-					// Union, not winner-or-donor: a winner
-					// whose only "screenshots" are its icon
-					// (or dead URLs) used to discard the
-					// donor copy's real artwork entirely,
-					// leaving the Arcade hero/poster with
-					// nothing to show. Winner's shots lead,
-					// donor's follow, deduped, capped.
-					var shots = winner.currentScreenshotURLs
-					for shot in donor.currentScreenshotURLs
-					where !shots.contains(shot) {
-						shots.append(shot)
-						if shots.count >= 8 { break }
-					}
-					if shots != winner.currentScreenshotURLs {
-						winner.screenshotURLs = shots
-						winner.screenshots = nil
-					}
-					if winner.tintColor == nil { winner.tintColor = donor.tintColor }
-					best[key] = _GamesEntry(
-						app: winner,
-						fromGamesSource: existing.fromGamesSource || fromGamesSource)
-				} else {
-					best[key] = _GamesEntry(app: app, fromGamesSource: fromGamesSource)
+		for candidate in candidates {
+			let app = candidate.app
+			let fromGamesSource = candidate.fromGamesSource
+			let key = candidate.key
+			guard !(candidate.bundleID.map {
+				vetoedBundleIDs.contains($0)
+			} ?? false),
+				  !vetoedNames.contains(candidate.normalizedName),
+				  !vetoedIdentityNames.contains(candidate.identityName)
+			else { continue }
+			if let existing = best[key] {
+				// Newest copy wins for version/download, but
+				// artwork merges across copies: the newest
+				// listing often ships no banner/screenshots
+				// while another source's copy has the game's
+				// real picture — losing it left the hero on
+				// a bare icon/letter. Version comparison and
+				// screenshot lists are computed once, not
+				// per branch/comparison as before.
+				let candidateIsNewer = _isNewerCopy(app, than: existing.app)
+				var winner = candidateIsNewer ? app : existing.app
+				let donor = candidateIsNewer ? existing.app : app
+				if winner.bannerURL == nil { winner.bannerURL = donor.bannerURL }
+				// Union, not winner-or-donor: a winner
+				// whose only "screenshots" are its icon
+				// (or dead URLs) used to discard the
+				// donor copy's real artwork entirely,
+				// leaving the Arcade hero/poster with
+				// nothing to show. Winner's shots lead,
+				// donor's follow, deduped, capped.
+				let winnerShots = winner.currentScreenshotURLs
+				var shots = winnerShots
+				for shot in donor.currentScreenshotURLs
+				where !shots.contains(shot) {
+					shots.append(shot)
+					if shots.count >= 8 { break }
 				}
+				if shots != winnerShots {
+					winner.screenshotURLs = shots
+					winner.screenshots = nil
+				}
+				if winner.tintColor == nil { winner.tintColor = donor.tintColor }
+				best[key] = _GamesEntry(
+					app: winner,
+					fromGamesSource: existing.fromGamesSource || fromGamesSource)
+			} else {
+				best[key] = _GamesEntry(app: app, fromGamesSource: fromGamesSource)
 			}
+
 		}
-		var entries = Array(best.values)
 		// Newest first, name tiebreak: deterministic order
-		// regardless of source load order. Cap keeps the
-		// catalog light even with huge game sources.
-		entries.sort {
-			let a = $0.app.currentDate?.date ?? .distantPast
-			let b = $1.app.currentDate?.date ?? .distantPast
-			if a != b { return a > b }
-			return $0.app.currentName.lowercased() < $1.app.currentName.lowercased()
-		}
+		// regardless of source load order. Date/name keys
+		// computed once per entry — the comparator used to
+		// re-lowercase both names on every comparison. Cap
+		// keeps the catalog light even with huge sources.
+		var entries = best.values
+			.map { (entry: $0,
+					date: $0.app.currentDate?.date ?? .distantPast,
+					name: $0.app.currentName.lowercased()) }
+			.sorted {
+				if $0.date != $1.date { return $0.date > $1.date }
+				return $0.name < $1.name
+			}
+			.map(\.entry)
 		if entries.count > 2000 { entries = Array(entries.prefix(2000)) }
 		// File every entry under Games in this source,
 		// whatever genre its home source used. The cache
@@ -221,9 +355,15 @@ enum BuiltInSources {
 		)
 		// Store even when empty: skipping the write left
 		// the previous games painting from cache after
-		// their sources were removed.
-		if let data = _gamesCatalogData(entries) {
-			Task.detached(priority: .utility) {
+		// their sources were removed. Serialization moves
+		// off the rebuild's critical path too: building
+		// the cache JSON for up to 2000 entries used to
+		// block the hero publish, while only the store
+		// was detached. The in-memory catalog above is
+		// authoritative either way.
+		let cachedEntries = entries
+		Task.detached(priority: .utility) {
+			if let data = _gamesCatalogData(cachedEntries) {
 				SourceCache.store(data, for: gamesSourceURL)
 			}
 		}
@@ -256,28 +396,54 @@ enum BuiltInSources {
 		guard let decoded = try? JSONDecoder().decode(ASRepository.self, from: data),
 			  decoded.apps.count == rawApps.count
 		else { return nil }
+		// One bounded memo cache for the whole re-filter,
+		// and each app's keys computed once: this used to
+		// re-normalize every name three times and run the
+		// identity veto twice per entry (once here, once
+		// inside isRealGame) before the cache could paint.
+		let cache = _GamesClassifierCache()
 		var vetoedBundleIDs: Set<String> = []
 		var vetoedNames: Set<String> = []
-		for app in decoded.apps where _hasHardIdentityVeto(app) {
-			if let id = app.id?.lowercased(), !id.isEmpty {
-				vetoedBundleIDs.insert(id)
+		var vetoedIdentityNames: Set<String> = []
+		var keys: [(bundleID: String?, normalizedName: String,
+		            identityName: String)] = []
+		keys.reserveCapacity(decoded.apps.count)
+		for app in decoded.apps {
+			let bundleID = _lowercasedBundleID(app.id, cache: cache)
+			let normalizedName = _normalizedName(app.currentName, cache: cache)
+			let identityName = _identityName(app.currentName, cache: cache)
+			keys.append((bundleID, normalizedName, identityName))
+			guard _hasHardIdentityVeto(app, cache: cache) else { continue }
+			if let bundleID, !bundleID.isEmpty {
+				vetoedBundleIDs.insert(bundleID)
 			}
-			vetoedNames.insert(_normalizedName(app.currentName))
+			vetoedNames.insert(normalizedName)
+			vetoedIdentityNames.insert(identityName)
 		}
 		var seen: Set<String> = []
 		var games: [ASRepository.App] = []
-		for (app, raw) in zip(decoded.apps, rawApps) {
+		for (index, pair) in zip(decoded.apps, rawApps).enumerated() {
+			let (app, raw) = pair
+			let key = keys[index]
 			guard let fromGamesSource = raw["wasmFromGamesSource"] as? Bool,
 				  raw.keys.contains("wasmOriginalCategory")
 			else { continue }
 			var evidence = app
 			evidence.category = raw["wasmOriginalCategory"] as? String
+			// Identity veto already applied above via the
+			// vetoed key sets (evidence differs only in
+			// category), so skip its second scan; the
+			// tiny-size and category/headline rules still run.
 			guard app.iconURL != nil, app.currentDownloadUrl != nil,
-				  !(app.id.map { vetoedBundleIDs.contains($0.lowercased()) } ?? false),
-				  !vetoedNames.contains(_normalizedName(app.currentName)),
-				  isRealGame(evidence, fromGamesSource: fromGamesSource)
+				  !(key.bundleID.map { vetoedBundleIDs.contains($0) } ?? false),
+				  !vetoedNames.contains(key.normalizedName),
+				  !vetoedIdentityNames.contains(key.identityName),
+				  _isRealGame(evidence, fromGamesSource: fromGamesSource,
+				              skipIdentityVeto: true, cache: cache)
 			else { continue }
-			guard seen.insert(_gamesKey(app)).inserted else { continue }
+			let gamesKey = (key.bundleID ?? "name:")
+				+ "|" + key.normalizedName
+			guard seen.insert(gamesKey).inserted else { continue }
 			var copy = app
 			copy.category = "games"
 			games.append(copy)
@@ -333,9 +499,12 @@ enum BuiltInSources {
 				dict["size"] = size
 			}
 			if let banner = app.bannerURL { dict["bannerURL"] = banner.absoluteString }
-			let shots = app.currentScreenshotURLs
+			// First six unique shots only: building the
+			// full de-duplicated list per entry just to
+			// prefix it was pure churn at catalog scale.
+			let shots = _firstScreenshotURLs(app, limit: 6)
 			if !shots.isEmpty {
-				dict["screenshotURLs"] = Array(shots.prefix(6)).map(\.absoluteString)
+				dict["screenshotURLs"] = shots.map(\.absoluteString)
 			}
 			if let versions = app.versions, !versions.isEmpty {
 				dict["versions"] = versions.compactMap { version -> [String: Any]? in
@@ -376,6 +545,117 @@ enum BuiltInSources {
 			.map(String.init)
 	}
 
+	/// Bounded memo cache for one aggregate rebuild (or
+	/// one cached-catalog re-filter). Catalogs repeat the
+	/// same categories, names, bundle IDs and whole app
+	/// copies across sources; without this, every repeat
+	/// re-tokenized names/headlines and re-scanned full
+	/// descriptions. Caps stop insertion (lookups keep
+	/// working) so a huge catalog cannot grow it without
+	/// bound, and it dies with the rebuild — verdicts can
+	/// never go stale across fetches.
+	private final class _GamesClassifierCache {
+		var categoryVerdicts: [String: _CategoryVerdict] = [:]
+		var normalizedNames: [String: String] = [:]
+		var identityNames: [String: String] = [:]
+		var bundleIDs: [String: String] = [:]
+		var vetoVerdicts: [_VetoKey: Bool] = [:]
+	}
+
+	/// Everything the identity veto reads, so duplicated
+	/// copies of the same listing share one verdict.
+	private struct _VetoKey: Hashable {
+		let name: String
+		let id: String?
+		let developer: String?
+		let subtitle: String?
+		let localizedDescription: String?
+		let description: String?
+		let versionDescription: String?
+		let versionLocalizedDescription: String?
+	}
+
+	private static func _lowercasedBundleID(
+		_ id: String?, cache: _GamesClassifierCache?
+	) -> String? {
+		guard let id else { return nil }
+		if let cached = cache?.bundleIDs[id] { return cached }
+		let lowered = id.lowercased()
+		if let cache, cache.bundleIDs.count < 8192 {
+			cache.bundleIDs[id] = lowered
+		}
+		return lowered
+	}
+
+	private static func _normalizedName(
+		_ name: String, cache: _GamesClassifierCache?
+	) -> String {
+		if let cached = cache?.normalizedNames[name] { return cached }
+		let normalized = _normalizedName(name)
+		if let cache, cache.normalizedNames.count < 8192 {
+			cache.normalizedNames[name] = normalized
+		}
+		return normalized
+	}
+
+	/// Dressing-stripped identity name for cross-source
+	/// matching: "Retro Player Emulator", "Retro Player
+	/// Pro" and "New Retro Player" are the same identity
+	/// as "Retro Player", so a revealing copy under any
+	/// dressing vetoes the clean copy. Whole trailing/
+	/// leading dressing tokens only — "Delta Force"
+	/// keeps both words and never collapses to "delta".
+	private static let _identityDressingTokens: Set<String> = [
+		"emulator", "emulators", "emulation", "emu",
+		"frontend", "launcher", "app", "ios", "plus",
+		"pro", "lite", "gold", "beta", "hd", "tv",
+		"edition", "official", "mobile", "premium",
+		"unlocked", "free", "new", "best", "latest",
+		"updated", "download",
+	]
+	private static func _identityName(
+		_ name: String, cache: _GamesClassifierCache?
+	) -> String {
+		if let cached = cache?.identityNames[name] { return cached }
+		var parts = _tokens(name).filter { $0 != "the" }
+		while parts.count > 1, let first = parts.first,
+		      _identityDressingTokens.contains(first) {
+			parts.removeFirst()
+		}
+		while parts.count > 1, let last = parts.last,
+		      _identityDressingTokens.contains(last)
+				|| last.allSatisfy(\.isNumber) {
+			parts.removeLast()
+		}
+		let identity = parts.isEmpty
+			? _normalizedName(name, cache: cache)
+			: parts.joined()
+		if let cache, cache.identityNames.count < 8192 {
+			cache.identityNames[name] = identity
+		}
+		return identity
+	}
+
+	/// First `limit` unique screenshot URLs in display
+	/// order, stopping early instead of de-duplicating
+	/// the whole list (same result as prefixing
+	/// currentScreenshotURLs).
+	private static func _firstScreenshotURLs(
+		_ app: ASRepository.App, limit: Int
+	) -> [URL] {
+		var seen: Set<String> = []
+		var result: [URL] = []
+		for url in (app.screenshotURLs ?? [])
+			+ (app.screenshots?.iPhone ?? [])
+			+ (app.screenshots?.iPad ?? []) {
+			if seen.insert(url.absoluteString).inserted {
+				result.append(url)
+				if result.count >= limit { break }
+			}
+		}
+		return result
+	}
+
 	/// Name/bundle cores with variant dressing stripped,
 	/// every stage kept: "Feather Pro", "ESign++",
 	/// "AltStore PAL" (stages altstorepal -> altstore ->
@@ -384,27 +664,52 @@ enum BuiltInSources {
 	/// "PPSSPP Gold" and "FeatherSign" all reduce to the
 	/// vetoed tool at some stage, while a real game like
 	/// "Delta Force" (deltaforce) never does.
+	// Dressing tables are static: rebuilding them per
+	// name/bundle-component/developer check was pure
+	// allocation churn. Suffix order is load-bearing
+	// (first match strips); new dressings append after
+	// the originals. Prefixes strip longest-first:
+	// iterating a Set could strip "emu" from
+	// "emulatordelta" and miss the vetoed "delta".
+	private static let _coreSuffixes: [String] = [
+		"emulator", "emulators", "emulation", "sideloading",
+		"signing", "signer", "premium", "unlocked",
+		"official", "mobile", "plus", "pro", "lite",
+		"gold", "vip", "beta", "pal", "app", "ios",
+		"emu", "os", "se", "sign", "store", "edition",
+		"hd", "max", "ultra", "project", "team", "llc",
+		"inc", "virtual", "machine", "machines",
+		// Emulator build/platform/console dressing:
+		// "RetroArchMetal", "PlayCoverNightly",
+		// "RyujinxCanary", "UTMHV", "DeltaGBA",
+		// "Folium3DS", "DolphinGameCube" all reduce to
+		// the vetoed emulator at some stage.
+		"metal", "vulkan", "opengl", "nightly", "canary",
+		"alpha", "dev", "stable", "unofficial", "fork",
+		"tvos", "tv", "macos", "mac", "windows", "win",
+		"android", "mmjr", "mmj", "hv", "jit", "ea", "rc",
+		"gba", "gbc", "nds", "dsi", "3ds", "n64", "snes",
+		"nes", "gamecube", "wii", "switch", "psp", "ps1",
+		"ps2", "psx", "playstation", "xbox", "genesis",
+		"dreamcast", "saturn",
+	]
+	private static let _coreSuffixSet: Set<String> = Set(_coreSuffixes)
+	private static let _corePrefixes: [String] = [
+		"emulator", "download", "official", "updated",
+		"latest", "best", "free", "emu", "new",
+	]
+	private static let _corePrefixSet: Set<String> = Set(_corePrefixes)
+
 	private static func _coreCandidates(_ tokens: [String]) -> [String] {
 		var candidates = [tokens.joined()]
 		var parts = tokens.filter { $0 != "the" }
-		let suffixes = [
-			"emulator", "emulators", "emulation", "sideloading",
-			"signing", "signer", "premium", "unlocked",
-			"official", "mobile", "plus", "pro", "lite",
-			"gold", "vip", "beta", "pal", "app", "ios",
-			"emu", "os", "se", "sign", "store", "edition",
-			"hd", "max", "ultra", "project", "team", "llc",
-			"inc", "virtual", "machine", "machines",
-		]
-		let prefixes: Set<String> = [
-			"new", "best", "free", "latest", "updated",
-			"official", "emulator", "emu", "download",
-		]
-		while let first = parts.first, prefixes.contains(first),
+		let suffixes = _coreSuffixes
+		let prefixes = _corePrefixes
+		while let first = parts.first, _corePrefixSet.contains(first),
 			  parts.count > 1 {
 			parts.removeFirst()
 		}
-		while let last = parts.last, suffixes.contains(last), parts.count > 1 {
+		while let last = parts.last, _coreSuffixSet.contains(last), parts.count > 1 {
 			parts.removeLast()
 		}
 		var core = parts.joined()
@@ -436,30 +741,110 @@ enum BuiltInSources {
 		return candidates
 	}
 
-	private static func _isGamesSource(_ repo: ASRepository) -> Bool {
-		let text = [repo.name, repo.id, repo.subtitle, repo.description].compactMap { $0 }
-			.joined(separator: " ")
-		let words = Set(_tokens(text))
+	private static let _mixedSourceWords: Set<String> = [
+		"app", "apps", "tool", "tools", "emulator",
+		"emulators", "tweak", "tweaks", "utility",
+		"utilities", "signing", "sideload",
+	]
+	private static let _gamesSourceWords: Set<String> = [
+		"game", "games", "gaming", "gamez", "gamehub", "gameshub",
+	]
+	private static let _categoryModifiers: Set<String> = [
+		"game", "games", "video", "modded", "hacked",
+		"switch", "port", "ports", "ios", "mobile",
+		"premium", "unlocked", "free", "offline",
+		"online", "multiplayer", "and",
+	]
+	// Unambiguous App Store game genres (role+playing
+	// only together, handled in _categoryVerdict).
+	private static let _categoryGenres: Set<String> = [
+		"arcade", "puzzle", "racing", "rpg", "strategy",
+		"trivia", "casino", "dice", "simulation",
+	]
+	// Also plain app categories: never enough alone.
+	private static let _categoryAmbiguous: Set<String> = [
+		"action", "adventure", "board", "card", "family",
+		"music", "sports", "word",
+	]
+	private static let _descriptionVetoTokens: Set<String> = [
+		"emulator", "emulators", "emulation", "emulate",
+		"emulates", "emulating", "emulated", "libretro",
+		"sideloading", "sideloader", "jailbreak",
+		"jailbroken", "injector",
+	]
+	private static let _strongHeadlineTokens: Set<String> = [
+		"game", "games", "gameplay", "rpg", "arcade",
+		"shooter", "platformer", "roguelike",
+	]
+
+	/// Word flags over a source's name/id/subtitle/
+	/// description, scanned token by token with early
+	/// exit: a mixed word anywhere settles it (the old
+	/// code tokenized the full description into a Set
+	/// on every rebuild, then counted every category).
+	/// Token boundaries match _tokens exactly.
+	private static func _sourceWordFlags(
+		_ repo: ASRepository
+	) -> (mixed: Bool, nameSaysGames: Bool) {
+		var nameSaysGames = false
+		for field in [repo.name, repo.id, repo.subtitle, repo.description] {
+			guard let field else { continue }
+			var token = ""
+			func flush() -> Bool {
+				guard !token.isEmpty else { return false }
+				let word = token.lowercased()
+				token = ""
+				if _mixedSourceWords.contains(word) { return true }
+				if _gamesSourceWords.contains(word) {
+					nameSaysGames = true
+				}
+				return false
+			}
+			for character in field {
+				if character.isLetter || character.isNumber {
+					token.append(character)
+				} else if flush() {
+					return (true, nameSaysGames)
+				}
+			}
+			if flush() { return (true, nameSaysGames) }
+		}
+		return (false, nameSaysGames)
+	}
+
+	private static func _isGamesSource(
+		_ repo: ASRepository, cache: _GamesClassifierCache?
+	) -> Bool {
 		// A "games" source that also advertises apps/tools/
 		// emulators/tweaks is a mixed store, not a games
 		// source: its uncategorized entries get no trust.
-		let mixed = !words.isDisjoint(with: [
-			"app", "apps", "tool", "tools", "emulator",
-			"emulators", "tweak", "tweaks", "utility",
-			"utilities", "signing", "sideload",
-		])
-		if mixed { return false }
-		let nameSaysGames = !words.isDisjoint(with: [
-			"game", "games", "gaming", "gamez", "gamehub", "gameshub",
-		])
-		guard repo.apps.count >= 4 else { return nameSaysGames }
+		let flags = _sourceWordFlags(repo)
+		if flags.mixed { return false }
+		let nameSaysGames = flags.nameSaysGames
+		let total = repo.apps.count
+		guard total >= 4 else { return nameSaysGames }
 		var filed = 0
 		var nonGameFiled = 0
-		for app in repo.apps {
-			switch _categoryVerdict(app.category) {
+		for (index, app) in repo.apps.enumerated() {
+			switch _categoryVerdict(app.category, cache: cache) {
 			case .explicitGame: filed += 1
 			case .nonGame: nonGameFiled += 1
 			case .ambiguous, .uncategorized: break
+			}
+			// Early exits once the verdict is mathematically
+			// settled; category verdicts are memoized, so
+			// the candidate pass reuses this counting work.
+			if filed * 2 > total { return true }
+			let remaining = total - index - 1
+			if (filed + remaining) * 2 <= total {
+				// Strict majority is unreachable. Name
+				// trust then hinges only on non-game
+				// filing staying at or under half.
+				if !nameSaysGames { return false }
+				if nonGameFiled * 2 > total { return false }
+				if (nonGameFiled + remaining) * 2 <= total {
+					return true
+				}
 			}
 		}
 		// Strict majority filed as explicit games/genres.
@@ -467,10 +852,10 @@ enum BuiltInSources {
 		// categories — or any category merely containing
 		// "game" like "Games & Apps" made mixed sources
 		// into "games sources" and admitted their apps.)
-		if filed * 2 > repo.apps.count { return true }
+		if filed * 2 > total { return true }
 		// Name alone is trusted only when the catalog does
 		// not contradict it with mostly non-game filing.
-		return nameSaysGames && nonGameFiled * 2 <= repo.apps.count
+		return nameSaysGames && nonGameFiled * 2 <= total
 	}
 
 	private enum _CategoryVerdict {
@@ -483,26 +868,29 @@ enum BuiltInSources {
 	/// filing non-game/mixed/unknown — "Games & Apps",
 	/// "Games/Utilities", "Entertainment", "Photo & Video"
 	/// all veto, however the source spells them.
-	private static func _categoryVerdict(_ category: String?) -> _CategoryVerdict {
-		let tokens = _tokens(category ?? "")
+	private static func _categoryVerdict(
+		_ category: String?, cache: _GamesClassifierCache? = nil
+	) -> _CategoryVerdict {
+		let key = category ?? ""
+		if let cached = cache?.categoryVerdicts[key] { return cached }
+		let verdict = _categoryVerdictUncached(key)
+		if let cache, cache.categoryVerdicts.count < 512 {
+			cache.categoryVerdicts[key] = verdict
+		}
+		return verdict
+	}
+
+	private static func _categoryVerdictUncached(
+		_ category: String
+	) -> _CategoryVerdict {
+		let tokens = _tokens(category)
 		if tokens.isEmpty { return .uncategorized }
-		let modifiers: Set<String> = [
-			"game", "games", "video", "modded", "hacked",
-			"switch", "port", "ports", "ios", "mobile",
-			"premium", "unlocked", "free", "offline",
-			"online", "multiplayer", "and",
-		]
-		// Unambiguous App Store game genres (role+playing
-		// only together, handled below).
-		let genres: Set<String> = [
-			"arcade", "puzzle", "racing", "rpg", "strategy",
-			"trivia", "casino", "dice", "simulation",
-		]
-		// Also plain app categories: never enough alone.
-		let ambiguous: Set<String> = [
-			"action", "adventure", "board", "card", "family",
-			"music", "sports", "word",
-		]
+		// Static sets: this verdict runs per app per
+		// rebuild, and rebuilding three Sets per call was
+		// pure allocation churn in the aggregate build.
+		let modifiers = _categoryModifiers
+		let genres = _categoryGenres
+		let ambiguous = _categoryAmbiguous
 		var hasGenre = false
 		var hasAmbiguous = false
 		var index = 0
@@ -550,18 +938,35 @@ enum BuiltInSources {
 		"ashell", "parallels", "vmware", "virtualbox",
 		"qemu", "bochs", "crossover",
 		// Emulators / frontends / compatibility layers.
-		"dolphin", "ppsspp", "delta", "provenance",
-		"retroarch", "folium", "manicemu", "ignited",
-		"aethersx2", "nethersx2", "damonps2", "playcover",
-		"whisky", "ryujinx", "yuzu", "sudachi", "eden",
-		"suyu", "skyline", "eggns", "cemu", "xenia",
-		"rpcs3", "pcsx2", "citra", "lime3ds", "azahar",
-		"vita3k", "xemu", "cxbx", "mame", "epsxe",
-		"fpse", "drastic", "melonds", "desmume", "mgba",
-		"myboy", "pizzaboy", "lemuroid", "snes9x", "bsnes",
+		"dolphin", "dolphinios", "ppsspp", "delta",
+		"provenance", "retroarch", "libretro", "folium",
+		"manicemu", "ignited", "aethersx2", "nethersx2",
+		"damonps2", "playcover", "whisky", "ryujinx",
+		"yuzu", "sudachi", "eden", "suyu", "citron",
+		"torzu", "strato", "kenjinx", "melonnx", "nxemu",
+		"skyline", "eggns", "cemu", "xenia", "rpcs3",
+		"pcsx2", "citra", "lime3ds", "azahar", "vita3k",
+		"xemu", "cxbx", "mame", "epsxe", "fpse",
+		"drastic", "melonds", "desmume", "mgba", "myboy",
+		"pizzaboy", "lemuroid", "snes9x", "bsnes",
 		"higan", "ares", "sameboy", "gambatte",
 		"visualboyadvance", "vbam", "gba4ios", "nds4ios",
 		"inds", "igba", "happychick", "johngbac",
+		"johngba", "johnemulators",
+		// PojavLauncher (Minecraft Java launcher) and
+		// its bundle-ID spellings, UTM's bundle spelling,
+		// and the remaining well-known emulators/frontends
+		// that mixed sources file under Games.
+		"pojavlauncher", "pojavlaunch", "pojav", "utmapp",
+		"openemu", "bizhawk", "duckstation", "mednafen",
+		"flycast", "redream", "reicast", "mesen",
+		"fceux", "nestopia", "dosbox", "scummvm",
+		"emulationstation", "emudeck", "mupen64plus",
+		"m64plus", "m64plusfz", "project64", "yabause",
+		"yabasanshiro", "finalburn", "fbneo", "winuae",
+		"fsuae", "pcem", "idos", "dospad", "minivmac",
+		"winlator", "mobox", "exagear", "gamenative",
+		"box64", "box86",
 		// Third-party stores / IPA libraries.
 		"happymod", "tutuapp", "pandahelper", "appvalley",
 		"tweakbox", "appstore", "playstore", "flekstore",
@@ -579,7 +984,8 @@ enum BuiltInSources {
 	]
 	private static let _vetoHeadlineTokens: Set<String> = [
 		"emulator", "emulators", "emulation", "emulate",
-		"emulates", "frontend", "hypervisor", "bios",
+		"emulates", "emulating", "emulated", "frontend",
+		"hypervisor", "bios", "libretro", "jit",
 		"signer", "signing", "sideload", "sideloading",
 		"sideloader", "jailbreak", "jailbroken", "tweak",
 		"tweaks", "injector", "injection", "downloader",
@@ -615,15 +1021,199 @@ enum BuiltInSources {
 		"video editor", "watch movies", "movies and tv",
 		"social media", "messaging app", "ipa library",
 		"signing service", "emulation frontend",
+		// Generic emulator wording without the word
+		// "emulator": ROM/ISO loading, playing another
+		// console's games, Minecraft Java launchers.
+		"load roms", "import roms", "your roms",
+		"game roms", "rom library", "rom collection",
+		"play rom", "iso files", "load iso", "play iso",
+		"play psp", "play gba", "psp games on",
+		"gba games on", "minecraft launcher",
+		"launcher for minecraft", "java edition launcher",
 	]
 
-	/// Any stripping stage: checking only the final core
-	/// would miss veto names that themselves end in a
-	/// stripped suffix (ManicEmu, UYouPlus, TutuApp,
-	/// AltStore PAL -> alt).
+	/// Emulator names distinctive enough that the token
+	/// anywhere in a name/developer/bundle component is
+	/// the emulator, whatever dressing follows it:
+	/// "PPSSPP PSP", "RetroArch Metal", "Folium 3DS",
+	/// "Provenance TV", "PlayCover Nightly",
+	/// "Ryujinx Canary", "UTM HV". Generic words (delta,
+	/// dolphin, eden, skyline, ignited, manic, gamma)
+	/// are NOT here — "Delta Force", "Dolphin Tale",
+	/// "Ignited Racing", "Manic Miner" are real games;
+	/// those veto only as a whole-name core or paired
+	/// with a console token below.
+	private static let _distinctiveEmulatorTokens: Set<String> = [
+		"ppsspp", "retroarch", "libretro", "pojavlauncher",
+		"pojavlaunch", "pojav", "folium", "provenance",
+		"aethersx2", "nethersx2", "damonps2", "playcover",
+		"ryujinx", "yuzu", "sudachi", "suyu", "citron",
+		"torzu", "kenjinx", "melonnx", "nxemu", "utm",
+		"utmapp", "dolphinios", "manicemu", "openemu",
+		"bizhawk", "duckstation", "mednafen", "flycast",
+		"redream", "reicast", "mesen", "fceux",
+		"nestopia", "dosbox", "scummvm",
+		"emulationstation", "emudeck", "mupen64plus",
+		"m64plus", "m64plusfz", "project64", "yabause",
+		"yabasanshiro", "citra", "lime3ds", "azahar",
+		"vita3k", "xemu", "cxbx", "epsxe", "fpse",
+		"drastic", "melonds", "desmume", "mgba",
+		"lemuroid", "snes9x", "bsnes", "higan", "mame",
+		"sameboy", "gambatte", "visualboyadvance", "vbam",
+		"gba4ios", "nds4ios", "inds", "igba",
+		"happychick", "johngba", "johngbac", "rpcs3",
+		"pcsx2", "cemu", "xenia", "eggns", "winlator",
+		"mobox", "exagear", "gamenative", "idos",
+		"dospad", "minivmac", "finalburn", "fbneo",
+		"winuae", "fsuae", "pcem", "qemu", "bochs",
+		"virtualbox",
+	]
+	/// Generic emulator names: veto when paired with a
+	/// console/platform token ("Delta GBA", "Delta DS",
+	/// "Dolphin GameCube", "Ignited GBA", "Eden Switch",
+	/// "Skyline Switch", "Gamma PS1", "Delta JIT").
+	private static let _genericEmulatorTokens: Set<String> = [
+		"delta", "dolphin", "ignited", "manic", "eden",
+		"skyline", "gamma", "strato", "amethyst",
+	]
+	private static let _consoleTokens: Set<String> = [
+		"gba", "gbc", "gb", "nds", "dsi", "ds", "3ds",
+		"n64", "snes", "nes", "gamecube", "wii", "wiiu",
+		"switch", "psp", "ps1", "ps2", "psx", "psvita",
+		"playstation", "xbox", "genesis", "megadrive",
+		"dreamcast", "saturn", "jit",
+	]
+
+	/// Veto-name test over name/developer tokens or one
+	/// bundle-ID component. Layers, cheapest first:
+	/// - any token containing "emulator"/"emulation"
+	///   ("GBAEmulator", "DeltaEmulator", "iEmulator");
+	/// - a trailing/non-first "emu" token ("Manic EMU",
+	///   "Retro EMU", "GBA EMU" — a leading "Emu" bird
+	///   game keeps its chance);
+	/// - a distinctive emulator token anywhere, dressed
+	///   or not ("PPSSPP PSP", "PPSSPPEMU",
+	///   "RetroArchMetal");
+	/// - a generic emulator name paired with a console
+	///   token ("Delta GBA", "Dolphin GameCube");
+	/// - any whole-name stripping stage in _vetoCores:
+	///   checking only the final core would miss veto
+	///   names that themselves end in a stripped suffix
+	///   (ManicEmu, UYouPlus, TutuApp, AltStore PAL).
 	private static func _isVetoName(_ tokens: [String]) -> Bool {
-		_coreCandidates(tokens).contains { _vetoCores.contains($0) }
+		guard !tokens.isEmpty else { return false }
+		for (index, token) in tokens.enumerated() {
+			if token.contains("emulator")
+				|| token.contains("emulation") {
+				return true
+			}
+			if token == "emu", index > 0 { return true }
+			if _distinctiveEmulatorTokens.contains(token) {
+				return true
+			}
+			// Dressed distinctive token: only worth the
+			// stripping stages on longer tokens.
+			if token.count >= 6,
+			   _coreCandidates([token]).contains(where: {
+				   _distinctiveEmulatorTokens.contains($0)
+			   }) {
+				return true
+			}
+		}
+		let tokenSet = Set(tokens)
+		if !tokenSet.isDisjoint(with: _genericEmulatorTokens),
+		   !tokenSet.isDisjoint(with: _consoleTokens) {
+			return true
+		}
+		// Shortest veto core is 3 characters ("utm",
+		// "ish"); stripping only shortens, so a shorter
+		// joined name can never reach one.
+		guard tokens.joined().count >= 3 else { return false }
+		return _coreCandidates(tokens).contains {
+			_vetoCores.contains($0)
+		}
 	}
+
+	/// Identity hard veto, independent of filing: known
+	/// emulator/tool/store variants in the name or any
+	/// bundle-ID component, tool words in the headline,
+	/// or tool phrases in the description.
+	private static func _hasHardIdentityVeto(
+		_ app: ASRepository.App, cache: _GamesClassifierCache? = nil
+	) -> Bool {
+		let key = _VetoKey(
+			name: app.currentName, id: app.id,
+			developer: app.developer, subtitle: app.subtitle,
+			localizedDescription: app.localizedDescription,
+			description: app.description,
+			versionDescription: app.versionDescription,
+			versionLocalizedDescription:
+				app.currentAppVersion?.localizedDescription)
+		if let cached = cache?.vetoVerdicts[key] { return cached }
+		let verdict = _hasHardIdentityVetoUncached(app)
+		if let cache, cache.vetoVerdicts.count < 4096 {
+			cache.vetoVerdicts[key] = verdict
+		}
+		return verdict
+	}
+
+	private static func _hasHardIdentityVetoUncached(
+		_ app: ASRepository.App
+	) -> Bool {
+		if _isVetoName(_tokens(app.currentName)) { return true }
+		if let id = app.id {
+			// Common bundle components can never be a veto
+			// core; skip their stripping stages.
+			for component in _tokens(id)
+			where component.count >= 3
+				&& !_bundleComponentStopWords.contains(component) {
+				if _isVetoName([component]) { return true }
+			}
+		}
+		if let developer = app.developer,
+		   _isVetoName(_tokens(developer)) {
+			return true
+		}
+		let headline = app.currentName + " " + (app.subtitle ?? "")
+		if !Set(_tokens(headline)).isDisjoint(with: _vetoHeadlineTokens) {
+			return true
+		}
+		let descriptionParts = [
+			app.localizedDescription, app.description,
+			app.versionDescription,
+			app.currentAppVersion?.localizedDescription,
+		].compactMap { $0 }
+		let descriptions = descriptionParts.count == 1
+			? descriptionParts[0]
+			: descriptionParts.joined(separator: " ")
+		let text = descriptions.isEmpty
+			? headline.lowercased()
+			: (headline + " " + descriptions).lowercased()
+		if _vetoPhrases.contains(where: { text.contains($0) }) {
+			return true
+		}
+		// A description that names emulation/sideloading/
+		// jailbreaking at all is not a game, whatever the
+		// filing says — purity over recall. Tokenizing
+		// the full description is the expensive part, so
+		// it only runs when a trigger substring that
+		// every veto token contains is present at all
+		// ("emulat" covers emulator/emulation/emulate/
+		// emulating/emulated; the rest are literal).
+		guard !descriptions.isEmpty,
+			  text.contains("emulat") || text.contains("libretro")
+				|| text.contains("sideload")
+				|| text.contains("jailbreak")
+				|| text.contains("injector")
+		else { return false }
+		return !Set(_tokens(descriptions))
+			.isDisjoint(with: _descriptionVetoTokens)
+	}
+
+	private static let _bundleComponentStopWords: Set<String> = [
+		"com", "org", "net", "app", "apps", "example",
+		"www", "the", "for", "and", "games", "game",
+	]
 
 	/// Strict real-game test. Order matters: hard vetoes
 	/// first (known emulator/tool/store variants, tool
@@ -644,78 +1234,42 @@ enum BuiltInSources {
 	/// different names are different entries in their
 	/// sources and both belong here; bundle alone
 	/// collapsed them into one.
-	private static func _gamesKey(_ app: ASRepository.App) -> String {
-		(app.id?.lowercased() ?? "name:")
-			+ "|" + _normalizedName(app.currentName)
-	}
-
-	/// Identity hard veto, independent of filing: known
-	/// emulator/tool/store variants in the name or any
-	/// bundle-ID component, tool words in the headline,
-	/// or tool phrases in the description.
-	private static func _hasHardIdentityVeto(_ app: ASRepository.App) -> Bool {
-		if _isVetoName(_tokens(app.currentName)) { return true }
-		if let id = app.id {
-			for component in _tokens(id) where _isVetoName([component]) {
-				return true
-			}
-		}
-		if let developer = app.developer,
-		   _isVetoName(_tokens(developer)) {
-			return true
-		}
-		let headline = app.currentName + " " + (app.subtitle ?? "")
-		if !Set(_tokens(headline)).isDisjoint(with: _vetoHeadlineTokens) {
-			return true
-		}
-		let descriptions = [
-			app.localizedDescription, app.description,
-			app.versionDescription,
-			app.currentAppVersion?.localizedDescription,
-		].compactMap { $0 }.joined(separator: " ")
-		let text = (headline + " " + descriptions).lowercased()
-		// A description that names emulation/sideloading/
-		// jailbreaking at all is not a game, whatever the
-		// filing says — purity over recall.
-		let descriptionTokens = Set(_tokens(descriptions))
-		if !descriptionTokens.isDisjoint(with: [
-			"emulator", "emulators", "emulation", "emulate",
-			"emulates", "sideloading", "sideloader",
-			"jailbreak", "jailbroken", "injector",
-		]) {
-			return true
-		}
-		return _vetoPhrases.contains { text.contains($0) }
-	}
-
 	static func isRealGame(
 		_ app: ASRepository.App, fromGamesSource: Bool
 	) -> Bool {
 		_isRealGame(app, fromGamesSource: fromGamesSource,
-		            skipIdentityVeto: false)
+		            skipIdentityVeto: false, cache: nil)
 	}
 
 	private static func _isRealGame(
 		_ app: ASRepository.App, fromGamesSource: Bool,
-		skipIdentityVeto: Bool
+		skipIdentityVeto: Bool, cache: _GamesClassifierCache?
 	) -> Bool {
-		if !skipIdentityVeto, _hasHardIdentityVeto(app) { return false }
-		let headlineTokens = Set(_tokens(
-			app.currentName + " " + (app.subtitle ?? "")))
-		let strongHeadline = !headlineTokens.isDisjoint(with: [
-			"game", "games", "gameplay", "rpg", "arcade",
-			"shooter", "platformer", "roguelike",
-		])
-		switch _categoryVerdict(app.category) {
-		case .explicitGame:
-			return true
-		case .ambiguous:
-			return strongHeadline
-		case .uncategorized:
-			return fromGamesSource && strongHeadline
-		case .nonGame:
+		// Broken tiny-size copy: cheapest check first,
+		// before any tokenization or description scan.
+		if _hasImplausiblyTinyDownloadSize(app) { return false }
+		if !skipIdentityVeto,
+		   _hasHardIdentityVeto(app, cache: cache) {
 			return false
 		}
+		// Headline tokenization used to run for every app
+		// even when explicit filing (or a non-game veto)
+		// had already decided it; it now runs only for
+		// the verdicts that actually need headline proof.
+		switch _categoryVerdict(app.category, cache: cache) {
+		case .explicitGame:
+			return true
+		case .nonGame:
+			return false
+		case .ambiguous:
+			break
+		case .uncategorized:
+			guard fromGamesSource else { return false }
+		}
+		let headlineTokens = Set(_tokens(
+			app.currentName + " " + (app.subtitle ?? "")))
+		return !headlineTokens.isDisjoint(
+			with: _strongHeadlineTokens)
 	}
 
 	private static func _normalizedName(_ name: String) -> String {

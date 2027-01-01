@@ -33,6 +33,17 @@ enum UpdateNotifications {
 	/// seen, so it never re-alerts on the next refresh/relaunch).
 	private static let _maxIndividual = 3
 
+	/// WasmSign itself: its update is owned by SelfUpdateManager
+	/// (card + its own notification, claiming nothing in the
+	/// app-version ledger), so the general library/source paths
+	/// must never post a second banner for it.
+	private static func _isOwnBundle(_ bundleID: String?) -> Bool {
+		guard let bundleID else { return false }
+		let id = bundleID.lowercased()
+		return id == "ryuk2.anoxclan.com"
+			|| id == Bundle.main.bundleIdentifier?.lowercased()
+	}
+
 	private static var _isChecking = false
 
 	nonisolated static var isEnabled: Bool {
@@ -255,6 +266,8 @@ enum UpdateNotifications {
 		let notifiedSet = Set(notified)
 		var fresh: [AppUpdate] = []
 		for update in AppUpdateChecker.shared.updates {
+			// Self-update route owns WasmSign; never duplicate it.
+			guard !_isOwnBundle(update.id) else { continue }
 			let key = update.id.lowercased() + "|" + normalizedVersion(update.best.version)
 			guard !notifiedSet.contains(key) else { continue }
 			fresh.append(update)
@@ -326,6 +339,11 @@ enum UpdateNotifications {
 			let sourceName = source.name ?? repo.name ?? sourceID
 			for app in repo.apps {
 				guard let version = app.currentVersion, !version.isEmpty else { continue }
+				// WasmSign in its own source: SelfUpdateManager
+				// already notified/card-prompted for it; skipping
+				// here stops the second banner. Other apps in the
+				// same source are unaffected.
+				guard !_isOwnBundle(app.id) else { continue }
 				// STABLE identity only: bundle ID, else normalized name.
 				// currentUniqueId embeds the download URL — or a fresh
 				// per-decode UUID for versions[] catalogs — so keying the
@@ -481,8 +499,8 @@ enum NotificationAppIcon {
 		// before iOS copied it.
 		let file = FileManager.default.temporaryDirectory
 			.appendingPathComponent("notif-icon-\(UUID().uuidString).png")
-		let pngData = png
-		if (try? pngData.write(to: file)) != nil,
+		let data = png
+		if (try? data.write(to: file)) != nil,
 		   let attachment = try? UNNotificationAttachment(
 			identifier: "app-icon", url: file) {
 			content.attachments = [attachment]
