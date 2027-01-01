@@ -2878,6 +2878,19 @@ struct HomeView: View {
 						// plain header, then the row. Same
 						// flat glass chips, no extra blur.
 						if _showsHero {
+							// Dec 30 composition (owner, 2027-01-02),
+							// with the For You row kept ABOVE the
+							// hero as it is now (owner, same day):
+							// greeting, then the row, then the icon
+							// centred lower, title/subtitle/GET/
+							// dots. The Jan 2 overlap was the 168pt
+							// tile seated too high, not the row's
+							// place: with the restored 140pt tile
+							// (bottom 262pt above the hero edge)
+							// nothing touches — iPhone 12: row ends
+							// ~201, icon 253-393, title top ~445,
+							// ~52pt clear on both sides of the icon.
+							VStack(alignment: .leading, spacing: 0) {
 							// ONE hierarchy in every hero style:
 							// carousel first, greeting + chips
 							// over it, always the same two
@@ -2925,6 +2938,7 @@ struct HomeView: View {
 								}
 							}
 							.animation(nil, value: _heroStyleRaw)
+							}
 						} else {
 							_header
 							_filterChips.padding(.horizontal, 20)
@@ -4080,7 +4094,25 @@ struct HomeView: View {
 		// artwork's top placement was ordered fixed,
 		// not a shorter hero or a moved title/section.
 		guard style != .card else { return base }
-		return base + _topSafeInset + 48
+		// Dec 30 tall hero restored, For You row kept
+		// above the hero (owner, 2027-01-02): greeting +
+		// row overlaid at the top, icon centred lower,
+		// title/subtitle/GET/dots grouped at the bottom.
+		// 655pt on iPhone 12 (844 - 189), measured from
+		// the screen top: row ends ~201 (inset 47 + 10 +
+		// greeting ~88 + 2 + row 54), 140pt icon
+		// 253-393, title top ~445, GET ends 607, dots
+		// ~630-637, first section peeking above the tab
+		// bar — the HALIDE composition with ~52pt clear
+		// above and below the icon, nothing overlapping.
+		// The inset floor keeps that clearance on short
+		// phones too (icon top = hero - 402 must stay
+		// >= row end + 36 = inset + 190, so hero >=
+		// inset + 592; without it a mini's gap shrank
+		// to ~17pt). Capped so tall phones keep the
+		// same calm grouping instead of stretching it.
+		return min(680, max(600, UIScreen.main.bounds.height - 189,
+							_topSafeInset + 592))
 	}
 
 	private var _heroHeight: CGFloat {
@@ -4236,8 +4268,11 @@ struct HomeView: View {
 			VStack(alignment: .center) {
 				Spacer()
 				_heroDots(count: _hero.isEmpty ? (_usableHeroSnapshot?.items.count ?? 0) : _hero.count)
+					// Full Screen portrait capsule 18pt above
+					// the hero edge (Dec 30), Cards 12pt.
 					.padding(.bottom, _isLandscape
-						? (_heroStyle == .card ? 2 : 1.5) : 3.5)
+						? (_heroStyle == .card ? 2 : 1.5)
+						: (_heroStyle != .card ? 9.5 : 3.5))
 					.offset(y: _isLandscape ? 0 : 6)
 			}
 			.frame(maxWidth: .infinity, alignment: .center)
@@ -4998,7 +5033,7 @@ struct HomeView: View {
 		// page dots (16pt + 7pt) with a real gap, and never
 		// grows up into the greeting header / icon tile.
 		return VStack(alignment: .center,
-					  spacing: compact ? 4 : (reference ? 8 : 8)) {
+					  spacing: compact ? 4 : (reference ? 10 : 8)) {
 			Text(name.uppercased())
 				// Steps down by length, then shrinks to fit
 				// two full lines — a hero title is never
@@ -5010,8 +5045,8 @@ struct HomeView: View {
 						: name.count <= 45 ? 19
 						: name.count <= 60 ? 16 : 15)
 					: reference
-					? (name.count <= 10 ? 58
-						: name.count <= 18 ? 46
+					? (name.count <= 10 ? 54
+						: name.count <= 18 ? 44
 						: name.count <= 30 ? 34
 						: name.count <= 45 ? 27
 						: name.count <= 60 ? 22 : 19)
@@ -5029,22 +5064,13 @@ struct HomeView: View {
 				.fixedSize(horizontal: false, vertical: true)
 				.frame(width: textWidth)
 				.allowsHitTesting(false)
-			if reference, !meta.isEmpty {
-				Text(meta)
-					.font(.wasm(size: 15, weight: .semibold))
-					.foregroundStyle(.white.opacity(0.95))
-					.multilineTextAlignment(.center)
-					.lineLimit(1)
-					.minimumScaleFactor(0.7)
-					.fixedSize(horizontal: false, vertical: true)
-					.frame(width: textWidth)
-					.allowsHitTesting(false)
-			}
+			// No meta line in the Full Screen hero (Dec 30:
+			// title, subtitle, GET, dots only).
 			if !subtitle.isEmpty {
 				Text(subtitle)
-					.font(.wasm(size: compact ? 13 : (reference ? 16 : 18),
-								weight: reference ? .medium : .semibold))
-					.foregroundStyle(.white.opacity(reference ? 0.82 : 0.92))
+					.font(.wasm(size: compact ? 13 : (reference ? 17 : 18),
+								weight: .semibold))
+					.foregroundStyle(.white.opacity(reference ? 0.80 : 0.92))
 					.multilineTextAlignment(.center)
 					.lineLimit(2)
 					.minimumScaleFactor(0.7)
@@ -5053,7 +5079,7 @@ struct HomeView: View {
 					.allowsHitTesting(false)
 			}
 			get()
-				.padding(.top, compact ? 6 : (reference ? 4 : 12))
+				.padding(.top, compact ? 6 : (reference ? 10 : 12))
 		}
 		.frame(width: textWidth)
 		// GET ends well above the dots capsule (12pt
@@ -5170,7 +5196,7 @@ struct HomeView: View {
 			// above it — a calm 18pt gap right below
 			// GET in every style, never stranded at
 			// the hero bottom far from GET.
-			.padding(.bottom, _isLandscape ? 0 : 37)
+			.padding(.bottom, _isLandscape ? 0 : (_heroStyle != .card ? 48 : 37))
 			.frame(width: pageWidth, height: _heroHeight,
 				   alignment: .bottom)
 			.offset(x: _isLandscape
@@ -5246,7 +5272,7 @@ struct HomeView: View {
 			// above it — a calm 18pt gap right below
 			// GET in every style, never stranded at
 			// the hero bottom far from GET.
-			.padding(.bottom, _isLandscape ? 0 : 37)
+			.padding(.bottom, _isLandscape ? 0 : (_heroStyle != .card ? 48 : 37))
 			.frame(width: pageWidth, height: _heroHeight,
 				   alignment: .bottom)
 			.offset(x: _isLandscape
@@ -8529,15 +8555,24 @@ private struct _HeroLetterTile: View {
 		// height (98pt at 224), centred in the leading
 		// zone (22% of page width), slightly above
 		// centre so it clears the dots strip.
+		// Dec 30 seat: Full Screen portrait 140pt tile,
+		// bottom 262pt above the hero edge. Calculated
+		// against the For You row above the hero (owner,
+		// 2027-01-02): iPhone 12 hero 655, row ends ~201,
+		// icon 253-393, title top ~445 — ~52pt clear on
+		// both sides, and even a two-line title +
+		// two-line subtitle (title top ~405) still
+		// clears the icon. Cards keep 132pt / 238pt.
+		// The 168pt tile seated at 238 in the shorter
+		// hero collided with the row — that was the
+		// Jan 2 fault; do not enlarge the tile or raise
+		// the seat without redoing this math.
 		let tile: CGFloat = landscape
 			? max(72, min(104, height * 0.44))
-			: (fullScreen && height < 560 ? 88
-				: height < 560 ? 132 : 168)
+			: (fullScreen ? 140 : 132)
 		let centerOffset: CGFloat = landscape
 			? -height * 0.06
-			: fullScreen && height < 560
-				? height * 0.477 - height / 2
-				: (height - 238 - tile / 2) - height / 2
+			: (height - (fullScreen ? 262 : 238) - tile / 2) - height / 2
 		return Text(String(name.prefix(1)).uppercased())
 			.font(.wasm(size: tile * 0.46, weight: .heavy))
 			.foregroundStyle(.white.opacity(0.92))
@@ -8546,7 +8581,9 @@ private struct _HeroLetterTile: View {
 						in: RoundedRectangle(cornerRadius: tile * 0.24, style: .continuous))
 			.overlay(RoundedRectangle(cornerRadius: tile * 0.24, style: .continuous)
 				.strokeBorder(.white.opacity(0.22), lineWidth: 0.7))
-			.shadow(color: .black.opacity(0.3), radius: 8, y: 4)
+			.shadow(color: .black.opacity(fullScreen && !landscape ? 0.35 : 0.3),
+					radius: fullScreen && !landscape ? 24 : 8,
+					y: fullScreen && !landscape ? 12 : 4)
 			.frame(width: pageWidth, height: height, alignment: .center)
 			.offset(x: landscape
 				? -pageWidth * 0.28 * (_layoutDirection == .rightToLeft ? -1 : 1) : 0,
@@ -8581,17 +8618,17 @@ private struct _HeroIconTileImage: View {
 		// title block (see _HeroLetterTile).
 		let tile: CGFloat = landscape
 			? max(72, min(104, height * 0.44))
-			: (fullScreen && height < 560 ? 88
-				: height < 560 ? 132 : 168)
+			: (fullScreen ? 140 : 132)
 		let radius: CGFloat = landscape ? tile * 0.24
-			: (fullScreen && height < 560 ? 21
-				: height < 560 ? 31 : 40)
+			: (fullScreen ? 34 : 31)
 		return Image(uiImage: image).resizable().scaledToFit()
 			.frame(width: tile, height: tile)
 			.clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
 			.overlay(RoundedRectangle(cornerRadius: radius, style: .continuous)
 				.strokeBorder(.white.opacity(0.22), lineWidth: 0.7))
-			.shadow(color: .black.opacity(0.3), radius: 8, y: 4)
+			.shadow(color: .black.opacity(fullScreen && !landscape ? 0.35 : 0.3),
+					radius: fullScreen && !landscape ? 24 : 8,
+					y: fullScreen && !landscape ? 12 : 4)
 			// Icons-style Full Screen (tall): 140pt tile
 			// between greeting and title. Cards (500pt):
 			// 120pt tile, same composition in the peek
@@ -8601,9 +8638,7 @@ private struct _HeroIconTileImage: View {
 			.offset(x: landscape
 				? -pageWidth * 0.28 * (_layoutDirection == .rightToLeft ? -1 : 1) : 0,
 					y: landscape ? -height * 0.06
-					: fullScreen && height < 560
-						? height * 0.477 - height / 2
-						: (height - 238 - tile / 2) - height / 2)
+					: (height - (fullScreen ? 262 : 238) - tile / 2) - height / 2)
 			.frame(width: pageWidth, height: height, alignment: .center)
 			.clipped()
 			.allowsHitTesting(false)
