@@ -7822,6 +7822,58 @@ private struct _HeroPosterFillImage: View {
 	}
 }
 
+/// One-shot race behind `_HeroArtworkImage._loadImage`:
+/// the load, the 5s deadline and outer cancellation
+/// compete to resume the continuation exactly once;
+/// the winner cancels the losers and the caller never
+/// waits for a loser that ignores cancellation. (A
+/// task group cannot do this: it waits for EVERY
+/// child, so a pipeline load that shrugged off
+/// `cancelAll()` held the hero walk until the 30s
+/// request timeout despite the 5s deadline task
+/// having already won.)
+private final class _HeroImageLoadRace: @unchecked Sendable {
+	private let _lock = NSLock()
+	private var _continuation: CheckedContinuation<UIImage?, Never>?
+	private var _tasks: [Task<Void, Never>] = []
+	private var _finished = false
+
+	func attach(_ continuation: CheckedContinuation<UIImage?, Never>) {
+		_lock.lock()
+		if _finished {
+			_lock.unlock()
+			continuation.resume(returning: nil)
+			return
+		}
+		_continuation = continuation
+		_lock.unlock()
+	}
+
+	func track(_ task: Task<Void, Never>) {
+		_lock.lock()
+		let finished = _finished
+		if !finished { _tasks.append(task) }
+		_lock.unlock()
+		if finished { task.cancel() }
+	}
+
+	func finish(_ image: UIImage?) {
+		_lock.lock()
+		guard !_finished else {
+			_lock.unlock()
+			return
+		}
+		_finished = true
+		let continuation = _continuation
+		_continuation = nil
+		let tasks = _tasks
+		_tasks = []
+		_lock.unlock()
+		tasks.forEach { $0.cancel() }
+		continuation?.resume(returning: image)
+	}
+}
+
 /// Full Artwork picture for EVERY hero page — game or
 /// app, Card or Full Screen: the real artwork whole
 /// and sharp in the Poster+ shape (see
@@ -7944,23 +7996,38 @@ private struct _HeroArtworkImage: View {
 	/// ship the flakiest artwork URLs, hit this hardest.
 	/// 5s is ample for a cached/CDN image; past it the
 	/// next candidate (then App Store screenshots) wins.
+	/// The deadline is hard: this returns nil at 5s (or
+	/// the moment the walk itself is cancelled) even if
+	/// the pipeline load ignores cancellation — see
+	/// _HeroImageLoadRace for why a task group could
+	/// not promise that.
 	private static func _loadImage(_ url: URL,
 							processor: any ImageProcessing,
 							lowPriority: Bool = false) async -> UIImage? {
-		await withTaskGroup(of: UIImage?.self) { group in
-			group.addTask {
-				try? await ImagePipeline.shared.image(
-					for: ImageRequest(url: url,
-									  processors: [processor],
-									  priority: lowPriority ? .low : .normal))
+		let request = ImageRequest(
+			url: url,
+			processors: [processor],
+			priority: lowPriority ? .low : .normal)
+		let race = _HeroImageLoadRace()
+		return await withTaskCancellationHandler {
+			await withCheckedContinuation { continuation in
+				race.attach(continuation)
+				race.track(Task {
+					race.finish(try? await ImagePipeline.shared
+						.image(for: request))
+				})
+				race.track(Task {
+					do {
+						try await Task.sleep(
+							nanoseconds: 5_000_000_000)
+					} catch {
+						return
+					}
+					race.finish(nil)
+				})
 			}
-			group.addTask {
-				try? await Task.sleep(nanoseconds: 5_000_000_000)
-				return nil
-			}
-			let first = await group.next() ?? nil
-			group.cancelAll()
-			return first
+		} onCancel: {
+			race.finish(nil)
 		}
 	}
 
@@ -8236,7 +8303,7 @@ private struct _HeroArtworkImage: View {
 			for variant in AppStoreHelper.highResolutionVariants(banner)
 			where !queue.contains(where: { $0.url == variant }) {
 				guard !Task.isCancelled else { return }
-				if let image = await _loadImage(variant,
+				if let image = await Self._loadImage(variant,
 												processor: artworkProcessor),
 				   !Self.isIconLike(image), consider(image) {
 					return
@@ -8262,7 +8329,7 @@ private struct _HeroArtworkImage: View {
 				for variant in AppStoreHelper.highResolutionVariants(shot)
 				where !queue.contains(where: { $0.url == variant }) {
 					guard !Task.isCancelled else { return }
-					if let image = await _loadImage(variant,
+					if let image = await Self._loadImage(variant,
 													processor: artworkProcessor),
 					   !Self.isIconLike(image), consider(image) {
 						return
