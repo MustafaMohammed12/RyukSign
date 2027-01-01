@@ -130,6 +130,26 @@ enum WasmActionPill {
 	static let height: CGFloat = 34
 }
 
+/// The ONE set of GET-pill metrics, shared by the live
+/// pill, its download-progress twin and the hero
+/// snapshot's visual twin — the snapshot used to carry
+/// its own smaller numbers (82x40, 15pt) and jumped to
+/// the live 96x46, 17pt on the snapshot-to-live swap.
+enum HomeGetPillMetrics {
+	static func fontSize(onImage: Bool, compact: Bool) -> CGFloat {
+		onImage ? (compact ? 15 : 17) : 13
+	}
+	static func horizontalPadding(onImage: Bool, compact: Bool) -> CGFloat {
+		onImage ? (compact ? 18 : 22) : 14
+	}
+	static func minWidth(onImage: Bool, compact: Bool) -> CGFloat {
+		onImage ? (compact ? 84 : 96) : 72
+	}
+	static func minHeight(onImage: Bool, compact: Bool) -> CGFloat {
+		onImage ? (compact ? 38 : 46) : 34
+	}
+}
+
 struct HomeGetButton: View {
 	let app: ASRepository.App
 	let source: ASRepository
@@ -272,8 +292,10 @@ struct HomeGetButton: View {
 				// reacts to the pause/resume tap.
 				DownloadProgressButton(
 					download: download,
-					minWidth: style == .onImage ? (compact ? 84 : 96) : 84,
-					minHeight: style == .onImage ? (compact ? 38 : 46) : 34,
+					minWidth: style == .onImage
+						? HomeGetPillMetrics.minWidth(onImage: true, compact: compact) : 84,
+					minHeight: style == .onImage
+						? HomeGetPillMetrics.minHeight(onImage: true, compact: compact) : 34,
 					ink: style == .standard ? nil : .white)
 					.wasmGlassButton(corner: 17, tone: style == .standard ? .adaptive : .onDark)
 			} else if let update, !_checker.isAutomatic(update) {
@@ -330,17 +352,22 @@ struct HomeGetButton: View {
 		HStack(spacing: 6) {
 			if _update == nil && !_isInstalled {
 				Image(systemName: "arrow.down.circle.fill")
-					.font(.wasm(size: style == .onImage ? (compact ? 15 : 17) : 13, weight: .bold))
+					.font(.wasm(size: HomeGetPillMetrics.fontSize(
+						onImage: style == .onImage, compact: compact), weight: .bold))
 			}
 			Text(title)
-				.font(.wasm(size: style == .onImage ? (compact ? 15 : 17) : 13, weight: .bold))
+				.font(.wasm(size: HomeGetPillMetrics.fontSize(
+					onImage: style == .onImage, compact: compact), weight: .bold))
 		}
 			.lineLimit(1)
 			.fixedSize(horizontal: true, vertical: false)
 			.foregroundStyle(_update != nil || style != .standard ? Color.white : Color.primary)
-			.padding(.horizontal, style == .onImage ? (compact ? 18 : 22) : 14)
-			.frame(minWidth: style == .onImage ? (compact ? 84 : 96) : 72,
-				   minHeight: style == .onImage ? (compact ? 38 : 46) : 34)
+			.padding(.horizontal, HomeGetPillMetrics.horizontalPadding(
+				onImage: style == .onImage, compact: compact))
+			.frame(minWidth: HomeGetPillMetrics.minWidth(
+					onImage: style == .onImage, compact: compact),
+				   minHeight: HomeGetPillMetrics.minHeight(
+					onImage: style == .onImage, compact: compact))
 			// Row pills are flat (they scroll by the dozen);
 			// the hero pill keeps real clear glass.
 			.wasmGlassButton(tone: _update != nil ? .updateGreen : (style == .standard ? .adaptive : .onDark),

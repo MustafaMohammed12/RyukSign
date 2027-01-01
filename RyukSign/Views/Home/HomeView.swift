@@ -21,7 +21,149 @@ import Nuke
 import NukeUI
 import CoreText
 
-/// Display-bounded image decode for Home. Nuke resize
+/// Original aspect of a cover-cropped decode, remembered
+/// by image identity (weak keys: an entry dies with its
+/// bitmap, so a recycled address can never inherit a
+/// stranger's aspect). Cropping to the display box
+/// destroys the aspect the candidate walks score by —
+/// visible fraction, icon-in-disguise, whole-vs-fill —
+/// so the processor records it before the crop and the
+/// walks read it back; a cache hit returns the same
+/// bitmap instance and keeps the record. A miss (an
+/// image that never went through the processor, e.g. a
+/// restored snapshot file) falls back to the decoded
+/// aspect, exactly as before.
+enum HomeOriginalArtwork {
+	private static let _lock = NSLock()
+	private static let _aspects = NSMapTable<UIImage, NSNumber>(
+		keyOptions: .weakMemory, valueOptions: .strongMemory)
+
+	static func record(_ image: UIImage, aspect: CGFloat) {
+		guard aspect > 0 else { return }
+		_lock.lock()
+		_aspects.setObject(NSNumber(value: Double(aspect)), forKey: image)
+		_lock.unlock()
+	}
+
+	static func aspect(of image: UIImage) -> CGFloat {
+		_lock.lock()
+		let stored = _aspects.object(forKey: image)?.doubleValue
+		_lock.unlock()
+		if let stored, stored > 0 { return CGFloat(stored) }
+		let size = image.size
+		return size.height > 0 ? size.width / size.height : 1
+	}
+}
+
+/// Exact-box cover-crop processor. Nuke's aspectFill
+/// resize only cover-SCALES: it never crops, so a wide
+/// banner behind the tall Cards hero decoded at
+/// 2604x1464 (~15 MB) to display a 1002x1464 box, and
+/// every fill surface retained the uncropped cover
+/// bitmap. This processor draws the original once,
+/// scaled to cover and clipped to the exact display
+/// box at display scale (never upscaled: a smaller
+/// original crops at native pixels, so the walk's
+/// fill-scale math still reads the true upscale), with
+/// the anchor the surfaces already display — taller
+/// than the box anchors to the top (poster title art
+/// stays), wider centres; centre-anchored surfaces
+/// (Today, custom background) pass anchorTop false.
+/// `fit` keeps the whole picture inside the box (Full
+/// Screen portrait's ordered seat, unchanged), and
+/// `fillOrWhole` makes the landscape Full Screen
+/// whole-vs-fill decision at decode time from the
+/// ORIGINAL aspect, so a picture the display would
+/// show whole is never cropped first. Sizes are
+/// points, converted at display scale like Nuke's
+/// own resize (a decoded image's own scale is 1, so
+/// it must never be the conversion factor).
+struct HomeCoverCropProcessor: ImageProcessing, Hashable {
+	enum Mode: Hashable {
+		case fill
+		case fit
+		case fillOrWhole(wholeWidth: CGFloat, wholeHeight: CGFloat)
+	}
+
+	let width: CGFloat
+	let height: CGFloat
+	let mode: Mode
+	let anchorTop: Bool
+
+	var identifier: String {
+		"wasm.covercrop.v1|\(width)x\(height)|\(mode)|top=\(anchorTop)"
+	}
+
+	func process(_ image: UIImage) -> UIImage? {
+		let scale = max(image.scale, UIScreen.main.scale, 1)
+		let nativeW = image.size.width * image.scale
+		let nativeH = image.size.height * image.scale
+		guard nativeW > 0, nativeH > 0, width > 0, height > 0
+		else { return nil }
+		let aspect = nativeW / nativeH
+		// Whole-picture seat, when this mode has one and
+		// the picture belongs in it.
+		let fitBox: (width: CGFloat, height: CGFloat)?
+		switch mode {
+		case .fit:
+			fitBox = (width, height)
+		case .fillOrWhole(let wholeWidth, let wholeHeight):
+			let boxAspect = width / height
+			let visible = min(aspect, boxAspect)
+				/ max(aspect, boxAspect)
+			fitBox = visible < 0.85 ? (wholeWidth, wholeHeight) : nil
+		case .fill:
+			fitBox = nil
+		}
+		let outputPx: CGSize
+		let drawRect: CGRect
+		if let fitBox {
+			// Whole picture, fitted, never upscaled.
+			let fit = min(fitBox.width * scale / nativeW,
+						  fitBox.height * scale / nativeH, 1)
+			outputPx = CGSize(width: nativeW * fit,
+							  height: nativeH * fit)
+			drawRect = CGRect(origin: .zero, size: outputPx)
+		} else {
+			// Cover the box, crop the overflow in the
+			// same draw: output is the box at display
+			// scale, or the native crop region when the
+			// original is smaller than the box.
+			let targetW = width * scale
+			let targetH = height * scale
+			let cover = max(targetW / nativeW, targetH / nativeH)
+			let visibleW = targetW / cover
+			let visibleH = targetH / cover
+			let drawScale = min(cover, 1)
+			outputPx = CGSize(width: visibleW * drawScale,
+							  height: visibleH * drawScale)
+			let offsetX = -(nativeW - visibleW) * drawScale / 2
+			let offsetY = anchorTop && nativeH > visibleH
+				? 0 : -(nativeH - visibleH) * drawScale / 2
+			drawRect = CGRect(
+				x: offsetX, y: offsetY,
+				width: nativeW * drawScale,
+				height: nativeH * drawScale)
+		}
+		let format = UIGraphicsImageRendererFormat()
+		format.scale = scale
+		let output = UIGraphicsImageRenderer(
+			size: CGSize(width: outputPx.width / scale,
+						 height: outputPx.height / scale),
+			format: format
+		).image { _ in
+			image.draw(in: CGRect(
+				x: drawRect.origin.x / scale,
+				y: drawRect.origin.y / scale,
+				width: drawRect.width / scale,
+				height: drawRect.height / scale))
+		}
+		HomeOriginalArtwork.record(output, aspect: aspect)
+		return output
+	}
+}
+
+/// Display-bounded image decode for Home. Processor
 /// sizes are in POINTS (the pipeline multiplies by the
 /// display scale), so the old width caps written as
 /// pixels — 2560 hero, 1080 Top 10, 960 shelf, 480/720
@@ -30,25 +172,56 @@ import CoreText
 /// third its size, and every shelf the scroll revealed
 /// paid that decode + texture upload mid-gesture. These
 /// processors bound each picture to the exact box it is
-/// displayed in (aspect preserved, never upscaled), so
-/// the visible pixels are identical and sharp while the
-/// bitmap behind them is a fraction of the size.
-private enum _HomeDecode {
+/// displayed in (never upscaled), so the visible pixels
+/// are identical and sharp while the bitmap behind
+/// them is a fraction of the size.
+enum _HomeDecode {
 	/// Hero artwork: whole picture aspect-fits the top
 	/// zone in Full Screen portrait (the ordered seat);
-	/// every other shape fills the page box.
+	/// Full Screen landscape fits the leading whole zone
+	/// or fills the page, by original aspect; every
+	/// other shape fills the page box, cropped exact.
 	static func hero(pageWidth: CGFloat, height: CGFloat,
 					 fullScreen: Bool, landscape: Bool)
-		-> ImageProcessors.Resize {
+		-> HomeCoverCropProcessor {
 		if fullScreen, !landscape {
-			return .resize(
-				size: CGSize(width: pageWidth,
-							 height: min(height * 0.78, 320)),
-				contentMode: .aspectFit)
+			return HomeCoverCropProcessor(
+				width: pageWidth,
+				height: min(height * 0.78, 320),
+				mode: .fit, anchorTop: true)
 		}
-		return .resize(size: CGSize(width: pageWidth, height: height),
-					   contentMode: .aspectFill)
+		if fullScreen, landscape {
+			return HomeCoverCropProcessor(
+				width: pageWidth, height: height,
+				mode: .fillOrWhole(wholeWidth: pageWidth * 0.56,
+									wholeHeight: height),
+				anchorTop: true)
+		}
+		return fill(width: pageWidth, height: height)
 	}
+
+	/// Exact-box fill for poster/Today/background
+	/// surfaces (see HomeCoverCropProcessor anchors).
+	static func fill(width: CGFloat, height: CGFloat,
+					 anchorTop: Bool = true)
+		-> HomeCoverCropProcessor {
+		HomeCoverCropProcessor(width: width, height: height,
+							   mode: .fill, anchorTop: anchorTop)
+	}
+
+	/// Geometry token for load/prewarm keys: a decode is
+	/// only valid for the box it was made for, so the
+	/// box (rounded to whole points — sub-point jitter
+	/// during rotation must not restart walks) rides in
+	/// every key that can outlive a style switch or a
+	/// rotation.
+	static func geometryToken(width: CGFloat, height: CGFloat,
+							  fullScreen: Bool, landscape: Bool) -> String {
+		"\(Int(width.rounded()))x\(Int(height.rounded()))"
+			+ (fullScreen ? "|full" : "|card")
+			+ (landscape ? "|land" : "|port")
+	}
+
 	/// Hero icon tile (140pt max) / palette sample.
 	static var iconTile: ImageProcessors.Resize {
 		.resize(size: CGSize(width: 140, height: 140),
@@ -57,6 +230,56 @@ private enum _HomeDecode {
 	static var palette: ImageProcessors.Resize {
 		.resize(size: CGSize(width: 42, height: 42),
 				contentMode: .aspectFit)
+	}
+}
+
+/// Today-card artwork at the card's ACTUAL box: the
+/// processors were fixed portrait sizes (180x88 /
+/// 350x220), so in landscape — where the lead card is
+/// ~710pt wide and a compact card ~348pt — every
+/// picture upscaled ~2x and blurred. Keyed by URL +
+/// geometry; the previous box's bitmap (same URL)
+/// stays up while the new box decodes, so rotation
+/// never flashes the gradient. Exact-box centre crop,
+/// as scaledToFill displayed it.
+private struct _TodayArtworkImage: View {
+	let url: URL
+	let width: CGFloat
+	let height: CGFloat
+	let gradient: [Color]
+	@State private var _image: UIImage?
+	@State private var _imageURL: String?
+
+	private var _key: String {
+		url.absoluteString + "|" + _HomeDecode.geometryToken(
+			width: width, height: height,
+			fullScreen: false, landscape: width > height)
+	}
+
+	var body: some View {
+		Group {
+			if let _image, _imageURL == url.absoluteString {
+				Image(uiImage: _image).resizable().scaledToFill()
+			} else {
+				LinearGradient(colors: gradient,
+							   startPoint: .topLeading,
+							   endPoint: .bottomTrailing)
+			}
+		}
+		.frame(width: width, height: height)
+		.clipped()
+		.task(id: _key) {
+			guard width > 0, height > 0 else { return }
+			let request = ImageRequest(
+				url: url,
+				processors: [_HomeDecode.fill(
+					width: width, height: height,
+					anchorTop: false)])
+			guard let image = try? await ImagePipeline.shared.image(for: request),
+				  !Task.isCancelled else { return }
+			_image = image
+			_imageURL = url.absoluteString
+		}
 	}
 }
 
@@ -294,6 +517,21 @@ struct HomeView: View {
 	/// shape. Live sections replace it as soon as the catalog
 	/// rebuild lands; refresh continues behind it.
 	@State private var _snapshot: HomeHeroSnapshot? = HomeHeroSnapshotStore.load()
+	/// Snapshot neighbour artwork decoded OFF the main
+	/// thread into state (current +/- 1, current style),
+	/// keyed item|file|style. The carousel body used to
+	/// decode a neighbour's JPEG synchronously on first
+	/// paint; now the body only reads this dictionary
+	/// (plus the first-frame page load() decoded), and a
+	/// style switch keeps the other rendition up as the
+	/// placeholder while the matching one decodes.
+	@State private var _snapshotImages: [String: UIImage] = [:]
+	/// Link-only custom background, decoded exact-box
+	/// through the pipeline and kept across geometry
+	/// changes (same URL) while the new box loads, so
+	/// rotation never flashes the navy ground.
+	@State private var _customBgLinkImage: UIImage?
+	@State private var _customBgLinkURL = ""
 	private var _heroStyle: WasmHeroStyle { WasmHeroStyle(rawValue: _heroStyleRaw) ?? .fullBleed }
 	private var _heroArtworkStyle: WasmHeroArtworkStyle {
 		WasmHeroArtworkStyle(rawValue: _heroArtworkStyleRaw) ?? .fullArtwork
@@ -1718,10 +1956,24 @@ struct HomeView: View {
 				// collected, so this stays light over a huge
 				// catalog. Both the picker key and the stored
 				// source id are kept, matching Apps filtering.
-				let arcadeIdentities = Set(arcadeRepo.apps.map(arcadeIdentity))
+				// Origins only matter when Top 10 Games is
+				// filtered to chosen original sources. The
+				// common case (no pick, or Arcade itself)
+				// used to scan every catalog entry and build
+				// an identity string for each on every Home
+				// rebuild — pure hero/Home heaviness.
+				let needsOrigins = !top10GamesPicked.isEmpty
+					&& !top10GamesPicked.contains(BuiltInSources.gamesIdentifier)
+					&& !top10GamesPicked.contains(BuiltInSources.gamesName)
+				let arcadeIdentities = needsOrigins
+					? Set(arcadeRepo.apps.map(arcadeIdentity)) : []
 				var arcadeOrigins: [String: Set<String>] = [:]
-				for entry in entries {
-					let identity = arcadeIdentity(entry.app)
+				for entry in entries where needsOrigins {
+					// Entry already carries the normalized
+					// name; re-normalizing every catalog
+					// entry per rebuild was the scan's cost.
+					let identity = (entry.app.id?.lowercased() ?? "name:")
+						+ "|" + entry.normalizedName
 					guard arcadeIdentities.contains(identity) else { continue }
 					arcadeOrigins[identity, default: []].insert(entry.sourceKey)
 					if let sourceID = entry.sourceID {
@@ -1729,7 +1981,9 @@ struct HomeView: View {
 					}
 				}
 				let arcadeSorted = arcadeRepo.apps
-					.map { (app: $0, date: arcadeLatest($0)) }
+					.map { (app: $0, date: arcadeLatest($0),
+							identity: needsOrigins
+								? arcadeIdentity($0) : "") }
 					.sorted { $0.date > $1.date }
 				// Newest 300 overall (hero), plus — when Games
 				// sources are chosen — the newest 300 from those
@@ -1741,15 +1995,15 @@ struct HomeView: View {
 				   !top10GamesPicked.contains(BuiltInSources.gamesIdentifier),
 				   !top10GamesPicked.contains(BuiltInSources.gamesName) {
 					var seenListings = Set(arcadeApps.map {
-						arcadeIdentity($0.app) + "|"
+						$0.identity + "|"
 							+ ($0.app.currentDownloadUrl?.absoluteString ?? "")
 							+ "|" + ($0.app.currentVersion ?? "")
 					})
 					for dated in arcadeSorted where arcadeApps.count < 600 {
-						let origins = arcadeOrigins[arcadeIdentity(dated.app)] ?? []
+						let origins = arcadeOrigins[dated.identity] ?? []
 						guard !top10GamesPicked.isDisjoint(with: origins)
 						else { continue }
-						let listing = arcadeIdentity(dated.app) + "|"
+						let listing = dated.identity + "|"
 							+ (dated.app.currentDownloadUrl?.absoluteString ?? "")
 							+ "|" + (dated.app.currentVersion ?? "")
 						guard seenListings.insert(listing).inserted else { continue }
@@ -1785,8 +2039,9 @@ struct HomeView: View {
 						downloads: app.currentDownloadCount,
 						normalizedName: Entry.normalizedName(
 							forNameLower: appName.lowercased()),
-						originSourceKeys: Array(
-							arcadeOrigins[arcadeIdentity(app)] ?? []).sorted()))
+						originSourceKeys: needsOrigins
+							? Array(arcadeOrigins[dated.identity] ?? []).sorted()
+							: []))
 				}
 			}
 			// Date each candidate ONCE before sorting: the
@@ -2787,6 +3042,8 @@ struct HomeView: View {
 			.background { SourcesReselectSetup() }
 			.onChange(of: _bgRevision) { _ in _loadCustomBg() }
 			.onChange(of: _bgPath) { _ in _loadCustomBg() }
+			.onChange(of: _viewportWidth) { _ in _loadCustomBg() }
+			.onChange(of: _viewportHeight) { _ in _loadCustomBg() }
 			.onChange(of: _heroPage) { _ in
 				if !_hero.isEmpty { HomeHeroSnapshotStore.savePage(_heroPage) }
 			}
@@ -3378,8 +3635,14 @@ struct HomeView: View {
 		let cachedBanner = entry.app.id.flatMap {
 			AppStoreHelper.cachedBannerURL(for: $0)
 		}
+		// Three screenshots, not six: every extra
+		// candidate is another download/decode the hero
+		// walk may pay for (games sources ship the most
+		// screenshots and the flakiest URLs), and the
+		// fourth-plus shot virtually never beats the
+		// first three on fill score.
 		for url in [entry.app.bannerURL, cachedBanner].compactMap({ $0 })
-			+ Array(entry.app.currentScreenshotURLs.prefix(6))
+			+ Array(entry.app.currentScreenshotURLs.prefix(3))
 			+ [entry.source.headerURL].compactMap({ $0 }) {
 			guard url.absoluteString != icon else { continue }
 			// App Store URLs arrive as small thumbnails
@@ -3583,8 +3846,10 @@ struct HomeView: View {
 		// Only an icon-like snapshot may seed the palette; a
 		// screenshot (or a stored hashed tint from an old build)
 		// must not paint the first frame a wrong colour.
+		let iconLike = item.artworkAspect.map { $0 > 0.8 && $0 < 1.25 }
 		let seed = image.flatMap { img in
-			(item.isIconArtwork || _HeroArtworkImage.isIconLike(img)) ? img : nil
+			(item.isIconArtwork || (iconLike ?? _HeroArtworkImage.isIconLike(img)))
+				? img : nil
 		}
 		// Persisted palette first: exact field on frame one,
 		// no slate placeholder and no extraction. Icon URL
@@ -3605,6 +3870,25 @@ struct HomeView: View {
 	/// a link-only background shows the theme colour while it
 	/// loads and simply stays on it if the load fails — the
 	/// ambient hero layer above carries the page either way.
+	/// Exact box the custom background is displayed in
+	/// (the background host's full-window frame), so its
+	/// decode crops to that box instead of retaining an
+	/// uncropped cover bitmap — the old fixed 300x650
+	/// aspectFill kept a wide photo at cover height with
+	/// its full width behind it, and upscaled in
+	/// landscape where the real box is far wider.
+	private var _customBgBox: CGSize {
+		CGSize(width: _viewportWidth + _leadingSafeInset
+				+ _trailingSafeInset + 4,
+			   height: _viewportHeight + _topSafeInset + 160)
+	}
+
+	private var _customBgGeometryToken: String {
+		_HomeDecode.geometryToken(
+			width: _customBgBox.width, height: _customBgBox.height,
+			fullScreen: true, landscape: _isLandscape)
+	}
+
 	@ViewBuilder
 	private var _customBackground: some View {
 		ZStack {
@@ -3615,32 +3899,67 @@ struct HomeView: View {
 				// enough, and blur here taxed every scroll.
 				Image(uiImage: image).resizable().scaledToFill()
 					.saturation(0.55).opacity(0.8)
-			} else if _bgPath.isEmpty, let url = URL(string: _bgURL), !_bgURL.isEmpty {
-				LazyImage(url: url) { state in
-					if let image = state.image {
-						image.resizable().scaledToFill()
-							.saturation(0.55).opacity(0.8)
-							.transition(.opacity)
-					}
-				}
-				.processors([.resize(size: CGSize(width: 300, height: 650), contentMode: .aspectFill)])
+			} else if _bgPath.isEmpty, !_bgURL.isEmpty,
+					  _customBgLinkURL == _bgURL,
+					  let image = _customBgLinkImage {
+				// Same URL, previous box: stays up while the
+				// new box decodes (rotation), never a flash
+				// of navy. A different URL never shows the
+				// old photo.
+				Image(uiImage: image).resizable().scaledToFill()
+					.saturation(0.55).opacity(0.8)
 			}
 		}
 		.frame(maxWidth: .infinity, maxHeight: .infinity)
 		.clipped()
+		.task(id: _bgURL + "|" + _customBgGeometryToken) {
+			await _loadCustomBgLink()
+		}
 	}
 
-	/// Decode the stored custom background once per revision
-	/// (off the render path), tracking the settled state so a
-	/// missing file is a known failure, not a silent navy page
-	/// that still dims the ambient layer.
+	/// Link-only background through the pipeline at the
+	/// exact display box (centre crop, as scaledToFill
+	/// showed it), keyed by URL + geometry.
+	private func _loadCustomBgLink() async {
+		guard _bgPath.isEmpty, !_bgURL.isEmpty,
+			  let url = URL(string: _bgURL) else { return }
+		let box = _customBgBox
+		guard box.width > 0, box.height > 0 else { return }
+		let request = ImageRequest(
+			url: url,
+			processors: [_HomeDecode.fill(
+				width: box.width, height: box.height,
+				anchorTop: false)])
+		guard let image = try? await ImagePipeline.shared.image(for: request),
+			  !Task.isCancelled else { return }
+		_customBgLinkImage = image
+		_customBgLinkURL = _bgURL
+	}
+
+	/// Decode the stored custom background once per
+	/// revision + geometry (off the render path),
+	/// cropped to the exact display box, tracking the
+	/// settled state so a missing file is a known
+	/// failure, not a silent navy page that still dims
+	/// the ambient layer. The previous box's bitmap
+	/// stays up while a rotation re-crops.
 	private func _loadCustomBg() {
 		let revision = _bgRevision + "|" + _bgPath
+			+ "|" + _customBgGeometryToken
 		guard _customBgSettledRevision != revision else { return }
 		let path = _bgPath
+		let box = _customBgBox
 		Task.detached(priority: .utility) {
-			let image = WasmBackgroundStore.loadImage(path: path)
+			let stored = WasmBackgroundStore.loadImage(path: path)
+			let image = stored.flatMap {
+				_HomeDecode.fill(width: box.width, height: box.height,
+								 anchorTop: false).process($0) ?? $0
+			}
 			await MainActor.run {
+				// A newer revision/geometry superseded this
+				// decode while it ran: never paint stale.
+				guard revision == _bgRevision + "|" + _bgPath
+					+ "|" + _customBgGeometryToken else { return }
 				_customBgImage = image
 				_customBgSettledRevision = revision
 			}
@@ -3659,8 +3978,10 @@ struct HomeView: View {
 	/// top of it, so the carousel's total height is the
 	/// same in both styles and switching style moves
 	/// nothing below it.
-	private var _heroTopPad: CGFloat {
-		_heroStyle == .card ? (_isLandscape ? 6 : 12) : 0
+	private var _heroTopPad: CGFloat { _heroTopPad(style: _heroStyle) }
+
+	private func _heroTopPad(style: WasmHeroStyle) -> CGFloat {
+		style == .card ? (_isLandscape ? 6 : 12) : 0
 	}
 
 	/// The ONE hero height budget (top pad + hero), shared
@@ -3681,6 +4002,14 @@ struct HomeView: View {
 	/// 12pt more than Full Screen and the page jumped on
 	/// every style switch.)
 	private var _heroHeightBudget: CGFloat {
+		_heroHeightBudget(style: _heroStyle)
+	}
+
+	/// The same budget for either style, so the snapshot
+	/// store can persist BOTH renditions (Full fit +
+	/// Cards fill) at their exact live boxes whichever
+	/// style is showing when it saves.
+	private func _heroHeightBudget(style: WasmHeroStyle) -> CGFloat {
 		if _isLandscape {
 			// Budgeted from the measured tab-safe scroll
 			// viewport, not a % of the window (the old
@@ -3717,12 +4046,16 @@ struct HomeView: View {
 		// tall hero height (~697 on iPhone 12): only the
 		// artwork's top placement was ordered fixed,
 		// not a shorter hero or a moved title/section.
-		guard _heroStyle != .card else { return base }
+		guard style != .card else { return base }
 		return base + _topSafeInset + 150
 	}
 
 	private var _heroHeight: CGFloat {
 		_heroHeightBudget - _heroTopPad
+	}
+
+	private func _heroHeight(style: WasmHeroStyle) -> CGFloat {
+		_heroHeightBudget(style: style) - _heroTopPad(style: style)
 	}
 
 	/// The ONE finite width every hero page is built at. The old
@@ -3915,11 +4248,18 @@ struct HomeView: View {
 		// and let the geometry feed (new pageWidth) re-
 		// measure. _heroPage/_heroScrollID are untouched,
 		// so the settled page survives rotation.
-		.onChange(of: _viewportWidth) { _ in _heroTransition.invalidate() }
+		.onChange(of: _viewportWidth) { _ in
+			_heroTransition.invalidate()
+			_persistHeroSnapshot()
+		}
+		.onChange(of: _viewportHeight) { _ in _persistHeroSnapshot() }
+		.onChange(of: _heroArtworkStyleRaw) { _ in _persistHeroSnapshot() }
 		// Precompute palettes for current +/- neighbours
 		// BEFORE any swipe, so no icon fetch or extraction
 		// ever happens during the gesture.
-		.task(id: _heroPrewarmKey) { await _prewarmHeroPalettes() }
+		.task(id: _heroPrewarmKey(horizontalInset: horizontalInset)) {
+			await _prewarmHeroPalettes(horizontalInset: horizontalInset)
+		}
 		.accessibilityElement(children: .contain)
 		.accessibilityLabel(String.localized("Featured"))
 	}
@@ -3998,15 +4338,21 @@ struct HomeView: View {
 		}
 	}
 
-	private var _heroPrewarmKey: String {
+	private func _heroPrewarmKey(horizontalInset: CGFloat) -> String {
 		"\(_heroPage)-" + _hero.map(\.id).joined(separator: ",")
+			+ "|" + _HomeDecode.geometryToken(
+				width: _heroPageWidth(horizontalInset: horizontalInset),
+				height: _heroHeight,
+				fullScreen: _heroStyle != .card,
+				landscape: _isLandscape)
+			+ "|" + _heroArtworkStyleRaw
 	}
 
 	/// Warm memory+disk palettes for the current page and
 	/// its neighbours (the only fields a swipe can blend
 	/// between), off the gesture path. Already-cached
 	/// palettes return instantly inside prewarm.
-	private func _prewarmHeroPalettes() async {
+	private func _prewarmHeroPalettes(horizontalInset: CGFloat) async {
 		guard !_hero.isEmpty else { return }
 		// Priority order: current, next (auto-advance /
 		// forward swipe), previous, then further neighbours
@@ -4053,28 +4399,42 @@ struct HomeView: View {
 		// only URLs/ids cross into the parallel tasks.
 		// Arcade pages prewarm artwork in either style.
 		let processor = _HomeDecode.hero(
-			pageWidth: _heroPageWidth(horizontalInset: 0),
+			pageWidth: _heroPageWidth(horizontalInset: horizontalInset),
 			height: _heroHeight,
 			fullScreen: _heroStyle != .card,
 			landscape: _isLandscape)
-		let jobs: [(artwork: URL?, bundleID: String?, icon: URL?, wantsArtwork: Bool)] =
+		// Warm the first THREE candidates, not only the
+		// first: the page walk races three at a time, and
+		// games sources' first artwork URL is routinely
+		// the dead one — warming only it left the swipe
+		// paying full network latency for the picture
+		// that actually lands. All low priority.
+		let jobs: [(artwork: [URL], bundleID: String?, icon: URL?, wantsArtwork: Bool)] =
 			entries.map { entry in
 				let isArcade = entry.sourceID == BuiltInSources.gamesIdentifier
 				let wants = artwork || isArcade
-				return (wants ? _heroArtworkCandidates(entry).first : nil,
+				return (wants
+							? Array(_heroArtworkCandidates(entry).prefix(3))
+							: [],
 					 entry.app.id, entry.app.iconURL, wants)
 			}
 		await withTaskGroup(of: Void.self) { group in
 			for job in jobs {
 				group.addTask {
-					var first = job.artwork
-					if job.wantsArtwork, first == nil, let bundleID = job.bundleID {
-						first = await AppStoreHelper.bannerURL(for: bundleID)
+					var urls = job.artwork
+					if job.wantsArtwork, urls.isEmpty, let bundleID = job.bundleID,
+					   let banner = await AppStoreHelper.bannerURL(for: bundleID) {
+						urls = [banner]
 					}
-					if let first {
-						_ = try? await ImagePipeline.shared.image(
-							for: ImageRequest(url: first,
-											  processors: [processor], priority: .low))
+					await withTaskGroup(of: Void.self) { inner in
+						for url in urls {
+							inner.addTask {
+								_ = try? await ImagePipeline.shared.image(
+									for: ImageRequest(url: url,
+													  processors: [processor],
+													  priority: .low))
+							}
+						}
 					}
 					if let iconURL = job.icon {
 						_ = try? await ImagePipeline.shared.image(
@@ -4418,10 +4778,25 @@ struct HomeView: View {
 		// Artwork in the key: same ids with newly merged
 		// Arcade banner/screenshots must rewrite the
 		// snapshot, not keep serving the icon-only copy.
+		// Geometry in the key: the stored renditions are
+		// exact-box decodes, so a rotation (new page box)
+		// must re-save them at the new box instead of
+		// serving the old orientation's bitmaps. Style is
+		// NOT in the key — both renditions are stored.
+		let fullWidth = _contentWidth
+		let fullHeight = _heroHeight(style: .fullBleed)
+		let cardWidth = max(0, _contentWidth - 56)
+		let cardHeight = _heroHeight(style: .card)
 		let snapshotKey = window.map {
 				$0.id + "@" + (_heroArtworkURL($0)?.absoluteString ?? "")
 			}.joined(separator: "|")
-			+ "#\(_heroPage)#\(_heroArtworkStyleRaw)"
+			+ "#\(_heroPage)#\(_heroArtworkStyleRaw)#"
+			+ _HomeDecode.geometryToken(
+				width: fullWidth, height: fullHeight,
+				fullScreen: true, landscape: _isLandscape)
+			+ "#" + _HomeDecode.geometryToken(
+				width: cardWidth, height: cardHeight,
+				fullScreen: false, landscape: _isLandscape)
 		guard snapshotKey != _lastSnapshotKey else { return }
 		_lastSnapshotKey = snapshotKey
 		let items = window.map { entry -> HomeHeroSnapshotItem in
@@ -4448,24 +4823,80 @@ struct HomeView: View {
 				isArcadeGame: entry.sourceID == BuiltInSources.gamesIdentifier)
 		}
 		// Prefetch only the visible newest ten: there is no
-		// next older batch to warm.
+		// next older batch to warm. ONE live processor/box
+		// for prefetch and the local copy of the showing
+		// style (same request, cache hit — no triple
+		// decode); the other style's rendition is stored
+		// beside it at its own exact box, because no
+		// single bitmap can be both the whole Full Screen
+		// picture and a sharp Cards fill without either
+		// cropping the whole or upscaling the fill.
 		let prefetch = window.compactMap { _heroArtworkURL($0) }
-		HomeHeroSnapshotStore.save(items: items, page: _heroPage,
-								   prefetchURLs: prefetch,
-								   iconStyle: _heroArtworkStyle == .icons)
+		HomeHeroSnapshotStore.save(
+			items: items, page: _heroPage,
+			prefetchURLs: prefetch,
+			iconStyle: _heroArtworkStyle == .icons,
+			fullProcessor: _HomeDecode.hero(
+				pageWidth: fullWidth, height: fullHeight,
+				fullScreen: true, landscape: _isLandscape),
+			cardProcessor: _HomeDecode.hero(
+				pageWidth: cardWidth, height: cardHeight,
+				fullScreen: false, landscape: _isLandscape),
+			liveIsCard: _heroStyle == .card)
+	}
+
+	/// State key for one decoded snapshot rendition.
+	private func _snapshotImageKey(_ item: HomeHeroSnapshotItem,
+								  card: Bool) -> String {
+		item.id + "|" + (item.artworkFile(card: card) ?? "") + (card ? "|card" : "|full")
 	}
 
 	/// The restored hero: same layout as the live carousel,
 	/// painted from local files on the first frame while the
-	/// catalog loads behind it.
+	/// catalog loads behind it. Neighbour artwork decodes
+	/// OFF the main thread into state (current +/- 1 in
+	/// the showing style) — the body never decodes; a
+	/// style switch keeps the other rendition up as the
+	/// placeholder, in the same frame, while the matching
+	/// one decodes behind it.
 	private func _snapshotCarousel(_ snapshot: HomeHeroSnapshot, pageWidth: CGFloat) -> some View {
-		_heroPager(ids: snapshot.items.map(\.id), pageWidth: pageWidth) { index in
-			_snapshotCard(snapshot.items[index],
-					  image: snapshot.images[index]
-						?? HomeHeroSnapshotStore.image(for: snapshot.items[index]),
-					  pageWidth: pageWidth)
+		let card = _heroStyle == .card
+		let decodeKey = snapshot.items.map {
+			_snapshotImageKey($0, card: card)
+		}.joined(separator: ",") + "#\(_heroPage)"
+		return _heroPager(ids: snapshot.items.map(\.id), pageWidth: pageWidth) { index in
+			let item = snapshot.items[index]
+			_snapshotCard(
+				item,
+				image: _snapshotImages[_snapshotImageKey(item, card: card)]
+					?? _snapshotImages[_snapshotImageKey(item, card: !card)]
+					?? (index == snapshot.page ? snapshot.images[index] : nil),
+				pageWidth: pageWidth)
 		}
 		.onAppear { _heroPage = min(max(snapshot.page, 0), snapshot.items.count - 1) }
+		.task(id: decodeKey) {
+			let page = min(max(_heroPage, 0), snapshot.items.count - 1)
+			let indices = [page - 1, page, page + 1]
+				.filter { snapshot.items.indices.contains($0) }
+			let items = indices.map { snapshot.items[$0] }
+			let keys = items.map { _snapshotImageKey($0, card: card) }
+			let decoded: [(String, UIImage)] = await Task.detached(priority: .utility) {
+				zip(keys, items).compactMap { key, item in
+					HomeHeroSnapshotStore.image(for: item, card: card)
+						.map { (key, $0) }
+				}
+			}.value
+			guard !Task.isCancelled else { return }
+			// Keep only the current window (both styles for
+			// the settled page, so a style switch has its
+			// placeholder): state never accumulates a
+			// bitmap per page ever visited.
+			var keep = Set(keys)
+			keep.insert(_snapshotImageKey(snapshot.items[page], card: !card))
+			var next = _snapshotImages.filter { keep.contains($0.key) }
+			for (key, image) in decoded { next[key] = image }
+			_snapshotImages = next
+		}
 	}
 
 	/// Reference-style meta line for the Full Screen hero:
@@ -4603,7 +5034,13 @@ struct HomeView: View {
 
 
 	private func _snapshotCard(_ item: HomeHeroSnapshotItem, image: UIImage?, pageWidth: CGFloat) -> some View {
-		ZStack(alignment: .bottom) {
+		// Icon-in-disguise from the ORIGINAL aspect stored
+		// with the snapshot: the Cards rendition is
+		// cropped to the card box, so its decoded aspect
+		// can no longer confess it was square.
+		let iconLike = item.artworkAspect.map { $0 > 0.8 && $0 < 1.25 }
+			?? image.map(_HeroArtworkImage.isIconLike) ?? false
+		return ZStack(alignment: .bottom) {
 			Group {
 				ZStack {
 					if _heroStyle == .card {
@@ -4615,8 +5052,7 @@ struct HomeView: View {
 							.clipped()
 					}
 					if let image {
-						if !item.isIconArtwork,
-						   !_HeroArtworkImage.isIconLike(image),
+						if !item.isIconArtwork, !iconLike,
 						   item.isArcadeGame == true
 							|| _heroArtworkStyle == .fullArtwork {
 							// Every game/app poster, restored
@@ -4629,8 +5065,7 @@ struct HomeView: View {
 													 height: _heroHeight,
 													 fullScreen: _heroStyle != .card,
 													 landscape: _isLandscape)
-						} else if item.isIconArtwork
-								|| _HeroArtworkImage.isIconLike(image) {
+						} else if item.isIconArtwork || iconLike {
 							// Icon (or icon in disguise): a tile
 							// on the tint field, never blown up.
 							_HeroIconTileImage(image: image,
@@ -4670,15 +5105,32 @@ struct HomeView: View {
 			_heroTextStack(name: item.name,
 						   subtitle: item.subtitle, meta: item.meta,
 						   pageWidth: pageWidth) {
-				// Visual twin of the live GET pill; the real,
-				// tappable button replaces it with the catalog.
-				Text(verbatim: "GET")
-					.font(.wasm(size: _isLandscape ? 13 : 15, weight: .bold))
-					.foregroundStyle(.white)
-					.frame(minWidth: _isLandscape ? 76 : 82,
-						   minHeight: _isLandscape ? 34 : 40)
-					.wasmGlassButton(tone: .onDark)
-					.allowsHitTesting(false)
+				// Visual twin of the live GET pill — same
+				// icon, font, padding and min frame from the
+				// shared metrics, so the snapshot-to-live
+				// swap cannot jump (the old 82x40 / 15pt
+				// twin grew to the live 96x46 / 17pt).
+				HStack(spacing: 6) {
+					Image(systemName: "arrow.down.circle.fill")
+						.font(.wasm(size: HomeGetPillMetrics.fontSize(
+							onImage: true, compact: _isLandscape),
+							weight: .bold))
+					Text(verbatim: "GET")
+						.font(.wasm(size: HomeGetPillMetrics.fontSize(
+							onImage: true, compact: _isLandscape),
+							weight: .bold))
+				}
+				.lineLimit(1)
+				.fixedSize(horizontal: true, vertical: false)
+				.foregroundStyle(.white)
+				.padding(.horizontal, HomeGetPillMetrics.horizontalPadding(
+					onImage: true, compact: _isLandscape))
+				.frame(minWidth: HomeGetPillMetrics.minWidth(
+						onImage: true, compact: _isLandscape),
+					   minHeight: HomeGetPillMetrics.minHeight(
+						onImage: true, compact: _isLandscape))
+				.wasmGlassButton(tone: .onDark)
+				.allowsHitTesting(false)
 			}
 			// Bottom-anchored portrait: GET ends 37pt
 			// above the hero edge (lowered a little at
@@ -5451,10 +5903,13 @@ struct HomeView: View {
 			ZStack(alignment: .topLeading) {
 				Color.clear.frame(height: 88).overlay {
 					if let artwork {
-						LazyImage(url: artwork) { state in
-							if let img = state.image { img.resizable().scaledToFill() }
-							else { LinearGradient(colors: [.blue, .purple], startPoint: .topLeading, endPoint: .bottomTrailing) }
-						}.processors([.resize(size: CGSize(width: 180, height: 88), contentMode: .aspectFill)])
+						// Actual compact-card width: content
+						// minus section padding (40) and
+						// grid spacing (14), halved.
+						_TodayArtworkImage(
+							url: artwork,
+							width: max(0, (_contentWidth - 54) / 2),
+							height: 88, gradient: [.blue, .purple])
 					} else {
 						LinearGradient(colors: [.blue, .purple], startPoint: .topLeading, endPoint: .bottomTrailing)
 					}
@@ -5523,10 +5978,10 @@ struct HomeView: View {
 			ZStack(alignment: .topLeading) {
 				Color.clear.frame(height: 88).overlay {
 					if let artwork {
-						LazyImage(url: artwork) { state in
-							if let img = state.image { img.resizable().scaledToFill() }
-							else { LinearGradient(colors: [.teal, .blue], startPoint: .topLeading, endPoint: .bottomTrailing) }
-						}.processors([.resize(size: CGSize(width: 180, height: 88), contentMode: .aspectFill)])
+						_TodayArtworkImage(
+							url: artwork,
+							width: max(0, (_contentWidth - 54) / 2),
+							height: 88, gradient: [.teal, .blue])
 					} else {
 						LinearGradient(colors: [.teal, .blue], startPoint: .topLeading, endPoint: .bottomTrailing)
 					}
@@ -5585,10 +6040,13 @@ struct HomeView: View {
 				ZStack(alignment: .bottomLeading) {
 					if let image = item.allImageURLs.first ?? linkedApp?.bannerURL ?? linkedApp?.screenshotURLs?.first {
 						Color.clear.frame(height: 220).overlay {
-							LazyImage(url: image) { state in
-								if let img = state.image { img.resizable().scaledToFill() }
-								else { LinearGradient(colors: [.blue, .purple], startPoint: .topLeading, endPoint: .bottomTrailing) }
-							}.processors([.resize(size: CGSize(width: 350, height: 220), contentMode: .aspectFill)])
+							// Actual lead-card width: content
+							// minus section padding (40) —
+							// 350 portrait, ~710 landscape.
+							_TodayArtworkImage(
+								url: image,
+								width: max(0, _contentWidth - 40),
+								height: 220, gradient: [.blue, .purple])
 						}.clipped()
 					} else {
 						LinearGradient(colors: [.blue, .purple], startPoint: .topLeading, endPoint: .bottomTrailing).frame(height: 220)
@@ -7411,17 +7869,32 @@ private struct _HeroArtworkImage: View {
 	/// identity reuse must never show the previous app's
 	/// artwork/banner while the new one loads.
 	@State private var _imageKey: String?
+	/// Which geometry the stored decode was made for.
+	/// A Cards<->Full switch or rotation changes the
+	/// box, so the old decode is only a placeholder:
+	/// it stays up (same app, same frame, no flash or
+	/// move) while the new-box decode loads, but it
+	/// never seeds the walk as if it were current —
+	/// the old key excluded geometry entirely, so the
+	/// stale box's bitmap served forever.
+	@State private var _imageGeometry: String?
 	private var _key: String {
 		candidates.map(\.absoluteString).joined(separator: "|")
 			+ "#" + (iconURL?.absoluteString ?? "")
 			+ "#" + (bundleID ?? "")
 	}
+	private var _geometry: String {
+		_HomeDecode.geometryToken(
+			width: pageWidth, height: height,
+			fullScreen: fullScreen, landscape: landscape)
+	}
+	private var _loadKey: String { _key + "#" + _geometry }
 
-	/// Square-ish decode = icon/logo, not artwork.
+	/// Square-ish ORIGINAL = icon/logo, not artwork.
+	/// The cropped decode's aspect is the box's, so
+	/// this reads the recorded original aspect.
 	static func isIconLike(_ image: UIImage) -> Bool {
-		let size = image.size
-		guard size.width > 0, size.height > 0 else { return false }
-		let aspect = size.width / size.height
+		let aspect = HomeOriginalArtwork.aspect(of: image)
 		return aspect > 0.8 && aspect < 1.25
 	}
 
@@ -7459,7 +7932,7 @@ private struct _HeroArtworkImage: View {
 		.allowsHitTesting(false)
 		.animation(_reduceMotion ? nil : .easeOut(duration: 0.25),
 				   value: _image != nil && _imageKey == _key)
-		.task(id: _key) { await _load() }
+		.task(id: _loadKey) { await _load() }
 	}
 
 	/// One image with a hard deadline. The pipeline's
@@ -7471,13 +7944,15 @@ private struct _HeroArtworkImage: View {
 	/// ship the flakiest artwork URLs, hit this hardest.
 	/// 5s is ample for a cached/CDN image; past it the
 	/// next candidate (then App Store screenshots) wins.
-	private func _loadImage(_ url: URL,
-							processor: ImageProcessors.Resize) async -> UIImage? {
+	private static func _loadImage(_ url: URL,
+							processor: any ImageProcessing,
+							lowPriority: Bool = false) async -> UIImage? {
 		await withTaskGroup(of: UIImage?.self) { group in
 			group.addTask {
 				try? await ImagePipeline.shared.image(
 					for: ImageRequest(url: url,
-									  processors: [processor]))
+									  processors: [processor],
+									  priority: lowPriority ? .low : .normal))
 			}
 			group.addTask {
 				try? await Task.sleep(nanoseconds: 5_000_000_000)
@@ -7520,25 +7995,33 @@ private struct _HeroArtworkImage: View {
 
 	/// Upscale factor the displayed size would need
 	/// (>1 = pixelation); 0 for a degenerate image.
-	/// Fill is bound by the MAX axis; a whole-fit
-	/// picture in Full Screen only needs the MIN
-	/// axis (its fitted size), so a landscape banner
-	/// that fits the width sharp is not failed for
-	/// the height it never has to cover.
+	/// The fitted size is computed FIRST, from the
+	/// original aspect, and scored against that exact
+	/// box: the display zone is min(height*0.78, 320)
+	/// but this used the uncapped height*0.78 (543 on
+	/// iPhone 12), so a sharp fitted screenshot scored
+	/// ~1.7x unsharp, the walk almost never ended, and
+	/// a later candidate could replace a sharp picture
+	/// with an unsharp one. Fill is bound by the MAX
+	/// axis against the page box.
 	private func _displayScale(_ image: UIImage) -> CGFloat {
 		let nativeW = CGFloat(image.cgImage?.width ?? Int(image.size.width))
 		let nativeH = CGFloat(image.cgImage?.height ?? Int(image.size.height))
 		guard nativeW > 0, nativeH > 0 else { return 0 }
 		let scale = max(UIScreen.main.scale, 1)
-		let zoneWidth = landscape && _showsWhole(image)
-			? pageWidth * 0.56 : pageWidth
-		let zoneHeight = !landscape && _showsWhole(image)
-			? height * 0.78 : height
-		let widthScale = zoneWidth * scale / nativeW
-		let heightScale = zoneHeight * scale / nativeH
-		return _showsWhole(image)
-			? min(widthScale, heightScale)
-			: max(widthScale, heightScale)
+		if _showsWhole(image) {
+			let zoneWidth = landscape ? pageWidth * 0.56 : pageWidth
+			let zoneHeight = landscape
+				? height : min(height * 0.78, 320)
+			let aspect = _imageAspect(image)
+			guard aspect > 0 else { return 0 }
+			let fittedWidth = min(zoneWidth, zoneHeight * aspect)
+			let fittedHeight = fittedWidth / aspect
+			return max(fittedWidth * scale / nativeW,
+					   fittedHeight * scale / nativeH)
+		}
+		return max(pageWidth * scale / nativeW,
+				   height * scale / nativeH)
 	}
 
 	/// Fraction of the picture still visible after
@@ -7547,10 +8030,11 @@ private struct _HeroArtworkImage: View {
 	/// the tall portrait card. The walk prefers the
 	/// candidate that loses the least to the crop.
 	private func _visibleFraction(_ image: UIImage) -> CGFloat {
-		let nativeW = CGFloat(image.cgImage?.width ?? Int(image.size.width))
-		let nativeH = CGFloat(image.cgImage?.height ?? Int(image.size.height))
-		guard nativeW > 0, nativeH > 0, height > 0 else { return 0 }
-		let imageAspect = nativeW / nativeH
+		guard height > 0 else { return 0 }
+		// Original aspect, never the cropped decode's
+		// (which is the hero's own aspect by construction
+		// and would score every candidate as lossless).
+		let imageAspect = _imageAspect(image)
 		let heroAspect = pageWidth / height
 		return min(imageAspect, heroAspect)
 			/ max(imageAspect, heroAspect)
@@ -7567,9 +8051,7 @@ private struct _HeroArtworkImage: View {
 	/// Higher wins; the walk stops early on a sharp
 	/// picture that keeps most — or all — of itself.
 	private func _imageAspect(_ image: UIImage) -> CGFloat {
-		let nativeW = CGFloat(image.cgImage?.width ?? Int(image.size.width))
-		let nativeH = CGFloat(image.cgImage?.height ?? Int(image.size.height))
-		return nativeH > 0 ? nativeW / nativeH : 1
+		HomeOriginalArtwork.aspect(of: image)
 	}
 
 	private func _fillScore(_ image: UIImage) -> CGFloat {
@@ -7618,11 +8100,12 @@ private struct _HeroArtworkImage: View {
 		let artworkProcessor = _HomeDecode.hero(
 			pageWidth: pageWidth, height: height,
 			fullScreen: fullScreen, landscape: landscape)
-		var queue: [(url: URL, processor: ImageProcessors.Resize)] =
+		let queue: [(url: URL, processor: HomeCoverCropProcessor)] =
 			candidates.map { ($0, artworkProcessor) }
-		if let iconURL, !candidates.contains(iconURL) {
-			queue.append((iconURL, _HomeDecode.iconTile))
-		}
+		// The icon is NOT queued behind the artwork any
+		// more: it loaded (and decoded) on every page
+		// even when real artwork won. It loads below
+		// only when no artwork landed at all.
 		// Best artwork shown so far this walk, by
 		// fill score (sharp + minimal crop). A sharp
 		// picture that keeps most of itself ends the
@@ -7633,7 +8116,13 @@ private struct _HeroArtworkImage: View {
 		var bestArea: CGFloat = 0
 		var bestScore: CGFloat = 0
 		var bestSharp = false
-		if let current = _image, _imageKey == _key, !_isIconLike {
+		// Seed only a decode made for THIS geometry. A
+		// previous box's bitmap stays on screen as the
+		// placeholder but scores nothing here, so the
+		// first new-box candidate replaces it and the
+		// walk cannot end on the stale decode.
+		if let current = _image, _imageKey == _key,
+		   _imageGeometry == _geometry, !_isIconLike {
 			bestArea = _pixelArea(current)
 			bestScore = _fillScore(current)
 			bestSharp = _isSharpEnough(current)
@@ -7641,35 +8130,98 @@ private struct _HeroArtworkImage: View {
 		}
 		func consider(_ image: UIImage) -> Bool {
 			// Returns true when the walk can stop.
+			// Hard gate: a sharp picture is NEVER
+			// replaced by an unsharp one, whatever the
+			// aspect score says.
+			let sharp = _isSharpEnough(image)
+			guard !bestSharp || sharp else { return false }
 			let score = _fillScore(image)
 			guard score > bestScore + 0.02 else { return false }
 			_image = image
 			_isIconLike = false
 			_imageKey = _key
+			_imageGeometry = _geometry
 			bestArea = _pixelArea(image)
 			bestScore = score
-			bestSharp = _isSharpEnough(image)
+			bestSharp = sharp
 			return _endsWalk(image)
 		}
-		for item in queue {
-			guard let image = await _loadImage(item.url,
-											   processor: item.processor)
-			else { continue }
-			guard !Task.isCancelled else { return }
-			if Self.isIconLike(image) {
-				// Icon in disguise: tile for now (only
-				// when no artwork placeholder is up),
-				// keep walking — a later candidate may
-				// be real artwork.
-				if bestArea == 0,
-				   _image == nil || _imageKey != _key {
-					_image = image
-					_isIconLike = true
-					_imageKey = _key
+		// Parallel walk, three at a time: candidates used
+		// to load strictly one by one, each with its own
+		// 5s deadline, so a games page whose banner URL
+		// was dead/slow (and whose sharp portrait
+		// screenshot never ends the Full Screen walk)
+		// paid the SUM of every candidate's latency
+		// before settling — the games hero felt heavy
+		// and late on every page. Now the first candidate
+		// loads at normal priority and the rest race
+		// behind it at low priority; pictures are
+		// considered as they land (score guard keeps a
+		// worse latecomer from replacing a better one),
+		// and a walk-ending picture cancels the rest.
+		let walkDone = await withTaskGroup(of: UIImage?.self) { group in
+			var cursor = 0
+			while cursor < min(3, queue.count) {
+				let item = queue[cursor]
+				let lowPriority = cursor > 0
+				cursor += 1
+				group.addTask {
+					await Self._loadImage(item.url,
+										  processor: item.processor,
+										  lowPriority: lowPriority)
 				}
-				continue
 			}
-			if consider(image) { return }
+			for await image in group {
+				guard !Task.isCancelled else {
+					group.cancelAll()
+					return true
+				}
+				if let image {
+					if Self.isIconLike(image) {
+						// Icon in disguise: tile for now
+						// (only when no artwork placeholder
+						// is up), keep walking — a later
+						// candidate may be real artwork.
+						if bestArea == 0,
+						   _image == nil || _imageKey != _key {
+							_image = image
+							_isIconLike = true
+							_imageKey = _key
+							_imageGeometry = _geometry
+						}
+					} else if consider(image) {
+						group.cancelAll()
+						return true
+					}
+				}
+				if cursor < queue.count {
+					let item = queue[cursor]
+					cursor += 1
+					group.addTask {
+						await Self._loadImage(item.url,
+											  processor: item.processor,
+											  lowPriority: true)
+					}
+				}
+			}
+			return false
+		}
+		if walkDone { return }
+		guard !Task.isCancelled else { return }
+		// No artwork landed: the source icon becomes the
+		// tile placeholder while the App Store phases
+		// below keep looking (exactly where the queued
+		// icon used to land, minus the wasted load when
+		// artwork won).
+		if bestArea == 0, _image == nil || _imageKey != _key,
+		   let iconURL, !candidates.contains(iconURL),
+		   let image = await Self._loadImage(
+				iconURL, processor: _HomeDecode.iconTile) {
+			guard !Task.isCancelled else { return }
+			_image = image
+			_isIconLike = true
+			_imageKey = _key
+			_imageGeometry = _geometry
 		}
 		guard let bundleID, !bundleID.isEmpty else { return }
 		// Banner: if no banner was cached/known when
@@ -7727,10 +8279,11 @@ private struct _HeroArtworkImage: View {
 		   !queue.contains(where: { $0.url == artwork }) {
 			let request = ImageRequest(url: artwork, processors: [_HomeDecode.iconTile])
 			if let image = try? await ImagePipeline.shared.image(for: request),
-			   !Task.isCancelled {
+				!Task.isCancelled {
 				_image = image
 				_isIconLike = true
 				_imageKey = _key
+				_imageGeometry = _geometry
 			}
 		}
 	}
@@ -8569,10 +9122,8 @@ private struct _Top10Poster: View {
 	/// aspects match, ~0.31 for a 16:9 banner in this
 	/// tall card, ~0.83 for a portrait screenshot.
 	private func _visibleFraction(_ image: UIImage) -> CGFloat {
-		let nativeW = CGFloat(image.cgImage?.width ?? Int(image.size.width))
-		let nativeH = CGFloat(image.cgImage?.height ?? Int(image.size.height))
-		guard nativeW > 0, nativeH > 0 else { return 0 }
-		let imageAspect = nativeW / nativeH
+		// Original aspect, never the cropped decode's.
+		let imageAspect = HomeOriginalArtwork.aspect(of: image)
 		let cardAspect: CGFloat = 140 / 252
 		return min(imageAspect, cardAspect)
 			/ max(imageAspect, cardAspect)
@@ -8611,12 +9162,15 @@ private struct _Top10Poster: View {
 		}
 		func consider(_ image: UIImage) -> Bool {
 			// Returns true when the walk can stop.
+			// Hard gate: never replace sharp with unsharp.
+			let sharp = _isSharpEnough(image)
+			guard !bestSharp || sharp else { return false }
 			let score = _fillScore(image)
 			guard score > bestScore + 0.02 else { return false }
 			_image = image
 			_imageKey = _key
 			bestScore = score
-			bestSharp = _isSharpEnough(image)
+			bestSharp = sharp
 			return bestSharp && _visibleFraction(image) >= 0.62
 		}
 		var tried = Set<String>()
@@ -8630,9 +9184,8 @@ private struct _Top10Poster: View {
 				where tried.insert(variant.absoluteString).inserted {
 					guard let image = try? await ImagePipeline.shared.image(
 						for: ImageRequest(url: variant,
-										  processors: [.resize(
-							size: CGSize(width: 140, height: 252),
-							contentMode: .aspectFill)],
+										  processors: [_HomeDecode.fill(
+											width: 140, height: 252)],
 						priority: .low))
 					else { continue }
 					guard !Task.isCancelled else { return true }
@@ -8749,6 +9302,19 @@ private struct _ShelfPoster: View {
 		(app.id ?? name) + "#"
 			+ _candidates.map(\.absoluteString).joined(separator: "|")
 	}
+	/// The card box changes with orientation (302<->340
+	/// wide): the load key carries the geometry so a
+	/// rotation re-decodes at the new box, while the old
+	/// decode stays up as the placeholder (same app,
+	/// same frame) until it lands. The old key excluded
+	/// geometry, so the stale box served forever.
+	@State private var _imageGeometry: String?
+	private var _geometry: String {
+		_HomeDecode.geometryToken(
+			width: width, height: height,
+			fullScreen: false, landscape: width > height)
+	}
+	private var _loadKey: String { _key + "#" + _geometry }
 	private var _cardAspect: CGFloat { width / height }
 
 	var body: some View {
@@ -8774,7 +9340,7 @@ private struct _ShelfPoster: View {
 		.frame(width: width, height: height)
 		.clipped()
 		.accessibilityHidden(true)
-		.task(id: _key) { await _load() }
+		.task(id: _loadKey) { await _load() }
 	}
 
 	/// Aspect-fill the whole card: taller than the card
@@ -8801,10 +9367,8 @@ private struct _ShelfPoster: View {
 	}
 
 	private func _visibleFraction(_ image: UIImage) -> CGFloat {
-		let nativeW = CGFloat(image.cgImage?.width ?? Int(image.size.width))
-		let nativeH = CGFloat(image.cgImage?.height ?? Int(image.size.height))
-		guard nativeW > 0, nativeH > 0 else { return 0 }
-		let imageAspect = nativeW / nativeH
+		// Original aspect, never the cropped decode's.
+		let imageAspect = HomeOriginalArtwork.aspect(of: image)
 		return min(imageAspect, _cardAspect)
 			/ max(imageAspect, _cardAspect)
 	}
@@ -8824,19 +9388,28 @@ private struct _ShelfPoster: View {
 		// scale — sharp, never upscaled. Smaller
 		// originals pass through and score lower.
 		var bestScore: CGFloat = 0
-		if let current = _image, _imageKey == _key {
+		var bestSharp = false
+		// Seed only a decode made for THIS geometry; a
+		// previous box's bitmap is the placeholder, not
+		// a score the new box must beat.
+		if let current = _image, _imageKey == _key,
+		   _imageGeometry == _geometry {
 			bestScore = _fillScore(current)
-			if _fillScale(current) <= 1.02,
-			   _visibleFraction(current) >= 0.62 { return }
+			bestSharp = _fillScale(current) <= 1.02
+			if bestSharp, _visibleFraction(current) >= 0.62 { return }
 		}
 		func consider(_ image: UIImage) -> Bool {
+			// Hard gate: never replace sharp with unsharp.
+			let sharp = _fillScale(image) <= 1.02
+			guard !bestSharp || sharp else { return false }
 			let score = _fillScore(image)
 			guard score > bestScore + 0.02 else { return false }
 			_image = image
 			_imageKey = _key
+			_imageGeometry = _geometry
 			bestScore = score
-			return _fillScale(image) <= 1.02
-				&& _visibleFraction(image) >= 0.62
+			bestSharp = sharp
+			return sharp && _visibleFraction(image) >= 0.62
 		}
 		var tried = Set<String>()
 		func walk(_ urls: [URL]) async -> Bool {
@@ -8845,9 +9418,8 @@ private struct _ShelfPoster: View {
 				where tried.insert(variant.absoluteString).inserted {
 					guard let image = try? await ImagePipeline.shared.image(
 						for: ImageRequest(url: variant,
-										  processors: [.resize(
-							size: CGSize(width: width, height: height),
-							contentMode: .aspectFill)],
+										  processors: [_HomeDecode.fill(
+											width: width, height: height)],
 						priority: .low))
 					else { continue }
 					guard !Task.isCancelled else { return true }
