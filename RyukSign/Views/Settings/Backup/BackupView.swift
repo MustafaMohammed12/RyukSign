@@ -9,7 +9,259 @@
 //
 
 import SwiftUI
+import UIKit
 import NimbleViews
+
+
+// MARK: - Backup job center
+
+/// Owns every long backup job (create, upload, download,
+/// open, restore, sign-in, delete) so it keeps running
+/// while he browses the rest of the app: the job is not
+/// tied to the Backups page, Hide only shrinks the capsule
+/// to a mini pill, and results that need the Backups page
+/// (restore sheet, password, save-to-Files picker) wait
+/// here until he comes back to it.
+@MainActor
+final class BackupJobCenter: ObservableObject {
+	static let shared = BackupJobCenter()
+
+	struct PendingImport: Identifiable {
+		let id = UUID()
+		let url: URL
+		let isTemporary: Bool
+		let needsPassword: Bool
+	}
+
+	@Published private(set) var isRunning = false
+	@Published private(set) var isMinimized = false
+	/// The Backups page can sit inside a sheet (Home
+	/// profile), where the root capsule is behind the
+	/// sheet: the page shows its own capsule and the root
+	/// one stands down, so there is never two of them.
+	@Published var isBackupPageVisible = false
+	@Published var pendingImport: PendingImport?
+	@Published var pendingArchive: BackupArchive?
+	@Published var pendingExportURL: URL?
+
+	private var _task: Task<Void, Never>?
+	private var _generation = 0
+	private var _backgroundTask: UIBackgroundTaskIdentifier = .invalid
+
+	/// Starts a job unless one is already running. The work
+	/// runs in a task this center owns, so leaving the
+	/// Backups page (or hiding the capsule) never stops it.
+	@discardableResult
+	func run(_ work: @escaping @MainActor () async -> Void) -> Bool {
+		guard !isRunning else {
+			Toast.error(String.localized("A backup job is already running."))
+			show()
+			return false
+		}
+		isRunning = true
+		isMinimized = false
+		_generation += 1
+		let generation = _generation
+		// Grace period if he leaves the app mid-backup;
+		// iOS still decides how long that lasts.
+		_backgroundTask = UIApplication.shared.beginBackgroundTask(
+			withName: "WasmSign backup"
+		) { [weak self] in
+			Task { @MainActor in self?._endBackgroundTask() }
+		}
+		_task = Task { @MainActor in
+			await work()
+			guard generation == _generation else { return }
+			_task = nil
+			_endBackgroundTask()
+			withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
+				isRunning = false
+				isMinimized = false
+			}
+		}
+		return true
+	}
+
+	func cancel() {
+		_task?.cancel()
+	}
+
+	/// Hide is not cancel: the capsule shrinks to a mini
+	/// pill with the live percent, the job keeps running,
+	/// and one tap on the pill brings the capsule back.
+	func hide() {
+		withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
+			isMinimized = true
+		}
+	}
+
+	func show() {
+		withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
+			isMinimized = false
+		}
+	}
+
+	private func _endBackgroundTask() {
+		guard _backgroundTask != .invalid else { return }
+		UIApplication.shared.endBackgroundTask(_backgroundTask)
+		_backgroundTask = .invalid
+	}
+}
+
+// MARK: - Floating backup capsule
+
+/// Option 3, from the update-card idea: a floating glass
+/// capsule above the tab bar with the live phase, percent
+/// and progress, plus Hide and Cancel. It never blocks
+/// the app — everything behind it stays usable while the
+/// backup runs. Hide shrinks it to a mini ring pill;
+/// tapping the pill reopens the capsule.
+struct BackupJobCapsule: View {
+	/// True for the app-root mount; the in-page mount
+	/// leaves it false and sits closer to the bottom.
+	var atRoot = false
+	@ObservedObject private var _job = BackupJobCenter.shared
+	@ObservedObject private var _manager = BackupManager.shared
+	@ObservedObject private var _drive = GoogleDriveBackup.shared
+	@ObservedObject private var _bottomBar = BottomBarMetrics.shared
+
+	private var _phaseText: String {
+		_manager.phaseText ?? _drive.phaseText ?? String.localized("Working…")
+	}
+
+	private var _progress: Double? {
+		_manager.phaseText != nil ? _manager.progress : _drive.progress
+	}
+
+	var body: some View {
+		if _job.isRunning && (!atRoot || !_job.isBackupPageVisible) {
+			Group {
+				if _job.isMinimized {
+					_miniPill
+				} else {
+					_capsule
+				}
+			}
+			.padding(.horizontal, 16)
+			.padding(.bottom, atRoot ? 60 + _bottomBar.height : 16)
+			.transition(.move(edge: .bottom).combined(with: .opacity))
+		}
+	}
+
+	private var _capsule: some View {
+		HStack(spacing: 12) {
+			_ring(size: 46)
+
+			VStack(alignment: .leading, spacing: 5) {
+				HStack(alignment: .firstTextBaseline, spacing: 8) {
+					Text(verbatim: _phaseText)
+						.font(.wasm(.subheadline).weight(.semibold))
+						.lineLimit(2)
+						.fixedSize(horizontal: false, vertical: true)
+					Spacer(minLength: 0)
+					if let progress = _progress {
+						Text(verbatim: "\(Int((min(max(progress, 0), 1) * 100).rounded()))%")
+							.font(.wasm(.headline).weight(.bold))
+							.monospacedDigit()
+					}
+				}
+				_bar
+			}
+
+			VStack(spacing: 8) {
+				Button {
+					_job.hide()
+				} label: {
+					Label(String.localized("Hide"), systemImage: "eye.slash")
+						.font(.wasm(.footnote).weight(.semibold))
+						.frame(minWidth: 76, minHeight: 30)
+						.wasmGlassButton(corner: 15)
+				}
+				.accessibilityLabel(String.localized("Hide backup progress"))
+
+				Button(role: .destructive) {
+					_job.cancel()
+				} label: {
+					Label(String.localized("Cancel"), systemImage: "xmark")
+						.font(.wasm(.footnote).weight(.semibold))
+						.foregroundStyle(.red)
+						.frame(minWidth: 76, minHeight: 30)
+						.wasmGlassButton(corner: 15)
+				}
+				.accessibilityLabel(String.localized("Cancel backup"))
+			}
+		}
+		.padding(.horizontal, 16)
+		.padding(.vertical, 14)
+		.frame(maxWidth: 540)
+		.wasmGlassButton(corner: 28, flat: true)
+		.shadow(color: .black.opacity(0.22), radius: 16, y: 6)
+	}
+
+	private var _miniPill: some View {
+		Button {
+			_job.show()
+		} label: {
+			HStack(spacing: 8) {
+				_ring(size: 26)
+				if let progress = _progress {
+					Text(verbatim: "\(Int((min(max(progress, 0), 1) * 100).rounded()))%")
+						.font(.wasm(.subheadline).weight(.semibold))
+						.monospacedDigit()
+				}
+				Image(systemName: "chevron.up")
+					.font(.wasm(.caption2).weight(.bold))
+					.opacity(0.55)
+			}
+			.padding(.horizontal, 13)
+			.padding(.vertical, 9)
+			.wasmGlassButton(corner: 24, flat: true)
+			.shadow(color: .black.opacity(0.22), radius: 12, y: 5)
+		}
+		.buttonStyle(.wasmPress(scale: 0.97))
+		.accessibilityLabel(String.localized("Show backup progress"))
+	}
+
+	@ViewBuilder
+	private func _ring(size: CGFloat) -> some View {
+		ZStack {
+			if let progress = _progress {
+				Circle()
+					.stroke(Color.teal.opacity(0.25), lineWidth: 3)
+				Circle()
+					.trim(from: 0, to: min(max(progress, 0), 1))
+					.stroke(Color.teal, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+					.rotationEffect(.degrees(-90))
+					.animation(.easeInOut(duration: 0.3), value: progress)
+				Image(systemName: "archivebox.fill")
+					.font(.system(size: size * 0.38, weight: .semibold))
+					.foregroundStyle(.teal)
+			} else {
+				ProgressView()
+					.controlSize(size > 30 ? .regular : .small)
+					.tint(.teal)
+			}
+		}
+		.frame(width: size, height: size)
+	}
+
+	@ViewBuilder
+	private var _bar: some View {
+		if let progress = _progress {
+			GeometryReader { geometry in
+				ZStack(alignment: .leading) {
+					Capsule()
+						.fill(Color.primary.opacity(0.14))
+					Capsule()
+						.fill(Color.teal)
+						.frame(width: max(geometry.size.width * min(max(progress, 0), 1), 6))
+						.animation(.easeInOut(duration: 0.3), value: progress)
+				}
+			}
+			.frame(height: 6)
+		}
+	}
+}
 
 // MARK: - View
 struct BackupView: View {
@@ -17,8 +269,7 @@ struct BackupView: View {
 	@ObservedObject private var _manager = BackupManager.shared
 	@Environment(\.openURL) private var _openURL
 
-	@State private var _isWorking = false
-	@State private var _workTask: Task<Void, Never>?
+	@ObservedObject private var _job = BackupJobCenter.shared
 	@State private var _showRestorePassword = false
 	@State private var _password = ""
 	@State private var _pendingImportURL: URL?
@@ -27,7 +278,6 @@ struct BackupView: View {
 	@State private var _showExportPicker = false
 	@State private var _exportToDrive = false
 	@State private var _pendingExport: (components: BackupComponents, password: String)?
-	@State private var _pendingSummary: BackupRestoreSummary?
 	@State private var _pendingRestore: (archive: BackupArchive, components: BackupComponents)?
 	@State private var _sizes: [BackupComponents: Int64] = [:]
 	@State private var _showGoogleSetup = false
@@ -71,12 +321,22 @@ struct BackupView: View {
 			_driveSection
 			_filesSection
 		}
-		.disabled(_isWorking)
-		.animation(.easeInOut(duration: 0.2), value: _isWorking)
-		.overlay { _workingOverlay }
+		.overlay(alignment: .bottom) { BackupJobCapsule() }
+		.onAppear { _job.isBackupPageVisible = true }
+		.onDisappear { _job.isBackupPageVisible = false }
 		.task {
 			_sizes = await BackupManager.shared.componentSizes()
 			if _drive.isSignedIn { try? await _drive.refreshBackups() }
+			_consumePending()
+		}
+		.onChange(of: _job.pendingImport?.id) { _ in _consumePending() }
+		.onChange(of: _job.pendingArchive?.id) { _ in _consumePending() }
+		.onChange(of: _job.pendingExportURL) { _ in _consumePending() }
+		.onChange(of: _job.isRunning) { running in
+			if !running {
+				_consumePending()
+				Task { _sizes = await BackupManager.shared.componentSizes() }
+			}
 		}
 		.sheet(isPresented: $_showExportPicker, onDismiss: _runExport) {
 			let available = BackupManager.shared.availableComponents()
@@ -306,6 +566,7 @@ struct BackupView: View {
 	private var _driveSection: some View {
 		NBSection(String.localized("Google Drive")) {
 			Button {
+				guard _guardIdle() else { return }
 				guard _drive.isSignedIn else { _signIn(); return }
 				guard _hasSelection else { _emptySelectionToast(); return }
 				_exportToDrive = true
@@ -319,6 +580,7 @@ struct BackupView: View {
 			.settingsAnchor(String.localized("Back Up All"))
 
 			Button {
+				guard _guardIdle() else { return }
 				guard _drive.isSignedIn else { _signIn(); return }
 				guard let newest = _drive.backups.first else {
 					Toast.error(String.localized("No backups in Google Drive yet."))
@@ -376,6 +638,7 @@ struct BackupView: View {
 	private var _filesSection: some View {
 		NBSection(String.localized("Files")) {
 			Button {
+				guard _guardIdle() else { return }
 				guard _hasSelection else { _emptySelectionToast(); return }
 				_exportToDrive = false
 				_pendingExport = nil
@@ -388,6 +651,7 @@ struct BackupView: View {
 			.settingsAnchor(String.localized("Export to Files"))
 
 			Button {
+				guard _guardIdle() else { return }
 				DocumentPicker.open([.ryukBackup], folder: .backups) { urls in
 					guard let url = urls.first else { return }
 					_pendingImportURL = url
@@ -474,62 +738,55 @@ struct BackupView: View {
 		.onAppear { _clientIDField = _drive.clientID }
 	}
 
-	// MARK: Progress card
+	// MARK: Actions
 
-	/// One card for every long backup job — creating, encrypting,
-	/// uploading, downloading, decrypting, extracting, restoring:
-	/// what is happening now, how far along it is, and Cancel.
-	/// Local phases come from BackupManager, Drive transfer
-	/// phases from GoogleDriveBackup; whichever is running wins.
-	private var _phaseText: String {
-		_manager.phaseText ?? _drive.phaseText ?? String.localized("Working…")
+	/// One backup job at a time: starting another while one
+	/// runs brings its capsule back instead of queueing.
+	private func _guardIdle() -> Bool {
+		guard !_job.isRunning else {
+			Toast.error(String.localized("A backup job is already running."))
+			_job.show()
+			return false
+		}
+		return true
 	}
 
-	private var _phaseProgress: Double? {
-		_manager.phaseText != nil ? _manager.progress : _drive.progress
-	}
-
-	@ViewBuilder
-	private var _workingOverlay: some View {
-		if _isWorking {
-			ZStack {
-				Color(.systemBackground).opacity(0.6).ignoresSafeArea()
-				VStack(spacing: 14) {
-					Image(systemName: "archivebox.fill")
-						.font(.title)
-						.foregroundStyle(.teal)
-
-					Text(verbatim: _phaseText)
-						.font(.wasm(.headline))
-						.multilineTextAlignment(.center)
-						.fixedSize(horizontal: false, vertical: true)
-
-					if let progress = _phaseProgress {
-						Text(verbatim: "\(Int((progress * 100).rounded()))%")
-							.font(.wasm(.largeTitle).weight(.bold))
-							.monospacedDigit()
-						ProgressView(value: min(max(progress, 0), 1))
-							.frame(width: 220)
-					} else {
-						ProgressView()
-							.controlSize(.large)
-					}
-
-					Button(String.localized("Cancel"), role: .cancel) {
-						_workTask?.cancel()
-					}
-					.font(.wasm(.body).weight(.semibold))
-					.padding(.top, 2)
-				}
-				.padding(28)
-				.frame(maxWidth: 300)
-				.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
+	/// Results a background job left for this page: a
+	/// downloaded backup to open, an opened backup to
+	/// restore, or a created backup to save to Files.
+	/// Consumed on arrival and again on return, so hiding
+	/// the capsule and browsing elsewhere loses nothing.
+	private func _consumePending() {
+		// A result lands a beat before its job clears
+		// isRunning; consuming then would try to start the
+		// next job (opening the downloaded backup) while
+		// the center still counts the old one as running.
+		// Wait for idle — onChange(isRunning) retries.
+		guard !_job.isRunning else { return }
+		if let pending = _job.pendingImport {
+			_job.pendingImport = nil
+			_pendingImportURL = pending.url
+			_pendingImportIsTemporary = pending.isTemporary
+			_password = ""
+			if pending.needsPassword {
+				_showRestorePassword = true
+			} else {
+				_openBackup()
 			}
-			.transition(.opacity)
+		}
+		if let archive = _job.pendingArchive {
+			_job.pendingArchive = nil
+			guard !archive.contents.isEmpty else {
+				Toast.error(String.localized("This backup is empty."))
+				return
+			}
+			_archive = archive
+		}
+		if let url = _job.pendingExportURL {
+			_job.pendingExportURL = nil
+			DocumentPicker.export([url])
 		}
 	}
-
-	// MARK: Actions
 
 	private var _hasSelection: Bool {
 		!_selected.intersection(
@@ -546,8 +803,7 @@ struct BackupView: View {
 			_showGoogleSetup = true
 			return
 		}
-		_isWorking = true
-		_workTask = Task {
+		_job.run {
 			do {
 				try await _drive.signIn()
 				Toast.success(String.localized("Signed in to Google Drive"))
@@ -556,7 +812,6 @@ struct BackupView: View {
 					Toast.error(error.localizedDescription)
 				}
 			}
-			_isWorking = false
 		}
 	}
 
@@ -570,8 +825,7 @@ struct BackupView: View {
 		guard let pending = _pendingExport else { return }
 		_pendingExport = nil
 		let toDrive = _exportToDrive
-		_isWorking = true
-		_workTask = Task {
+		_job.run {
 			do {
 				let url = try await BackupManager.shared.makeBackup(
 					password: pending.password,
@@ -584,9 +838,11 @@ struct BackupView: View {
 					Toast.success(String.localized("Backed up to Google Drive"))
 				} else {
 					Toast.success(String.localized("Backup created"))
-					DocumentPicker.export([url])
+					// The save picker belongs to the Backups
+					// page: if he hid the capsule and went
+					// elsewhere, it waits there for him.
+					_job.pendingExportURL = url
 				}
-				_sizes = await BackupManager.shared.componentSizes()
 			} catch {
 				if error is CancellationError {
 					Toast.error(String.localized("Backup cancelled."))
@@ -594,26 +850,19 @@ struct BackupView: View {
 					Toast.error(error.localizedDescription)
 				}
 			}
-			_isWorking = false
 		}
 	}
 
 	private func _restoreFromDrive(_ backup: DriveBackupFile) {
-		_isWorking = true
-		_workTask = Task {
+		_job.run {
 			do {
 				let url = try await _drive.downloadBackup(backup)
-				_pendingImportURL = url
-				_pendingImportIsTemporary = true
-				_password = ""
-				_isWorking = false
-				if BackupCrypto.isEncrypted(url) {
-					_showRestorePassword = true
-				} else {
-					_openBackup()
-				}
+				_job.pendingImport = .init(
+					url: url,
+					isTemporary: true,
+					needsPassword: BackupCrypto.isEncrypted(url)
+				)
 			} catch {
-				_isWorking = false
 				if !(error is CancellationError) {
 					Toast.error(error.localizedDescription)
 				}
@@ -622,15 +871,14 @@ struct BackupView: View {
 	}
 
 	private func _deleteFromDrive(_ backup: DriveBackupFile) {
-		_isWorking = true
-		_workTask = Task {
+		guard _guardIdle() else { return }
+		_job.run {
 			do {
 				try await _drive.deleteBackup(backup)
 				Toast.success(String.localized("Backup deleted from Google Drive"))
 			} catch {
 				Toast.error(error.localizedDescription)
 			}
-			_isWorking = false
 		}
 	}
 
@@ -638,22 +886,15 @@ struct BackupView: View {
 		guard let url = _pendingImportURL else { return }
 		let password = _password
 		let temporary = _pendingImportIsTemporary
-		_isWorking = true
-		_workTask = Task {
+		_job.run {
 			do {
 				let archive = try await BackupManager.shared.open(url, password: password)
-				_isWorking = false
 				if temporary {
 					try? FileManager.default.removeItem(
 						at: url.deletingLastPathComponent())
 				}
-				guard !archive.contents.isEmpty else {
-					Toast.error(String.localized("This backup is empty."))
-					return
-				}
-				_archive = archive
+				_job.pendingArchive = archive
 			} catch {
-				_isWorking = false
 				if error is CancellationError {
 					Toast.error(String.localized("Restore cancelled."))
 				} else {
@@ -666,18 +907,14 @@ struct BackupView: View {
 	private func _runRestore() {
 		guard let pending = _pendingRestore else { return }
 		_pendingRestore = nil
-		_isWorking = true
-		_workTask = Task {
-			_pendingSummary = await BackupManager.shared.restore(
+		_job.run {
+			let summary = await BackupManager.shared.restore(
 				pending.archive, components: pending.components)
-			_isWorking = false
-			_presentRestoreComplete()
+			_presentRestoreComplete(summary)
 		}
 	}
 
-	private func _presentRestoreComplete() {
-		guard let summary = _pendingSummary else { return }
-		_pendingSummary = nil
+	private func _presentRestoreComplete(_ summary: BackupRestoreSummary) {
 
 		let needsRestart = !summary.restored.intersection([.settings, .certificates, .library, .files, .accounts]).isEmpty
 		let message = needsRestart
