@@ -27,6 +27,11 @@ struct BackupComponents: OptionSet, Hashable, Codable {
 	/// (profile/background pictures included).
 	static let files = BackupComponents(rawValue: 1 << 6)
 
+	/// Every component: all switches on.
+	static let all: BackupComponents = [
+		.certificates, .sources, .settings, .tweaks, .accounts, .library, .files,
+	]
+
 	static let ordered: [BackupComponents] = [
 		.certificates, .library, .sources, .settings, .tweaks, .files, .accounts,
 	]
@@ -208,6 +213,9 @@ final class BackupManager {
 		var telegramPinnedChatIds: String?
 		var webManagerPassword: String?
 		var tweakStoreItems: [String: String]?
+		var googleClientID: String?
+		var googleRefreshToken: String?
+		var googleEmail: String?
 	}
 
 	private static var _telegramDirectory: URL {
@@ -233,15 +241,28 @@ final class BackupManager {
 		]
 	}
 
-	/// Managed Documents folders backed up as the Files component.
+	/// Managed folders backed up as the Files component.
 	/// Signed/Unsigned travel as Library Apps, Certificates and
-	/// Tweaks as their own components, Logs are diagnostics.
+	/// Tweaks as their own components; everything else the app
+	/// keeps — exported IPAs, entitlements, the Web Manager
+	/// inbox, activity logs and the trash — travels here.
 	private var _filesRoots: [(archiveName: String, source: URL)] {
 		[
 			("files/archives", _fm.archives),
 			("files/entitlements", _fm.entitlementsLibrary),
 			("files/webManager", _fm.webManagerInbox),
+			("files/logs", _fm.logs),
+			("files/trash", URL.applicationSupportDirectory
+				.appendingPathComponent("Trash", isDirectory: true)),
 		]
+	}
+
+	/// Local HTTPS install certificate + private key. A secret,
+	/// so it travels inside Accounts & Tokens (encrypted only),
+	/// never in Settings or Files.
+	private static var _localCertificateDirectory: URL {
+		URL.applicationSupportDirectory
+			.appendingPathComponent("LocalCertificate", isDirectory: true)
 	}
 
 	private static let _managedDocumentsNames: Set<String> = [
@@ -303,11 +324,55 @@ final class BackupManager {
 			.accounts: (GitHubTokenStore.token != nil ? 1 : 0)
 				+ (TelegramCredentials().isConfigured ? 1 : 0)
 				+ TweakStoreAccount.signedInStoreCount
-				+ (UserDefaults.standard.string(forKey: "Feather.webManager.pass")?.isEmpty == false ? 1 : 0),
+				+ (GoogleDriveBackup.shared.isSignedIn ? 1 : 0)
+				+ (UserDefaults.standard.string(forKey: "Feather.webManager.pass")?.isEmpty == false ? 1 : 0)
+				+ (_fm.fileExists(atPath: Self._localCertificateDirectory.path) ? 1 : 0),
 		]
 		var components: BackupComponents = []
 		for (component, count) in counts where count > 0 { components.insert(component) }
 		return (components, counts)
+	}
+
+	/// On-device size of each component, for the Watusi-style
+	/// Storage breakdown. URL lists are gathered on the main actor;
+	/// the recursive sizing runs detached so a multi-gigabyte
+	/// Library never stalls the screen.
+	func componentSizes() async -> [BackupComponents: Int64] {
+		var roots: [BackupComponents: [URL]] = [:]
+		roots[.certificates] = Storage.shared.getAllCertificates().flatMap { cert in
+			[Storage.shared.getFile(.certificate, from: cert),
+			 Storage.shared.getFile(.provision, from: cert)].compactMap { $0 }
+		}
+		roots[.library] = Storage.shared.getAllApps().compactMap {
+			Storage.shared.getUuidDirectory(for: $0)
+		}
+		roots[.settings] = Self._settingsExtras.map(\.source)
+		roots[.tweaks] = [_fm.tweaksLibrary]
+		roots[.files] = _filesRoots.map(\.source) + _looseDocuments()
+		roots[.accounts] = [
+			Self._telegramDirectory, Self._telegramChatsCache,
+			Self._localCertificateDirectory,
+		]
+		let sourcesBytes = Int64(Storage.shared.getSources().reduce(0) {
+			$0 + ($1.sourceURL?.absoluteString.utf8.count ?? 0)
+				+ ($1.name?.utf8.count ?? 0) + 64
+		})
+		let settingsBytes = Int64((try? PropertyListSerialization.data(
+			fromPropertyList: UserDefaults.standard.dictionaryRepresentation()
+				.filter { Self.isBackupableSettingKey($0.key) },
+			format: .binary, options: 0))?.count ?? 0)
+
+		return await Task.detached(priority: .utility) {
+			var sizes: [BackupComponents: Int64] = [:]
+			for (component, urls) in roots {
+				sizes[component] = urls.reduce(Int64(0)) {
+					$0 + FileManager.default.allocatedSize(at: $1)
+				}
+			}
+			sizes[.sources] = sourcesBytes
+			sizes[.settings, default: 0] += settingsBytes
+			return sizes
+		}.value
 	}
 
 	func makeBackup(password: String, components: BackupComponents) async throws -> URL {
@@ -452,12 +517,20 @@ final class BackupManager {
 				telegramDbKey: TelegramKeychain.get("dbKey"),
 				telegramPinnedChatIds: UserDefaults.standard.string(forKey: "telegramPinnedChatIds"),
 				webManagerPassword: UserDefaults.standard.string(forKey: "Feather.webManager.pass"),
-				tweakStoreItems: tweakStoreItems.isEmpty ? nil : tweakStoreItems
+				tweakStoreItems: tweakStoreItems.isEmpty ? nil : tweakStoreItems,
+				googleClientID: GoogleDriveBackup.shared.isConfigured
+					? GoogleDriveBackup.shared.clientID : nil,
+				googleRefreshToken: GoogleDriveBackup.shared.refreshTokenForBackup,
+				googleEmail: GoogleDriveBackup.shared.accountEmail
 			)
 			let hasTelegram = secrets.telegramApiId != nil || secrets.telegramApiHash != nil
+			let hasLocalCertificate = _fm.fileExists(
+				atPath: Self._localCertificateDirectory.path)
 			let hasAnything = secrets.githubToken != nil || hasTelegram
 				|| !tweakStoreItems.isEmpty
+				|| secrets.googleRefreshToken != nil
 				|| secrets.webManagerPassword?.isEmpty == false
+				|| hasLocalCertificate
 			if hasAnything {
 				let accountsDir = staging.appendingPathComponent("accounts")
 				try _fm.createDirectory(at: accountsDir, withIntermediateDirectories: true)
@@ -482,10 +555,16 @@ final class BackupManager {
 					}
 				}
 
+				if hasLocalCertificate {
+					entries.append((Self._localCertificateDirectory,
+									"accounts/localCertificate"))
+				}
 				counts[String(BackupComponents.accounts.rawValue)] =
 					(secrets.githubToken != nil ? 1 : 0) + (hasTelegram ? 1 : 0)
 					+ TweakStoreAccount.signedInStoreCount
+					+ (secrets.googleRefreshToken != nil ? 1 : 0)
 					+ (secrets.webManagerPassword?.isEmpty == false ? 1 : 0)
+					+ (hasLocalCertificate ? 1 : 0)
 				written.insert(.accounts)
 			}
 		}
@@ -719,6 +798,13 @@ final class BackupManager {
 					UserDefaults.standard.set(pass, forKey: "Feather.webManager.pass")
 					added += 1
 				}
+				if secrets.googleRefreshToken != nil || secrets.googleClientID != nil {
+					GoogleDriveBackup.shared.restoreAccount(
+						clientID: secrets.googleClientID,
+						refreshToken: secrets.googleRefreshToken,
+						email: secrets.googleEmail)
+					if secrets.googleRefreshToken != nil { added += 1 }
+				}
 				if secrets.telegramApiId != nil || secrets.telegramApiHash != nil {
 					TelegramKeychain.set(secrets.telegramApiId, for: "apiId")
 					TelegramKeychain.set(secrets.telegramApiHash, for: "apiHash")
@@ -749,6 +835,15 @@ final class BackupManager {
 					}
 					added += 1
 				}
+			}
+			let localCertSrc = accountsDir.appendingPathComponent("localCertificate")
+			if _fm.fileExists(atPath: localCertSrc.path) {
+				// Replace wholesale so cert, key and profile stay
+				// one matched set; restart applies it.
+				try? _fm.removeItem(at: Self._localCertificateDirectory)
+				try? _fm.copyItem(at: localCertSrc,
+								  to: Self._localCertificateDirectory)
+				added += 1
 			}
 			summary.record(.accounts, added: added, skipped: 0)
 		}

@@ -1182,7 +1182,11 @@ content.body = "Update \(available.version) available"
 	@MainActor
 	private func pollInstallProgress(keepingAlive server: ServerInstaller? = nil, viewModel: InstallerStatusViewModel? = nil, retryURL: URL? = nil) async -> Bool {
 		_ = server // local OTA server must outlive the install prompt
-		guard let bundleId = Bundle.main.bundleIdentifier else { return false }
+		// Track the copy being installed, not the running one:
+		// across the bundle-ID move they differ, and polling the
+		// running ID would never see the new app install.
+		guard let bundleId = _lastSignedUpdate?.identifier ?? Bundle.main.bundleIdentifier else { return false }
+		let replacesRunningApp = bundleId == Bundle.main.bundleIdentifier
 		var started = false
 		var deliveredAt: Date?
 		var didRetryOpen = false
@@ -1199,12 +1203,15 @@ content.body = "Update \(available.version) available"
 			// Short grace for installd to settle (or re-request a
 			// range) before the process goes away for good.
 			if let deliveredAt, Date().timeIntervalSince(deliveredAt) > 1 {
-				_closeForUpdate()
+				// A different-identity copy installs beside this
+				// one; closing would only hide the backup/restore
+				// guidance in the copy the user is standing in.
+				if replacesRunningApp { _closeForUpdate() } else { deleteUpdateFiles() }
 				return true
 			}
 			if started && raw == 0 {
 				_setInstallProgress(1)
-				_closeForUpdate()
+				if replacesRunningApp { _closeForUpdate() } else { deleteUpdateFiles() }
 				return true
 			}
 			// No manifest fetch, no payload, no install progress
@@ -1353,7 +1360,7 @@ try? await Task.sleep(nanoseconds: 100_000_000)
 		// signing/installing the wrong app over ourselves.
 		// Build tags carry no marketing version to match, so
 		// only the bundle ID is checked for them.
-		var ownIDs: Set<String> = ["ryuk2.anoxclan.com"]
+		var ownIDs: Set<String> = ["io.wasmsign.ios", "ryuk2.anoxclan.com"]
 		if let running = Bundle.main.bundleIdentifier {
 			ownIDs.insert(running.lowercased())
 		}
@@ -1389,7 +1396,14 @@ try? await Task.sleep(nanoseconds: 100_000_000)
 		} else {
 			options = OptionsManager.shared.options
 		}
-		options.appIdentifier = Bundle.main.bundleIdentifier
+		// Preserve the downloaded copy's own identity: from
+		// v6.30 that is io.wasmsign.ios, so an update signed by
+		// the legacy ryuk2.anoxclan.com copy installs beside it
+		// as the new app (backup in the old copy, restore in
+		// the new one) instead of being forced back onto the
+		// old bundle ID. Same-identity updates install in place
+		// exactly as before.
+		options.appIdentifier = importedID
 		// Base version only: signing a suffixed version
 		// (6.30-beta) into the bundle would make every later
 		// semver check fail and disable self-update forever.
@@ -1443,13 +1457,20 @@ try? await Task.sleep(nanoseconds: 100_000_000)
 			try await Self._connectForInstall()
 		}
 
+		let replacesRunningApp = signed.identifier == Bundle.main.bundleIdentifier
 		try await BuiltInTunnel.shared.keepingAwake {
-			try await InstallationProxy(viewModel: viewModel).install(at: package, suspend: true)
+			try await InstallationProxy(viewModel: viewModel).install(at: package, suspend: replacesRunningApp)
 		}
-		// Installed over ourselves: close completely so the new
-		// version is what opens next, not this running copy.
-		FileLogger.log("Update installed via iDevice, closing app so the update applies", category: "update")
-		_closeForUpdate()
+		if replacesRunningApp {
+			// Installed over ourselves: close completely so the new
+			// version is what opens next, not this running copy.
+			FileLogger.log("Update installed via iDevice, closing app so the update applies", category: "update")
+			_closeForUpdate()
+		} else {
+			// Different identity (bundle-ID move): the new copy
+			// installed beside this one; stay open.
+			deleteUpdateFiles()
+		}
 		return true
 	}
 
