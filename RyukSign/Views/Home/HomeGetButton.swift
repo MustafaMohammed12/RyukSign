@@ -427,24 +427,28 @@ struct HomeGetButton: View {
 ///    the small icons, so scrolling back found a memory miss
 ///    and flashed the placeholder while disk/network caught up.
 ///
-/// Fix: one canonical request for every shelf icon (144px,
-/// the old large-icon decode), keyed by a normalized URL via
+/// Fix: one canonical request for every shelf icon
+/// (62pt — the largest shelf icon, decoded at display
+/// scale; the old 144 was POINTS, a 432px bitmap behind
+/// every 54-62pt icon, paid on every scroll reveal),
+/// keyed by a normalized URL via
 /// `imageIdKey` (the fetch still uses the original URL, so
 /// signed/tokenized links keep working), backed by Nuke's
 /// memory + disk caches, plus this small dedicated decoded
 /// cache that artwork loads cannot evict. A clean URL
 /// normalizes to itself, so existing disk entries are reused.
 enum HomeIconCache {
-	/// Canonical decode width for every shelf icon: covers
-	/// the largest Home icon (72pt) at 2x, downsampled once
-	/// and shared by every smaller size.
-	static let decodeWidth: CGFloat = 144
+	/// Canonical decode width (points) for every shelf
+	/// icon: the largest Home icon is 62pt, so this
+	/// decodes once at display scale and is shared by
+	/// every smaller size.
+	static let decodeWidth: CGFloat = 62
 
 	private static let _decoded: NSCache<NSString, UIImage> = {
 		let cache = NSCache<NSString, UIImage>()
-		// ~290 icons at 144x144x4; bounded so the pinned
+		// ~290 icons at 186x186x4; bounded so the pinned
 		// shelf working set never pressures the app.
-		cache.totalCostLimit = 24 * 1024 * 1024
+		cache.totalCostLimit = 12 * 1024 * 1024
 		cache.countLimit = 320
 		return cache
 	}()
