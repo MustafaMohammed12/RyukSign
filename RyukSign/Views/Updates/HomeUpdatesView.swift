@@ -135,6 +135,22 @@ final class GeneralUpdatesModel: ObservableObject {
 		_task = Task {
 			let built = await Task.detached(priority: .utility) { () -> [NewVersion] in
 				let now = Date.now
+				// One entry per app: bundle id AND normalized
+				// name both map to the kept copy, so the same
+				// app mirrored under another bundle id / name
+				// variant never counts or shows twice.
+				func normalizedName(_ name: String) -> String {
+					var s = name.lowercased()
+					for sep in ["_v", "-v", " v", "_", "-"] {
+						if let r = s.range(of: sep) {
+							let tail = s[r.upperBound...]
+							if tail.first?.isNumber == true {
+								s = String(s[..<r.lowerBound]); break
+							}
+						}
+					}
+					return s.filter { $0.isLetter || $0.isNumber }
+				}
 				var bestByApp: [String: NewVersion] = [:]
 				for snapshot in snapshots {
 					for app in snapshot.repository.apps {
@@ -156,20 +172,40 @@ final class GeneralUpdatesModel: ObservableObject {
 							date: date,
 							key: (snapshot.sourceID ?? snapshot.sourceName) + "|" + app.currentUniqueId + "|" + version
 						)
-						let dedupeKey = app.id ?? app.currentUniqueId
-						if let existing = bestByApp[dedupeKey] {
+						let bundleKey = (app.id ?? app.currentUniqueId).lowercased()
+						let nameKey = normalizedName(app.currentName)
+						let keys = nameKey.isEmpty
+							? [bundleKey] : [bundleKey, "n:" + nameKey]
+						let existing = keys.lazy.compactMap { bestByApp[$0] }.first
+						if let existing {
 							let existingVersion = existing.app.currentVersion ?? ""
 							if date > existing.date
 								|| (date == existing.date
 									&& AppUpdateChecker.isNewerVersion(version, than: existingVersion)) {
-								bestByApp[dedupeKey] = item
+								// Drop every key still pointing at
+								// the replaced copy, or it would
+								// survive as a duplicate.
+								bestByApp = bestByApp.filter {
+									$0.value.key != existing.key
+								}
+								for key in keys { bestByApp[key] = item }
+							} else {
+								// Loser keys still map to the kept
+								// copy: no transitive duplicates.
+								for key in keys where bestByApp[key] == nil {
+									bestByApp[key] = existing
+								}
 							}
 						} else {
-							bestByApp[dedupeKey] = item
+							for key in keys { bestByApp[key] = item }
 						}
 					}
 				}
-				return Array(bestByApp.values.sorted { $0.date > $1.date }.prefix(cap))
+				var seenKeys = Set<String>()
+				let distinct = bestByApp.values.filter {
+					seenKeys.insert($0.key).inserted
+				}
+				return Array(distinct.sorted { $0.date > $1.date }.prefix(cap))
 			}.value
 			guard !Task.isCancelled else { return }
 			// Incomplete load (sources still fetching / installed
