@@ -69,12 +69,15 @@ enum ZipListing {
 			}
 			status = unzGoToNextFile(zip)
 		}
-		return status == UNZ_END_OF_LIST_OF_FILE && apps.count == 1 && foundInfoPlist
+		return status == UNZ_END_OF_LIST && apps.count == 1 && foundInfoPlist
 	}
 
 	/// Zip.unzipFile follows `..` in entry names
 	static func requireSafe(_ url: URL) throws {
-		let isUnsafe = _contains(url) { _, name in name.split(whereSeparator: { "/\\".contains($0) }).contains("..") }
+		let isUnsafe = _contains(url) { _, name in
+			name.hasPrefix("/") || name.hasPrefix("\\")
+				|| name.split(whereSeparator: { "/\\".contains($0) }).contains("..")
+		}
 		if isUnsafe { throw Unsafe() }
 	}
 
