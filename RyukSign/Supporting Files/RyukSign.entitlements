@@ -14,6 +14,7 @@
 	</array>
 	<key>com.apple.security.application-groups</key>
 	<array>
+		<string>group.ryuk2.anoxclan.com</string>
 		<string>group.io.wasmsign.ios</string>
 	</array>
 	<key>get-task-allow</key>

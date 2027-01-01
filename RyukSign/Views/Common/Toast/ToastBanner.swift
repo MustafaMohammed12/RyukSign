@@ -44,7 +44,7 @@ struct ToastBanner: View {
 			Text(item.message)
 				.font(_isCompact ? Font.wasm(.footnote).weight(.semibold) : Font.wasm(.subheadline).weight(.semibold))
 				.foregroundStyle(.primary)
-				.lineLimit(item.action == nil ? 2 : 1)
+				.lineLimit(nil) // full message, never truncated
 				.fixedSize(horizontal: false, vertical: true)
 
 			_trailing()

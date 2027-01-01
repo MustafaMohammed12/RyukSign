@@ -76,6 +76,67 @@ enum BackupCrypto {
 		}
 	}
 
+
+	/// Seal a file in place, expanding it backwards chunk by chunk.
+	/// A full backup is gigabytes; writing a second sealed copy next
+	/// to the plain pack doubled the space it needed and failed with
+	/// "isn't enough space" on devices with plenty free for one copy.
+	/// Going backwards is safe: each frame lands past its source
+	/// chunk, over bytes of later chunks that were already sealed.
+	static func sealFileInPlace(_ url: URL, password: String) throws {
+		let handle = try FileHandle(forUpdating: url)
+		defer { try? handle.close() }
+		let size = try handle.seekToEnd()
+		let chunks = size == 0 ? 0 : Int((size + UInt64(_chunkCount) - 1) / UInt64(_chunkCount))
+
+		if password.isEmpty {
+			// Shift backwards by the magic length, then write it.
+			var remaining = size
+			while remaining > 0 {
+				let count = min(UInt64(_chunkCount), remaining)
+				let start = remaining - count
+				try handle.seek(toOffset: start)
+				let data = try _readExact(handle, Int(count)) ?? Data()
+				guard data.count == Int(count) else { throw Failure.cryptoFailed }
+				try handle.seek(toOffset: start + UInt64(plainMagic.count))
+				try handle.write(contentsOf: data)
+				remaining = start
+			}
+			try handle.seek(toOffset: 0)
+			try handle.write(contentsOf: plainMagic)
+			try handle.truncate(atOffset: size + UInt64(plainMagic.count))
+			return
+		}
+
+		let salt = try _randomBytes(saltCount)
+		let key = try _deriveKey(password: password, salt: salt)
+		let header = streamMagic.count + saltCount
+		// Frame = 4-byte length + nonce/tag overhead (28) + chunk.
+		let frameOverhead = 4 + 28
+		for index in stride(from: chunks - 1, through: 0, by: -1) {
+			let start = UInt64(index) * UInt64(_chunkCount)
+			let count = min(UInt64(_chunkCount), size - start)
+			try handle.seek(toOffset: start)
+			let chunk = try _readExact(handle, Int(count)) ?? Data()
+			guard chunk.count == Int(count),
+			      let combined = try AES.GCM.seal(chunk, using: key).combined
+			else { throw Failure.cryptoFailed }
+			let destination = UInt64(header + index * (_chunkCount + frameOverhead))
+			var length = UInt32(combined.count).bigEndian
+			try handle.seek(toOffset: destination)
+			try handle.write(contentsOf: Data(bytes: &length, count: 4))
+			try handle.write(contentsOf: combined)
+		}
+		try handle.seek(toOffset: 0)
+		try handle.write(contentsOf: streamMagic)
+		try handle.write(contentsOf: salt)
+		let finalSize = chunks == 0
+			? UInt64(header)
+			: UInt64(header + (chunks - 1) * (_chunkCount + frameOverhead))
+				+ UInt64(frameOverhead) + (size - UInt64(chunks - 1) * UInt64(_chunkCount))
+		try handle.truncate(atOffset: finalSize)
+	}
+
 	/// File-to-file unseal for every format ever written: plain (0),
 	/// single-blob encrypted (1, read whole — those backups predate
 	/// Library support and are small), chunked encrypted (2).

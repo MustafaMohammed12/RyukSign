@@ -193,11 +193,16 @@ final class BackupManager {
 	enum Failure: LocalizedError {
 		case empty
 		case accountsNeedPassword
+		case notEnoughSpace(needed: Int64, free: Int64)
 
 		var errorDescription: String? {
 			switch self {
 			case .empty: String.localized("Nothing to back up.")
 			case .accountsNeedPassword: String.localized("Accounts & Tokens can only be included in a password-encrypted backup. Set a password and try again.")
+			case .notEnoughSpace(let needed, let free):
+				String.localized("Not enough free space for this backup: it needs about %@ and only %@ is free. Turn off Library Apps or free up space, then try again.",
+					arguments: ByteCountFormatter.string(fromByteCount: needed, countStyle: .file),
+					ByteCountFormatter.string(fromByteCount: free, countStyle: .file))
 			}
 		}
 	}
@@ -349,8 +354,13 @@ final class BackupManager {
 		roots[.settings] = Self._settingsExtras.map(\.source)
 		roots[.tweaks] = [_fm.tweaksLibrary]
 		roots[.files] = _filesRoots.map(\.source) + _looseDocuments()
-		roots[.accounts] = [
-			Self._telegramDirectory, Self._telegramChatsCache,
+		// Telegram's files/ downloads are not backed up, so they
+		// must not inflate the Accounts size either.
+		let telegramRoots = ((try? _fm.contentsOfDirectory(
+			at: Self._telegramDirectory, includingPropertiesForKeys: nil)) ?? [])
+			.filter { $0.lastPathComponent != "files" }
+		roots[.accounts] = telegramRoots + [
+			Self._telegramChatsCache,
 			Self._localCertificateDirectory,
 		]
 		let sourcesBytes = Int64(Storage.shared.getSources().reduce(0) {
@@ -590,22 +600,41 @@ final class BackupManager {
 		try encoder.encode(manifest).write(to: manifestFile)
 		entries.append((manifestFile, "manifest.json"))
 
-		let packDir = _fm.uniqueTemporaryDirectory("RyukBackupPack")
-		try _fm.createDirectory(at: packDir, withIntermediateDirectories: true)
-		defer { try? _fm.removeItem(at: packDir) }
-		let packURL = packDir.appendingPathComponent("pack.zip")
-
 		let outDir = _fm.uniqueTemporaryDirectory("RyukBackupOut")
 		try _fm.createDirectory(at: outDir, withIntermediateDirectories: true)
 		let file = outDir.appendingPathComponent("WasmSign-Backup-\(Self._stamp()).ryukbackup")
 
+		// One copy only: the zip is written straight to the final
+		// file and sealed in place. The old pack.zip + sealed copy
+		// needed twice the backup's size in free space and failed
+		// with "isn't enough space" despite plenty being free.
+		let needed = entries.reduce(Int64(0)) {
+			$0 + FileManager.default.allocatedSize(at: $1.url)
+		} + 64 * 1024 * 1024
+		if let free = _fm.availableImportantCapacity(at: outDir), free < needed {
+			try? _fm.removeItem(at: outDir)
+			throw Failure.notEnoughSpace(needed: needed, free: free)
+		}
+
 		// Stored, not deflated: app bundles and IPAs barely shrink,
 		// and a full backup should be fast and light, not a
 		// minutes-long compression job.
-		try await Task.detached(priority: .userInitiated) {
-			try ZipWriter.write(entries: entries, skippingTopLevel: skipping, to: packURL, level: 0)
-			try BackupCrypto.sealFile(packURL, to: file, password: password)
-		}.value
+		do {
+			try await Task.detached(priority: .userInitiated) {
+				try ZipWriter.write(entries: entries, skippingTopLevel: skipping, to: file, level: 0)
+				try BackupCrypto.sealFileInPlace(file, password: password)
+			}.value
+		} catch {
+			try? _fm.removeItem(at: outDir)
+			let nsError = error as NSError
+			if nsError.domain == NSCocoaErrorDomain,
+			   nsError.code == NSFileWriteOutOfSpaceError {
+				throw Failure.notEnoughSpace(
+					needed: needed,
+					free: _fm.availableImportantCapacity(at: URL.documentsDirectory) ?? 0)
+			}
+			throw error
+		}
 		return file
 	}
 
