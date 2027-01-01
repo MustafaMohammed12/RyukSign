@@ -111,11 +111,12 @@ final class BackupJobCenter: ObservableObject {
 // MARK: - Floating backup capsule
 
 /// Option 3, from the update-card idea: a floating glass
-/// capsule above the tab bar with the live phase, percent
-/// and progress, plus Hide and Cancel. It never blocks
-/// the app — everything behind it stays usable while the
-/// backup runs. Hide shrinks it to a mini ring pill;
-/// tapping the pill reopens the capsule.
+/// capsule in the centre of the screen with the live
+/// phase, percent and progress, plus Hide and Cancel.
+/// It never blocks the app — everything behind it stays
+/// usable while the backup runs. Hide shrinks it to a
+/// mini ring pill at the bottom; tapping the pill
+/// reopens the centred capsule.
 struct BackupJobCapsule: View {
 	/// True for the app-root mount; the in-page mount
 	/// leaves it false and sits closer to the bottom.
@@ -143,8 +144,16 @@ struct BackupJobCapsule: View {
 				}
 			}
 			.padding(.horizontal, 16)
-			.padding(.bottom, atRoot ? 60 + _bottomBar.height : 16)
-			.transition(.move(edge: .bottom).combined(with: .opacity))
+			// Full capsule dead-centre (his pick over the
+			// bottom seat, where it covered page content);
+			// only the hidden mini pill sits at the bottom.
+			.padding(.bottom, _job.isMinimized ? (atRoot ? 60 + _bottomBar.height : 16) : 0)
+			.frame(
+				maxWidth: .infinity,
+				maxHeight: .infinity,
+				alignment: _job.isMinimized ? .bottom : .center
+			)
+			.transition(.scale(scale: 0.92).combined(with: .opacity))
 		}
 	}
 
@@ -321,7 +330,7 @@ struct BackupView: View {
 			_driveSection
 			_filesSection
 		}
-		.overlay(alignment: .bottom) { BackupJobCapsule() }
+		.overlay(alignment: .center) { BackupJobCapsule() }
 		.onAppear { _job.isBackupPageVisible = true }
 		.onDisappear { _job.isBackupPageVisible = false }
 		.task {
