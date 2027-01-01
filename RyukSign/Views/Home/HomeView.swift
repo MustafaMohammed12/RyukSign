@@ -231,7 +231,7 @@ enum _HomeDecode {
 
 	/// Hero icon tile (140pt max) / palette sample.
 	static var iconTile: ImageProcessors.Resize {
-		.resize(size: CGSize(width: 140, height: 140),
+		.resize(size: CGSize(width: 504, height: 504),
 				contentMode: .aspectFit)
 	}
 	static var palette: ImageProcessors.Resize {
@@ -540,8 +540,14 @@ struct HomeView: View {
 	@State private var _customBgLinkImage: UIImage?
 	@State private var _customBgLinkURL = ""
 	private var _heroStyle: WasmHeroStyle { WasmHeroStyle(rawValue: _heroStyleRaw) ?? .fullBleed }
+	/// Effective picture style: Full Screen is always
+	/// the icon hero (the Full Screen artwork option was
+	/// removed from Settings); only Cards honours the
+	/// stored Full Artwork / Icons choice, which is
+	/// preserved untouched while Full Screen shows.
 	private var _heroArtworkStyle: WasmHeroArtworkStyle {
-		WasmHeroArtworkStyle(rawValue: _heroArtworkStyleRaw) ?? .fullArtwork
+		WasmHeroArtworkStyle.effective(heroStyle: _heroStyle,
+									   storedRaw: _heroArtworkStyleRaw)
 	}
 	private var _heroAutoAdvanceInterval: WasmHeroAutoAdvanceInterval {
 		WasmHeroAutoAdvanceInterval(rawValue: _heroAutoAdvanceRaw) ?? .default
@@ -1574,7 +1580,7 @@ struct HomeView: View {
 			&+ _top10SourcesRaw.hashValue
 			&+ _top10GamesSourcesRaw.hashValue
 			&+ _heroSourcesRaw.hashValue
-			&+ _heroArtworkStyleRaw.hashValue
+			&+ _heroArtworkStyle.rawValue.hashValue
 	}
 
 	/// Identity for the 5-minute hero/Top 10 source
@@ -1708,7 +1714,7 @@ struct HomeView: View {
 			&+ _top10SourcesRaw.hashValue
 			&+ _top10GamesSourcesRaw.hashValue
 			&+ _heroSourcesRaw.hashValue
-			&+ _heroArtworkStyleRaw.hashValue
+			&+ _heroArtworkStyle.rawValue.hashValue
 		// A due hero/Top 10 swap forces its rebuild even
 		// when no catalog changed (all-304 refresh, pull
 		// with nothing new): the swap + chart pass run
@@ -3625,12 +3631,14 @@ struct HomeView: View {
 	/// never a screenshot. No artwork in Artwork style means
 	/// the harmonious tint field alone, not a giant icon.
 	private func _heroArtworkURL(_ entry: Entry) -> URL? {
-		// Arcade Games hero pages always lead with the
-		// game's own screenshot/banner (owner's word),
-		// whichever Full Hero style is picked; the icon
-		// tile on its gradient is only the fallback when
-		// no real picture exists anywhere.
-		if entry.sourceID == BuiltInSources.gamesIdentifier {
+		// Arcade Games Cards pages lead with the game's
+		// own screenshot/banner whichever Card Style is
+		// picked; the icon tile on its gradient is only
+		// the fallback when no real picture exists.
+		// Full Screen is always the icon hero, games
+		// included — no artwork option there any more.
+		if _heroStyle == .card,
+		   entry.sourceID == BuiltInSources.gamesIdentifier {
 			return _heroArtworkCandidates(entry).first ?? entry.app.iconURL
 		}
 		switch _heroArtworkStyle {
@@ -4072,7 +4080,7 @@ struct HomeView: View {
 		// artwork's top placement was ordered fixed,
 		// not a shorter hero or a moved title/section.
 		guard style != .card else { return base }
-		return base + _topSafeInset + 60
+		return base + _topSafeInset + 48
 	}
 
 	private var _heroHeight: CGFloat {
@@ -4278,7 +4286,7 @@ struct HomeView: View {
 			_persistHeroSnapshot()
 		}
 		.onChange(of: _viewportHeight) { _ in _persistHeroSnapshot() }
-		.onChange(of: _heroArtworkStyleRaw) { _ in _persistHeroSnapshot() }
+		.onChange(of: _heroArtworkStyle.rawValue) { _ in _persistHeroSnapshot() }
 		// Precompute palettes for current +/- neighbours
 		// BEFORE any swipe, so no icon fetch or extraction
 		// ever happens during the gesture.
@@ -4370,7 +4378,7 @@ struct HomeView: View {
 				height: _heroHeight,
 				fullScreen: _heroStyle != .card,
 				landscape: _isLandscape)
-			+ "|" + _heroArtworkStyleRaw
+			+ "|" + _heroArtworkStyle.rawValue
 	}
 
 	/// Warm memory+disk palettes for the current page and
@@ -4422,7 +4430,8 @@ struct HomeView: View {
 		let artwork = _heroArtworkStyle == .fullArtwork
 		// Resolve candidate URLs here (sync, main actor);
 		// only URLs/ids cross into the parallel tasks.
-		// Arcade pages prewarm artwork in either style.
+		// Arcade Cards pages prewarm artwork in either
+		// Card Style; Full Screen prewarms icons only.
 		let processor = _HomeDecode.hero(
 			pageWidth: _heroPageWidth(horizontalInset: horizontalInset),
 			height: _heroHeight,
@@ -4437,7 +4446,7 @@ struct HomeView: View {
 		let jobs: [(artwork: [URL], bundleID: String?, icon: URL?, wantsArtwork: Bool)] =
 			entries.map { entry in
 				let isArcade = entry.sourceID == BuiltInSources.gamesIdentifier
-				let wants = artwork || isArcade
+				let wants = artwork || (isArcade && _heroStyle == .card)
 				return (wants
 							? Array(_heroArtworkCandidates(entry).prefix(3))
 							: [],
@@ -4815,7 +4824,7 @@ struct HomeView: View {
 		let snapshotKey = window.map {
 				$0.id + "@" + (_heroArtworkURL($0)?.absoluteString ?? "")
 			}.joined(separator: "|")
-			+ "#\(_heroPage)#\(_heroArtworkStyleRaw)#"
+			+ "#\(_heroPage)#\(_heroArtworkStyle.rawValue)#"
 			+ _HomeDecode.geometryToken(
 				width: fullWidth, height: fullHeight,
 				fullScreen: true, landscape: _isLandscape)
@@ -4838,7 +4847,8 @@ struct HomeView: View {
 				isIconArtwork: artwork != nil
 					&& (artwork == entry.app.iconURL
 						|| (_heroArtworkStyle == .icons
-							&& entry.sourceID != BuiltInSources.gamesIdentifier)),
+							&& (_heroStyle != .card
+								|| entry.sourceID != BuiltInSources.gamesIdentifier))),
 				artworkFile: nil,
 				tintRed: Double(red), tintGreen: Double(green), tintBlue: Double(blue),
 				iconURL: entry.app.iconURL?.absoluteString,
@@ -4988,7 +4998,7 @@ struct HomeView: View {
 		// page dots (16pt + 7pt) with a real gap, and never
 		// grows up into the greeting header / icon tile.
 		return VStack(alignment: .center,
-					  spacing: compact ? 4 : (reference ? 10 : 8)) {
+					  spacing: compact ? 4 : (reference ? 8 : 8)) {
 			Text(name.uppercased())
 				// Steps down by length, then shrinks to fit
 				// two full lines — a hero title is never
@@ -5075,7 +5085,7 @@ struct HomeView: View {
 					}
 					if let image {
 						if !item.isIconArtwork, !iconLike,
-						   item.isArcadeGame == true
+						   (_heroStyle == .card && item.isArcadeGame == true)
 							|| _heroArtworkStyle == .fullArtwork {
 							// Every game/app poster, restored
 							// frame included: the artwork
@@ -5252,7 +5262,8 @@ struct HomeView: View {
 		}
 	}
 
-	/// The hero picture, in the chosen Full Hero style —
+	/// The hero picture: Full Screen always the icon;
+	/// Cards in the chosen Card Style —
 	/// strictly distinct: Full Artwork is the real artwork
 	/// image (screenshot / source header) filling the whole
 	/// page, with the tint field alone when there is none;
@@ -5265,7 +5276,8 @@ struct HomeView: View {
 		// background in Full Screen, card field in Cards):
 		// no second gradient, scrim or mask to seam against it.
 		if _heroArtworkStyle == .icons,
-		   entry.sourceID != BuiltInSources.gamesIdentifier {
+		   _heroStyle != .card
+			|| entry.sourceID != BuiltInSources.gamesIdentifier {
 			_HeroIcon(entry: entry, pageWidth: pageWidth, height: _heroHeight,
 					  fullScreen: _heroStyle != .card, landscape: _isLandscape)
 				.frame(width: pageWidth, height: _heroHeight)
@@ -8520,12 +8532,12 @@ private struct _HeroLetterTile: View {
 		let tile: CGFloat = landscape
 			? max(72, min(104, height * 0.44))
 			: (fullScreen && height < 560 ? 88
-				: height < 560 ? 120 : 140)
+				: height < 560 ? 132 : 168)
 		let centerOffset: CGFloat = landscape
 			? -height * 0.06
 			: fullScreen && height < 560
 				? height * 0.477 - height / 2
-				: (height - 261 - tile / 2) - height / 2
+				: (height - 238 - tile / 2) - height / 2
 		return Text(String(name.prefix(1)).uppercased())
 			.font(.wasm(size: tile * 0.46, weight: .heavy))
 			.foregroundStyle(.white.opacity(0.92))
@@ -8570,10 +8582,10 @@ private struct _HeroIconTileImage: View {
 		let tile: CGFloat = landscape
 			? max(72, min(104, height * 0.44))
 			: (fullScreen && height < 560 ? 88
-				: height < 560 ? 120 : 140)
+				: height < 560 ? 132 : 168)
 		let radius: CGFloat = landscape ? tile * 0.24
 			: (fullScreen && height < 560 ? 21
-				: height < 560 ? 28 : 34)
+				: height < 560 ? 31 : 40)
 		return Image(uiImage: image).resizable().scaledToFit()
 			.frame(width: tile, height: tile)
 			.clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
@@ -8591,7 +8603,7 @@ private struct _HeroIconTileImage: View {
 					y: landscape ? -height * 0.06
 					: fullScreen && height < 560
 						? height * 0.477 - height / 2
-						: (height - 261 - tile / 2) - height / 2)
+						: (height - 238 - tile / 2) - height / 2)
 			.frame(width: pageWidth, height: height, alignment: .center)
 			.clipped()
 			.allowsHitTesting(false)

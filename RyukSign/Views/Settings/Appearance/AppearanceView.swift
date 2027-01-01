@@ -111,18 +111,24 @@ struct AppearanceView: View {
 				.pickerStyle(.segmented)
 				.settingsAnchor(String.localized("Hero Style"))
 
-				Picker(selection: $_heroArtworkStyleRaw) {
-					ForEach(WasmHeroArtworkStyle.allCases, id: \.rawValue) { style in
-						Text(style.title).tag(style.rawValue)
+				// Cards only: Full Screen is always the icon
+				// hero, so it has no artwork choice to show.
+				// The stored Cards choice is preserved while
+				// Full Screen is picked (never overwritten).
+				if _heroStyleRaw == WasmHeroStyle.card.rawValue {
+					Picker(selection: $_heroArtworkStyleRaw) {
+						ForEach(WasmHeroArtworkStyle.allCases, id: \.rawValue) { style in
+							Text(style.title).tag(style.rawValue)
+						}
+					} label: {
+						HStack(spacing: 8) {
+							Text(verbatim: .localized("Card Style"))
+							NewTag(setting: "heroArtworkStyle")
+						}
 					}
-				} label: {
-					HStack(spacing: 8) {
-						Text(verbatim: .localized("Full Hero"))
-						NewTag(setting: "heroArtworkStyle")
-					}
+					.pickerStyle(.segmented)
+					.settingsAnchor(String.localized("Card Style"))
 				}
-				.pickerStyle(.segmented)
-				.settingsAnchor(String.localized("Full Hero"))
 
 				Picker(selection: $_heroAutoAdvanceRaw) {
 					ForEach(WasmHeroAutoAdvanceInterval.allCases, id: \.rawValue) { interval in
@@ -210,7 +216,7 @@ struct AppearanceView: View {
 					}
 				}
 			} footer: {
-				Text(verbatim: .localized("Full Screen runs the hero behind the status bar; Card keeps it in a rounded card. The hero auto-changes every 45 seconds by default — pick another duration or turn it off. A custom background blends under the hero artwork, so Home always matches the hero."))
+				Text(verbatim: .localized("Full Screen Icon runs the icon hero behind the status bar; Cards keeps the hero in rounded cards, filled with Full Artwork or Icons. The hero auto-changes every 45 seconds by default — pick another duration or turn it off. A custom background blends under the hero artwork, so Home always matches the hero."))
 			}
 
 			NBSection(String.localized("Theme")) {

@@ -256,9 +256,11 @@ final class HomePreferences: ObservableObject {
 
 // MARK: - Hero style + custom background (Nuvio-inspired)
 
-/// How the Home hero is presented. Full-bleed is the Nuvio look
-/// (artwork behind the status bar); Card keeps the same carousel
-/// inside a rounded card with page margins.
+/// How the Home hero is presented. Full Screen is always the
+/// icon hero (owner 2027-01-02: the Full Screen artwork option
+/// is removed from Settings entirely); Cards keeps the same
+/// carousel inside rounded cards and is the only style with
+/// an artwork choice (Full Artwork or Icons).
 enum WasmHeroStyle: String, CaseIterable {
 	case fullBleed
 	case card
@@ -269,19 +271,24 @@ enum WasmHeroStyle: String, CaseIterable {
 	}
 	var title: String {
 		switch self {
-		case .fullBleed: return .localized("Full Screen")
-		case .card: return .localized("Card")
+		case .fullBleed: return .localized("Full Screen Icon")
+		case .card: return .localized("Cards")
 		}
 	}
 }
 
-/// What fills the full hero, two strictly distinct looks.
-/// Full Artwork: the real artwork image — the app's
-/// screenshot (or its source's header banner) — filling
-/// the whole hero; with no artwork, the app's tint field
-/// alone, never its icon enlarged. Icons: the app icon as
-/// a tile on a harmonious field of its own colours.
-/// Full Artwork is the default.
+/// What fills the Cards hero — the only hero with this
+/// choice. Full Artwork: the real artwork image — the
+/// app's screenshot (or its source's header banner) —
+/// filling the whole card; with no artwork, the app's
+/// tint field alone, never its icon enlarged. Icons:
+/// the app icon as a tile on a harmonious field of its
+/// own colours. Full Artwork is the Cards default.
+/// Full Screen never reads this: it is always Icons.
+/// The stored value is left untouched while Full Screen
+/// shows, so a saved Full Screen + Full Artwork pairing
+/// migrates to the icon hero on sight and the Cards
+/// choice is still there when Cards is picked again.
 enum WasmHeroArtworkStyle: String, CaseIterable {
 	case fullArtwork
 	case icons
@@ -289,6 +296,15 @@ enum WasmHeroArtworkStyle: String, CaseIterable {
 	static let key = "wasm.heroArtworkStyle"
 	static var current: WasmHeroArtworkStyle {
 		WasmHeroArtworkStyle(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .fullArtwork
+	}
+	/// The style that actually paints: Full Screen is
+	/// always the icon hero; only Cards honours the
+	/// stored Full Artwork / Icons choice.
+	static func effective(heroStyle: WasmHeroStyle,
+						  storedRaw: String) -> WasmHeroArtworkStyle {
+		heroStyle == .card
+			? (WasmHeroArtworkStyle(rawValue: storedRaw) ?? .fullArtwork)
+			: .icons
 	}
 	var title: String {
 		switch self {
