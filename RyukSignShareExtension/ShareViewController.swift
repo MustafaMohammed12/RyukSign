@@ -5,9 +5,9 @@ import UniformTypeIdentifiers
 ///
 /// Copies every shared file into the app-group inbox
 /// (`SharedImports/` inside `group.io.wasmsign.ios`) and then tries to
-/// open WasmSign, which imports the inbox into the Library / Tweak Manager
+/// open Wasmio, which imports the inbox into the Library / Tweak Manager
 /// on launch and on every foreground. If opening the host app is refused
-/// by the system, the files still import next time WasmSign is opened —
+/// by the system, the files still import next time Wasmio is opened —
 /// nothing is lost.
 final class ShareViewController: UIViewController {
     static let appGroup = "group.io.wasmsign.ios"
@@ -65,7 +65,7 @@ final class ShareViewController: UIViewController {
         }
 
         guard let inbox = Self.inboxURL() else {
-            finish(message: "Could not access the shared container. Open WasmSign once, then try again.")
+            finish(message: "Could not access the shared container. Open Wasmio once, then try again.")
             return
         }
 
@@ -89,8 +89,8 @@ final class ShareViewController: UIViewController {
         }
 
         statusLabel.text = imported == 1
-            ? "Saved. Opening WasmSign…"
-            : "Saved \(imported) files. Opening WasmSign…"
+            ? "Saved. Opening Wasmio…"
+            : "Saved \(imported) files. Opening Wasmio…"
         openHostApp()
         // Give the open attempt a moment, then dismiss either way. The
         // inbox is imported on launch/foreground even if opening fails.
@@ -195,7 +195,7 @@ final class ShareViewController: UIViewController {
     }
 
     private func openHostApp() {
-        guard let url = URL(string: "wasmsign://import-shared") else { return }
+        guard let url = URL(string: "wasmio://import-shared") else { return }
         // Share extensions cannot use extensionContext.open for the host
         // app; walk the responder chain to UIApplication instead.
         var responder: UIResponder? = self
