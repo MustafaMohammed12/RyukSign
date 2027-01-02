@@ -14,6 +14,7 @@ import AltSourceKit
 import Nuke
 import NukeUI
 import NimbleExtensions
+import CryptoKit
 
 
 // MARK: - Odysseus midnight theme (adapted, GPL-3.0; see README credits)
@@ -281,8 +282,12 @@ struct HomeGetButton: View {
 	var body: some View {
 		// Read so a signature change re-renders this pill.
 		let _ = _signature
+		// Computed once: _download and _pill each used to
+		// recompute _update (update-candidate scan for
+		// Library apps) several times per pill render.
 		let update = _update
-		let download = _download
+		let download = _downloads.download(for: app)
+			?? update.flatMap { _downloads.download(for: $0) }
 		let title = update != nil ? String.localized("UPDATE")
 			: _isInstalled ? String.localized("OPEN") : String.localized("GET")
 		return Group {
@@ -304,7 +309,7 @@ struct HomeGetButton: View {
 				NavigationLink {
 					UpdatePickerView(route: UpdateRoute(key: update.id, sourceIDs: nil))
 				} label: {
-					_pill(String.localized("UPDATE"))
+					_pill(String.localized("UPDATE"), hasUpdate: true)
 				}
 				.buttonStyle(PressableStyle(scale: 0.94))
 				.transition(.scale(scale: 0.85).combined(with: .opacity))
@@ -313,7 +318,7 @@ struct HomeGetButton: View {
 					TelegramHaptics.tap()
 					_primaryAction()
 				} label: {
-					_pill(title)
+					_pill(title, hasUpdate: update != nil)
 				}
 				.buttonStyle(PressableStyle(scale: 0.94))
 				.transition(.scale(scale: 0.85).combined(with: .opacity))
@@ -343,14 +348,14 @@ struct HomeGetButton: View {
 		return .localized("GET")
 	}
 
-	private func _pill(_ title: String) -> some View {
+	private func _pill(_ title: String, hasUpdate: Bool) -> some View {
 		// App Store pill proportions. The old 22pt side padding
 		// on a subheadline label made GET ~97pt wide and UPDATE
 		// ~110pt — a third of a row, squeezing the name/chips
 		// column until rows overflowed the screen edge. Hero
 		// (onImage) keeps a slightly larger target.
 		HStack(spacing: 6) {
-			if _update == nil && !_isInstalled {
+			if !hasUpdate && !_isInstalled {
 				Image(systemName: "arrow.down.circle.fill")
 					.font(.wasm(size: HomeGetPillMetrics.fontSize(
 						onImage: style == .onImage, compact: compact), weight: .bold))
@@ -361,7 +366,7 @@ struct HomeGetButton: View {
 		}
 			.lineLimit(1)
 			.fixedSize(horizontal: true, vertical: false)
-			.foregroundStyle(_update != nil || style != .standard ? Color.white : Color.primary)
+			.foregroundStyle(hasUpdate || style != .standard ? Color.white : Color.primary)
 			.padding(.horizontal, HomeGetPillMetrics.horizontalPadding(
 				onImage: style == .onImage, compact: compact))
 			.frame(minWidth: HomeGetPillMetrics.minWidth(
@@ -370,7 +375,7 @@ struct HomeGetButton: View {
 					onImage: style == .onImage, compact: compact))
 			// Row pills are flat (they scroll by the dozen);
 			// the hero pill keeps real clear glass.
-			.wasmGlassButton(tone: _update != nil ? .updateGreen : (style == .standard ? .adaptive : .onDark),
+			.wasmGlassButton(tone: hasUpdate ? .updateGreen : (style == .standard ? .adaptive : .onDark),
 							 flat: style != .onImage)
 	}
 
@@ -570,10 +575,61 @@ enum HomeIconCache {
 		if let hit = _decoded.object(forKey: key as NSString) {
 			return hit
 		}
-		guard let hit = ImagePipeline.shared.cache[request(for: url, key: key)]?.image
-		else { return nil }
-		store(hit, forKey: key)
+		if let hit = ImagePipeline.shared.cache[request(for: url, key: key)]?.image {
+			store(hit, forKey: key)
+			return hit
+		}
+		// Relaunch: memory caches are empty and Nuke's disk
+		// hit is async, so every icon flashed its placeholder
+		// and appeared to reload. A tiny persistent thumbnail
+		// (186px JPEG) reads synchronously on first frame.
+		_diskLock.lock(); let tried = _diskTried.contains(key); if !tried { if _diskTried.count >= 1024 { _diskTried.removeAll() }; _diskTried.insert(key) }; _diskLock.unlock()
+		guard !tried, let data = try? Data(contentsOf: _diskURL(forKey: key), options: .mappedIfSafe),
+		      let hit = UIImage(data: data) else { return nil }
+		_decoded.setObject(hit, forKey: key as NSString,
+						   cost: max(1, (hit.cgImage?.width ?? 186) * (hit.cgImage?.height ?? 186) * 4))
 		return hit
+	}
+
+	private static var _diskDirectory: URL {
+		FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+			.appendingPathComponent("WasmSignHomeIcons", isDirectory: true)
+	}
+	private static func _diskURL(forKey key: String) -> URL {
+		let digest = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
+		return _diskDirectory.appendingPathComponent(digest + ".jpg")
+	}
+	private static let _diskLock = NSLock()
+	private static var _diskTried: Set<String> = []
+	private static let _diskQueue = DispatchQueue(label: "wasmsign.home-icons.disk", qos: .utility)
+
+	/// Disk-cache bound (~600 thumbnails): the directory
+	/// grew forever — every icon ever shown, ~10-30 KB
+	/// each, with no eviction. Pruned oldest-first on
+	/// the disk queue, throttled so listing the
+	/// directory is rare. Queue-confined counter.
+	private static var _storesSincePrune = 0
+	private static func _pruneDiskCacheIfNeeded() {
+		_storesSincePrune += 1
+		guard _storesSincePrune >= 64 else { return }
+		_storesSincePrune = 0
+		let fm = FileManager.default
+		guard let files = try? fm.contentsOfDirectory(
+			at: _diskDirectory,
+			includingPropertiesForKeys: [.contentModificationDateKey]),
+			files.count > 600 else { return }
+		let sorted = files.sorted {
+			let a = (try? $0.resourceValues(
+				forKeys: [.contentModificationDateKey]))?
+				.contentModificationDate ?? .distantPast
+			let b = (try? $1.resourceValues(
+				forKeys: [.contentModificationDateKey]))?
+				.contentModificationDate ?? .distantPast
+			return a < b
+		}
+		for file in sorted.prefix(files.count - 600) {
+			try? fm.removeItem(at: file)
+		}
 	}
 
 	static func store(_ image: UIImage, forKey key: String) {
@@ -581,6 +637,14 @@ enum HomeIconCache {
 		let height = image.cgImage?.height ?? Int(image.size.height * image.scale)
 		_decoded.setObject(image, forKey: key as NSString,
 						   cost: max(1, width * height * 4))
+		let url = _diskURL(forKey: key)
+		_diskQueue.async {
+			_pruneDiskCacheIfNeeded()
+			guard !FileManager.default.fileExists(atPath: url.path),
+			      let data = image.jpegData(compressionQuality: 0.82) else { return }
+			try? FileManager.default.createDirectory(at: _diskDirectory, withIntermediateDirectories: true)
+			try? data.write(to: url, options: .atomic)
+		}
 	}
 }
 
