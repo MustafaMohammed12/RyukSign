@@ -43,6 +43,13 @@ final class BackupJobCenter: ObservableObject {
 	@Published var pendingImport: PendingImport?
 	@Published var pendingArchive: BackupArchive?
 	@Published var pendingExportURL: URL?
+	/// Where he dragged the capsule / mini pill, kept here
+	/// (committed when the finger lifts) so the root mount
+	/// and the Backups-page mount agree on the spot when
+	/// he moves between them mid-job. Reset every new job:
+	/// a fresh backup starts centred, pill at the bottom.
+	@Published var capsuleOffset: CGSize = .zero
+	@Published var pillOffset: CGSize = .zero
 
 	private var _task: Task<Void, Never>?
 	private var _generation = 0
@@ -58,6 +65,8 @@ final class BackupJobCenter: ObservableObject {
 			show()
 			return false
 		}
+		capsuleOffset = .zero
+		pillOffset = .zero
 		isRunning = true
 		isMinimized = false
 		_generation += 1
@@ -114,9 +123,12 @@ final class BackupJobCenter: ObservableObject {
 /// capsule in the centre of the screen with the live
 /// phase, percent and progress, plus Hide and Cancel.
 /// It never blocks the app — everything behind it stays
-/// usable while the backup runs. Hide shrinks it to a
-/// mini ring pill at the bottom; tapping the pill
-/// reopens the centred capsule.
+/// usable while the backup runs in the background. Hide
+/// shrinks it to a mini ring pill at the bottom; tapping
+/// the pill reopens the capsule. Both can be dragged by
+/// finger to anywhere on screen (kept fully on screen so
+/// Hide/Cancel stay reachable), and the surface is mostly
+/// opaque so the text stays clear over busy pages.
 struct BackupJobCapsule: View {
 	/// True for the app-root mount; the in-page mount
 	/// leaves it false and sits closer to the bottom.
@@ -126,6 +138,30 @@ struct BackupJobCapsule: View {
 	@ObservedObject private var _drive = GoogleDriveBackup.shared
 	@ObservedObject private var _bottomBar = BottomBarMetrics.shared
 
+	/// Live drag positions, local so dragging re-renders
+	/// only the capsule (publishing every move on the job
+	/// center would re-render the Backups page behind it).
+	/// The resting spot is committed to the center when
+	/// the finger lifts, and read back whenever this mount
+	/// becomes the visible one.
+	@State private var _capsuleOffset: CGSize = .zero
+	@State private var _pillOffset: CGSize = .zero
+	@State private var _capsuleDragStart: CGSize?
+	@State private var _pillDragStart: CGSize?
+	@State private var _capsuleSize: CGSize = .zero
+	@State private var _pillSize: CGSize = .zero
+	/// A drag that starts on Hide/Cancel (or the pill)
+	/// must not fire that button when the finger lifts:
+	/// once the drag is real, button taps are ignored
+	/// until shortly after it ends. Plain taps never set
+	/// this, so Hide/Cancel work as before.
+	@State private var _ignoreTapsUntil = Date.distantPast
+	/// True while a real drag is in progress (including
+	/// holding still mid-drag); GestureState resets itself
+	/// if the gesture is cancelled, so taps can never be
+	/// left permanently ignored.
+	@GestureState private var _dragMoved = false
+
 	private var _phaseText: String {
 		_manager.phaseText ?? _drive.phaseText ?? String.localized("Working…")
 	}
@@ -134,30 +170,131 @@ struct BackupJobCapsule: View {
 		_manager.phaseText != nil ? _manager.progress : _drive.progress
 	}
 
+	private var _tapsIgnored: Bool { _dragMoved || Date() < _ignoreTapsUntil }
+
 	var body: some View {
 		if _job.isRunning && (!atRoot || !_job.isBackupPageVisible) {
-			Group {
-				if _job.isMinimized {
-					_miniPill
-				} else {
-					_capsule
+			GeometryReader { geometry in
+				Group {
+					if _job.isMinimized {
+						_miniPill(container: geometry.size)
+							.offset(_clamped(_pillOffset, size: _pillSize,
+											  in: geometry.size, minimized: true))
+					} else {
+						_capsule(container: geometry.size)
+							.offset(_clamped(_capsuleOffset, size: _capsuleSize,
+											  in: geometry.size, minimized: false))
+					}
 				}
+				// Full capsule dead-centre by default (his
+				// pick over the bottom seat, where it covered
+				// page content); only the hidden mini pill
+				// sits at the bottom. Dragging offsets from
+				// that seat, clamped inside this container.
+				.padding(.bottom, _job.isMinimized ? (atRoot ? 60 + _bottomBar.height : 16) : 0)
+				.frame(
+					maxWidth: .infinity,
+					maxHeight: .infinity,
+					alignment: _job.isMinimized ? .bottom : .center
+				)
 			}
-			.padding(.horizontal, 16)
-			// Full capsule dead-centre (his pick over the
-			// bottom seat, where it covered page content);
-			// only the hidden mini pill sits at the bottom.
-			.padding(.bottom, _job.isMinimized ? (atRoot ? 60 + _bottomBar.height : 16) : 0)
-			.frame(
-				maxWidth: .infinity,
-				maxHeight: .infinity,
-				alignment: _job.isMinimized ? .bottom : .center
-			)
 			.transition(.scale(scale: 0.92).combined(with: .opacity))
+			.onAppear { _syncOffsets() }
+			.onChange(of: _job.isRunning) { running in
+				if running { _syncOffsets() }
+			}
+			.onChange(of: _job.isBackupPageVisible) { _ in _syncOffsets() }
 		}
 	}
 
-	private var _capsule: some View {
+	private func _syncOffsets() {
+		_capsuleOffset = _job.capsuleOffset
+		_pillOffset = _job.pillOffset
+		_capsuleDragStart = nil
+		_pillDragStart = nil
+	}
+
+	/// Keeps the whole capsule/pill on screen: the offset
+	/// is clamped so no edge crosses the container (minus
+	/// a small margin), wherever the finger drags it.
+	private func _clamped(_ offset: CGSize, size: CGSize,
+						  in container: CGSize, minimized: Bool) -> CGSize {
+		guard size.width > 0, size.height > 0,
+			  container.width > 0, container.height > 0 else { return offset }
+		let margin: CGFloat = 8
+		let bottom = minimized ? (atRoot ? 60 + _bottomBar.height : 16) : 0
+		let seat = CGPoint(
+			x: container.width / 2,
+			y: minimized
+				? container.height - bottom - size.height / 2
+				: container.height / 2
+		)
+		func clamp(_ value: CGFloat, _ low: CGFloat, _ high: CGFloat) -> CGFloat {
+			low <= high ? min(max(value, low), high) : (low + high) / 2
+		}
+		return CGSize(
+			width: clamp(offset.width,
+						 margin + size.width / 2 - seat.x,
+						 container.width - margin - size.width / 2 - seat.x),
+			height: clamp(offset.height,
+						  margin + size.height / 2 - seat.y,
+						  container.height - margin - size.height / 2 - seat.y)
+		)
+	}
+
+	/// Drag anywhere on the capsule/pill, buttons included
+	/// (simultaneous, so their taps still land). Movement
+	/// past a few points arms the tap guard above, so
+	/// lifting the finger after a drag cannot trigger
+	/// Hide, Cancel or the pill's reopen tap.
+	private func _dragGesture(offset: Binding<CGSize>, start: Binding<CGSize?>,
+							  size: CGSize, container: CGSize,
+							  minimized: Bool,
+							  commit: @escaping (CGSize) -> Void) -> some Gesture {
+		DragGesture(minimumDistance: 6, coordinateSpace: .global)
+			.updating($_dragMoved) { value, moved, _ in
+				if hypot(value.translation.width, value.translation.height) > 12 {
+					moved = true
+				}
+			}
+			.onChanged { value in
+				if start.wrappedValue == nil {
+					start.wrappedValue = offset.wrappedValue
+				}
+				if hypot(value.translation.width, value.translation.height) > 12 {
+					_ignoreTapsUntil = Date().addingTimeInterval(0.45)
+				}
+				let base = start.wrappedValue ?? .zero
+				offset.wrappedValue = _clamped(
+					CGSize(width: base.width + value.translation.width,
+						   height: base.height + value.translation.height),
+					size: size, in: container, minimized: minimized)
+			}
+			.onEnded { value in
+				if hypot(value.translation.width, value.translation.height) > 12 {
+					_ignoreTapsUntil = Date().addingTimeInterval(0.45)
+				}
+				start.wrappedValue = nil
+				commit(offset.wrappedValue)
+			}
+	}
+
+	/// Mostly-opaque backing under the glass: the clear
+	/// glass alone let busy page content through and the
+	/// phase/percent text was hard to read. Material blur
+	/// plus a strong system-background fill keeps a hint
+	/// of glass while the text stays clear in both modes,
+	/// whatever the Glass Transparency slider says.
+	private func _backing(corner: CGFloat) -> some View {
+		ZStack {
+			RoundedRectangle(cornerRadius: corner, style: .continuous)
+				.fill(.regularMaterial)
+			RoundedRectangle(cornerRadius: corner, style: .continuous)
+				.fill(Color(.systemBackground).opacity(0.92))
+		}
+	}
+
+	private func _capsule(container: CGSize) -> some View {
 		HStack(spacing: 12) {
 			_ring(size: 46)
 
@@ -179,6 +316,7 @@ struct BackupJobCapsule: View {
 
 			VStack(spacing: 8) {
 				Button {
+					guard !_tapsIgnored else { return }
 					_job.hide()
 				} label: {
 					Label(String.localized("Hide"), systemImage: "eye.slash")
@@ -189,6 +327,7 @@ struct BackupJobCapsule: View {
 				.accessibilityLabel(String.localized("Hide backup progress"))
 
 				Button(role: .destructive) {
+					guard !_tapsIgnored else { return }
 					_job.cancel()
 				} label: {
 					Label(String.localized("Cancel"), systemImage: "xmark")
@@ -202,13 +341,22 @@ struct BackupJobCapsule: View {
 		}
 		.padding(.horizontal, 16)
 		.padding(.vertical, 14)
-		.frame(maxWidth: 540)
+		.frame(width: min(540, max(container.width - 32, 0)))
+		.background { _backing(corner: 28) }
 		.wasmGlassButton(corner: 28, flat: true)
 		.shadow(color: .black.opacity(0.22), radius: 16, y: 6)
+		.contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+		.onGeometryChange(for: CGSize.self) { $0.size } action: { _capsuleSize = $0 }
+		.simultaneousGesture(_dragGesture(
+			offset: $_capsuleOffset, start: $_capsuleDragStart,
+			size: _capsuleSize, container: container, minimized: false
+		) { _job.capsuleOffset = $0 })
+		.accessibilityHint(String.localized("Drag to move"))
 	}
 
-	private var _miniPill: some View {
+	private func _miniPill(container: CGSize) -> some View {
 		Button {
+			guard !_tapsIgnored else { return }
 			_job.show()
 		} label: {
 			HStack(spacing: 8) {
@@ -224,11 +372,19 @@ struct BackupJobCapsule: View {
 			}
 			.padding(.horizontal, 13)
 			.padding(.vertical, 9)
+			.background { _backing(corner: 24) }
 			.wasmGlassButton(corner: 24, flat: true)
 			.shadow(color: .black.opacity(0.22), radius: 12, y: 5)
 		}
 		.buttonStyle(.wasmPress(scale: 0.97))
+		.contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+		.onGeometryChange(for: CGSize.self) { $0.size } action: { _pillSize = $0 }
+		.simultaneousGesture(_dragGesture(
+			offset: $_pillOffset, start: $_pillDragStart,
+			size: _pillSize, container: container, minimized: true
+		) { _job.pillOffset = $0 })
 		.accessibilityLabel(String.localized("Show backup progress"))
+		.accessibilityHint(String.localized("Drag to move"))
 	}
 
 	@ViewBuilder
@@ -281,8 +437,17 @@ struct BackupView: View {
 	@ObservedObject private var _job = BackupJobCenter.shared
 	@State private var _showRestorePassword = false
 	@State private var _password = ""
+	@State private var _restorePasswordWrong = false
 	@State private var _pendingImportURL: URL?
 	@State private var _pendingImportIsTemporary = false
+	/// A Drive backup waiting on its password, asked for
+	/// before the download starts. The prefix (header +
+	/// first encrypted frame, when the peek fetched it)
+	/// lets a wrong password be caught before gigabytes
+	/// move; it holds no secret beyond the backup's own
+	/// first chunk and is dropped with the prompt.
+	@State private var _pendingDriveBackup: DriveBackupFile?
+	@State private var _pendingDrivePrefix: Data?
 	@State private var _archive: BackupArchive?
 	@State private var _showExportPicker = false
 	@State private var _exportToDrive = false
@@ -391,10 +556,12 @@ struct BackupView: View {
 		.sheet(isPresented: $_showGoogleSetup) { _googleSetupSheet }
 		.alert(String.localized("Backup Password"), isPresented: $_showRestorePassword) {
 			SecureField(String.localized("Password"), text: $_password)
-			Button(String.localized("Cancel"), role: .cancel) {}
-			Button(String.localized("Continue")) { _openBackup() }
+			Button(String.localized("Cancel"), role: .cancel) { _cancelRestorePassword() }
+			Button(String.localized("Continue")) { _continueRestorePassword() }
 		} message: {
-			Text(verbatim: .localized("Enter the password this backup was encrypted with."))
+			Text(verbatim: .localized(_restorePasswordWrong
+				? "Incorrect password. Try again."
+				: "Enter the password this backup was encrypted with."))
 		}
 	}
 
@@ -422,6 +589,10 @@ struct BackupView: View {
 						_drive.signOut()
 					}
 					.font(.wasm(.footnote).weight(.semibold))
+					// Signing out mid-upload/download tore
+					// the token and folder out from under
+					// the running job.
+					.disabled(_job.isRunning)
 				}
 			} else {
 				Button {
@@ -664,8 +835,13 @@ struct BackupView: View {
 				DocumentPicker.open([.ryukBackup], folder: .backups) { urls in
 					guard let url = urls.first else { return }
 					_pendingImportURL = url
-					_pendingImportIsTemporary = false
+					// asCopy: this is our temp copy, not
+					// his file — deleting it after open
+					// stops multi-gigabyte imports piling
+					// up in tmp.
+					_pendingImportIsTemporary = true
 					_password = ""
+					_restorePasswordWrong = false
 					if BackupCrypto.isEncrypted(url) {
 						_showRestorePassword = true
 					} else {
@@ -793,7 +969,10 @@ struct BackupView: View {
 		}
 		if let url = _job.pendingExportURL {
 			_job.pendingExportURL = nil
-			DocumentPicker.export([url])
+			// asCopy export: once the picker finishes
+			// (saved or cancelled), our temp backup goes
+			// instead of leaking in tmp forever.
+			DocumentPicker.export([url]) { _removeTemporaryBackup(url) }
 		}
 	}
 
@@ -808,6 +987,7 @@ struct BackupView: View {
 	}
 
 	private func _signIn() {
+		guard _guardIdle() else { return }
 		guard _drive.isConfigured else {
 			_showGoogleSetup = true
 			return
@@ -830,20 +1010,34 @@ struct BackupView: View {
 		}
 	}
 
+	/// Deletes a temporary backup file, plus its parent
+	/// directory when that directory is one of our unique
+	/// temp dirs. A picked import is a copy in the shared
+	/// picker inbox, so only the file itself goes there.
+	private func _removeTemporaryBackup(_ url: URL) {
+		try? FileManager.default.removeItem(at: url)
+		let parent = url.deletingLastPathComponent()
+		if parent.lastPathComponent.hasPrefix("WasmDriveRestore_")
+			|| parent.lastPathComponent.hasPrefix("RyukBackupOut_") {
+			try? FileManager.default.removeItem(at: parent)
+		}
+	}
+
 	private func _runExport() {
 		guard let pending = _pendingExport else { return }
 		_pendingExport = nil
 		let toDrive = _exportToDrive
 		_job.run {
+			var created: URL?
 			do {
 				let url = try await BackupManager.shared.makeBackup(
 					password: pending.password,
 					components: pending.components
 				)
+				created = url
 				if toDrive {
 					_ = try await _drive.uploadBackup(fileURL: url)
-					try? FileManager.default.removeItem(
-						at: url.deletingLastPathComponent())
+					_removeTemporaryBackup(url)
 					Toast.success(String.localized("Backed up to Google Drive"))
 				} else {
 					Toast.success(String.localized("Backup created"))
@@ -853,6 +1047,9 @@ struct BackupView: View {
 					_job.pendingExportURL = url
 				}
 			} catch {
+				// A failed/cancelled upload must not leak
+				// the finished backup in tmp.
+				if let created { _removeTemporaryBackup(created) }
 				if error is CancellationError {
 					Toast.error(String.localized("Backup cancelled."))
 				} else {
@@ -862,20 +1059,125 @@ struct BackupView: View {
 		}
 	}
 
+	/// Restore asks for the password first, not after the
+	/// download: a Range peek at the backup's first bytes
+	/// says whether it is encrypted (and fetches the first
+	/// frame, so a wrong password is caught before the
+	/// download too). Plain backups skip the prompt and
+	/// download straight away; a failed peek still prompts
+	/// first — empty Continue restores a plain backup.
 	private func _restoreFromDrive(_ backup: DriveBackupFile) {
+		guard _guardIdle() else { return }
 		_job.run {
 			do {
-				let url = try await _drive.downloadBackup(backup)
-				_job.pendingImport = .init(
-					url: url,
-					isTemporary: true,
-					needsPassword: BackupCrypto.isEncrypted(url)
-				)
+				switch try await _drive.backupHeader(backup) {
+				case .plain:
+					try await _downloadAndOpen(backup, password: "")
+				case .encrypted(let prefix):
+					_pendingDriveBackup = backup
+					_pendingDrivePrefix = prefix
+					_password = ""
+					_restorePasswordWrong = false
+					_showRestorePassword = true
+				case .unknown:
+					_pendingDriveBackup = backup
+					_pendingDrivePrefix = nil
+					_password = ""
+					_restorePasswordWrong = false
+					_showRestorePassword = true
+				}
 			} catch {
 				if !(error is CancellationError) {
 					Toast.error(error.localizedDescription)
 				}
 			}
+		}
+	}
+
+	/// Password entered for a Drive backup: verify it
+	/// against the peeked first frame first (wrong = prompt
+	/// again, nothing downloaded), then download and open
+	/// in the same job — no second wait on this page.
+	private func _downloadDriveBackup(_ backup: DriveBackupFile, password: String, prefix: Data?) {
+		_job.run {
+			do {
+				if let prefix {
+					let verified = await Task.detached(priority: .userInitiated) {
+						BackupCrypto.verifyPassword(prefix: prefix, password: password)
+					}.value
+					if verified == false {
+						_pendingDriveBackup = backup
+						_pendingDrivePrefix = prefix
+						_password = ""
+						_restorePasswordWrong = true
+						_showRestorePassword = true
+						return
+					}
+				}
+				try await _downloadAndOpen(backup, password: password)
+			} catch {
+				if error is CancellationError {
+					Toast.error(String.localized("Restore cancelled."))
+				} else {
+					Toast.error(error.localizedDescription)
+				}
+			}
+		}
+	}
+
+	/// Download + open as one job. A wrong password keeps
+	/// the downloaded file and re-prompts (via pendingImport,
+	/// consumed when this job ends or he returns here), so
+	/// retrying never re-downloads gigabytes; every other
+	/// failure removes the temp copy instead of leaking it.
+	@MainActor
+	private func _downloadAndOpen(_ backup: DriveBackupFile, password: String) async throws {
+		let url = try await _drive.downloadBackup(backup)
+		do {
+			let archive = try await BackupManager.shared.open(url, password: password)
+			_removeTemporaryBackup(url)
+			_job.pendingArchive = archive
+		} catch BackupCrypto.Failure.wrongPassword {
+			_restorePasswordWrong = true
+			_job.pendingImport = .init(
+				url: url, isTemporary: true, needsPassword: true)
+		} catch BackupCrypto.Failure.passwordRequired {
+			_restorePasswordWrong = false
+			_job.pendingImport = .init(
+				url: url, isTemporary: true, needsPassword: true)
+		} catch {
+			_removeTemporaryBackup(url)
+			throw error
+		}
+	}
+
+	private func _continueRestorePassword() {
+		if let backup = _pendingDriveBackup {
+			let password = _password
+			let prefix = _pendingDrivePrefix
+			_pendingDriveBackup = nil
+			_pendingDrivePrefix = nil
+			_password = ""
+			_restorePasswordWrong = false
+			_downloadDriveBackup(backup, password: password, prefix: prefix)
+		} else {
+			_openBackup()
+		}
+	}
+
+	private func _cancelRestorePassword() {
+		_password = ""
+		_restorePasswordWrong = false
+		if _pendingDriveBackup != nil {
+			// Nothing was downloaded yet; just drop it.
+			_pendingDriveBackup = nil
+			_pendingDrivePrefix = nil
+		} else if _pendingImportIsTemporary, let url = _pendingImportURL {
+			// A downloaded backup kept for a password retry:
+			// cancelling deletes the temp copy.
+			_removeTemporaryBackup(url)
+			_pendingImportURL = nil
+			_pendingImportIsTemporary = false
 		}
 	}
 
@@ -894,16 +1196,29 @@ struct BackupView: View {
 	private func _openBackup() {
 		guard let url = _pendingImportURL else { return }
 		let password = _password
+		_password = ""
 		let temporary = _pendingImportIsTemporary
 		_job.run {
 			do {
 				let archive = try await BackupManager.shared.open(url, password: password)
 				if temporary {
-					try? FileManager.default.removeItem(
-						at: url.deletingLastPathComponent())
+					_removeTemporaryBackup(url)
 				}
 				_job.pendingArchive = archive
+			} catch BackupCrypto.Failure.wrongPassword {
+				// Keep the file (downloaded or picked) and
+				// prompt again instead of starting over.
+				_restorePasswordWrong = true
+				_job.pendingImport = .init(
+					url: url, isTemporary: temporary, needsPassword: true)
+			} catch BackupCrypto.Failure.passwordRequired {
+				_restorePasswordWrong = false
+				_job.pendingImport = .init(
+					url: url, isTemporary: temporary, needsPassword: true)
 			} catch {
+				if temporary {
+					_removeTemporaryBackup(url)
+				}
 				if error is CancellationError {
 					Toast.error(String.localized("Restore cancelled."))
 				} else {
@@ -917,9 +1232,16 @@ struct BackupView: View {
 		guard let pending = _pendingRestore else { return }
 		_pendingRestore = nil
 		_job.run {
-			let summary = await BackupManager.shared.restore(
-				pending.archive, components: pending.components)
-			_presentRestoreComplete(summary)
+			do {
+				let summary = try await BackupManager.shared.restore(
+					pending.archive, components: pending.components)
+				_presentRestoreComplete(summary)
+			} catch is CancellationError {
+				Toast.error(String.localized(
+					"Restore cancelled. Items already restored stay restored."))
+			} catch {
+				Toast.error(error.localizedDescription)
+			}
 		}
 	}
 
