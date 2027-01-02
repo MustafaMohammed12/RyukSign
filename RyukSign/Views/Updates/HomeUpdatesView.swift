@@ -11,6 +11,7 @@
 //
 
 import SwiftUI
+import UIKit
 import Combine
 import UserNotifications
 import CoreData
@@ -326,7 +327,6 @@ struct HomeUpdatesView: View {
 	@ObservedObject private var _general = GeneralUpdatesModel.shared
 	@ObservedObject private var _telegram = TelegramFilesModel.shared
 	@ObservedObject private var _sourcesVM = SourcesViewModel.shared
-	@AppStorage("telegramPinnedChatIds") private var _pinnedRaw = ""
 	@State private var _pullRefresh = HomePullRefreshModel()
 	@State private var _showUpdateAll = false
 	/// Unseen keys as they were when the page opened, so the NEW dots
@@ -334,6 +334,19 @@ struct HomeUpdatesView: View {
 	@State private var _unseenOnOpen: Set<String> = []
 	@State private var _filter: _Filter = .all
 	@Namespace private var _filterNS
+	// Latest Telegram files across every joined channel/group.
+	// Loaded only on this page (never Home), newest first.
+	@State private var _telegramFiles: [TelegramChatFile] = []
+	@State private var _telegramChannelOffset: String? = ""
+	@State private var _telegramGroupOffset: String? = ""
+	@State private var _telegramHasMore = false
+	@State private var _telegramLoading = false
+	@State private var _telegramLoaded = false
+	@State private var _telegramError: String?
+	@State private var _telegramGeneration = 0
+	@State private var _telegramDownloading: Set<String> = []
+	@State private var _telegramDone: Set<String> = []
+	@State private var _openTelegramChat: TelegramChatSummary?
 
 	private enum _Filter: String, CaseIterable {
 		case all, yourApps, github, telegram
@@ -355,16 +368,6 @@ struct HomeUpdatesView: View {
 		sortDescriptors: [NSSortDescriptor(keyPath: \AltSource.name, ascending: true)]
 	) private var _sources: FetchedResults<AltSource>
 
-	private var _channels: [TelegramChatSummary] {
-		let pinned = TelegramFilesModel.parsePinnedIds(_pinnedRaw)
-		let byId = Dictionary(_telegram.chats.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-		let pinnedChats = pinned.compactMap { byId[$0] }
-		let rest = _telegram.chats
-			.filter { !pinned.contains($0.id) }
-			.sorted { $0.fileCount > $1.fileCount }
-		return Array((pinnedChats + rest).prefix(10))
-	}
-
 	var body: some View {
 		ScrollView {
 			LazyVStack(alignment: .leading, spacing: 14) {
@@ -375,7 +378,7 @@ struct HomeUpdatesView: View {
 					if (_filter == .all || _filter == .yourApps) && !_checker.updates.isEmpty { _installedSection }
 					if _filter == .all && !_general.newVersions.isEmpty { _newVersionsSection }
 					if _filter == .github && !_githubVersions.isEmpty { _newVersionsSection }
-					if (_filter == .all || _filter == .telegram) && !_channels.isEmpty { _telegramSection }
+					if _filter == .all || _filter == .telegram { _telegramSection }
 					if _isEmptyForFilter { _empty }
 				}
 				.id(_filter)
@@ -389,8 +392,16 @@ struct HomeUpdatesView: View {
 		.navigationTitle(String.localized("Updates"))
 		.navigationBarTitleDisplayMode(.large)
 		.wasmPullRefresh(model: _pullRefresh, space: "wasmUpdatesScroll") {
+			async let telegramRefresh: Void = _loadTelegramFiles(reset: true)
 			await _sourcesVM.fetchSources(Array(_sources), refresh: true)
 			await _checker.recompute()
+			await telegramRefresh
+		}
+		.navigationDestination(isPresented: Binding(
+			get: { _openTelegramChat != nil },
+			set: { if !$0 { _openTelegramChat = nil } }
+		)) {
+			if let _openTelegramChat { TelegramChatFilesView(chat: _openTelegramChat) }
 		}
 		.sheet(isPresented: $_showUpdateAll) {
 			UpdateAllView(updates: _checker.updates, sort: .date, ascending: false)
@@ -398,15 +409,29 @@ struct HomeUpdatesView: View {
 		.onAppear {
 			_unseenOnOpen = _general.unseenKeys
 			_general.markAllSeen()
+			_telegram.restoreSessionIfNeeded()
+			if _telegram.isConnected, !_telegramLoaded {
+				Task { await _loadTelegramFiles(reset: true) }
+			}
+		}
+		.onChange(of: _telegram.isConnected) { connected in
+			if connected, !_telegramLoaded {
+				Task { await _loadTelegramFiles(reset: true) }
+			}
+		}
+		.onChange(of: _filter) { filter in
+			if filter == .telegram, _telegram.isConnected, !_telegramLoaded {
+				Task { await _loadTelegramFiles(reset: true) }
+			}
 		}
 	}
 
 	private var _isEmptyForFilter: Bool {
 		switch _filter {
-		case .all: return _checker.updates.isEmpty && _general.newVersions.isEmpty && _channels.isEmpty
+		case .all: return false // Telegram section always carries its own state
 		case .yourApps: return _checker.updates.isEmpty
 		case .github: return _githubVersions.isEmpty
-		case .telegram: return _channels.isEmpty
+		case .telegram: return false // the section itself shows loading/empty/connect states
 		}
 	}
 
@@ -591,9 +616,14 @@ struct HomeUpdatesView: View {
 
 	// MARK: Telegram
 
+	/// Newest IPA/deb/dylib files from ALL joined channels and
+	/// groups, mixed together by date — not a channel list. The
+	/// All filter previews the newest ten; the Telegram filter
+	/// shows the full feed with Load more. Channels themselves
+	/// stay one tap away behind See All / Open channel.
 	private var _telegramSection: some View {
 		VStack(alignment: .leading, spacing: 12) {
-			_sectionHeader(title: .localized("Telegram")) {
+			_sectionHeader(title: .localized("Latest from Telegram")) {
 				NavigationLink {
 					TelegramFilesView()
 				} label: {
@@ -604,32 +634,216 @@ struct HomeUpdatesView: View {
 						.wasmGlassButton(corner: 16)
 				}
 			}
-			ForEach(Array(_channels.enumerated()), id: \.element.id) { index, chat in
-				NavigationLink {
-					TelegramChatFilesView(chat: chat)
-				} label: {
-					HStack(spacing: 14) {
-						ChannelAvatar(chat: chat, size: 52)
-						VStack(alignment: .leading, spacing: 3) {
-							Text(chat.title).font(.wasm(.headline))
-								.lineLimit(2)
-								.fixedSize(horizontal: false, vertical: true)
-								.multilineTextAlignment(.leading)
-							Text(String(format: .localized("%d files"), chat.fileCount))
-								.font(.wasm(.caption)).foregroundStyle(.secondary)
-						}
-						Spacer(minLength: 8)
-						Image(systemName: "chevron.right")
-							.font(.wasm(.caption).weight(.semibold))
-							.foregroundStyle(.tertiary)
-					}
-					.padding(14)
-					.contentShape(Rectangle())
+			if !_telegram.isConnected {
+				_telegramNotice(
+					icon: "paperplane",
+					text: _telegram.isRestoring
+						? .localized("Connecting to Telegram…")
+						: .localized("Connect Telegram to see the newest files from all your channels here."))
+			} else if let _telegramError, _telegramFiles.isEmpty {
+				_telegramNotice(icon: "exclamationmark.triangle.fill", text: _telegramError)
+				Button(String.localized("Try Again")) {
+					Task { await _loadTelegramFiles(reset: true) }
 				}
-				.buttonStyle(.wasmPress(scale: 0.98))
+				.font(.wasm(.subheadline).weight(.semibold))
+				.padding(.horizontal, 16).padding(.vertical, 9)
+				.wasmGlassButton(corner: 16)
+			} else if _telegramLoading && _telegramFiles.isEmpty {
+				HStack(spacing: 12) {
+					ProgressView()
+					Text(verbatim: .localized("Loading newest files from all channels…"))
+						.font(.wasm(.subheadline)).foregroundStyle(.secondary)
+						.fixedSize(horizontal: false, vertical: true)
+					Spacer(minLength: 0)
+				}
+				.padding(16)
 				.wasmGlassSurface(corner: 22)
-				.wasmRowAppear(index: index)
+			} else if _telegramLoaded && _telegramFiles.isEmpty {
+				_telegramNotice(
+					icon: "doc.badge.plus",
+					text: .localized("No IPA, dylib or deb files in your channels yet."))
+			} else {
+				let visible = _filter == .telegram
+					? _telegramFiles : Array(_telegramFiles.prefix(10))
+				ForEach(Array(visible.enumerated()), id: \.element.uniqueKey) { index, file in
+					_telegramFileCard(file)
+						.wasmRowAppear(index: index)
+				}
+				if _filter == .telegram && _telegramHasMore {
+					Button {
+						Task { await _loadTelegramFiles(reset: false) }
+					} label: {
+						HStack(spacing: 10) {
+							Spacer()
+							if _telegramLoading { ProgressView() }
+							Text(verbatim: .localized("Load more"))
+								.font(.wasm(.subheadline).weight(.semibold))
+							Spacer()
+						}
+						.padding(.vertical, 13)
+						.contentShape(Rectangle())
+					}
+					.buttonStyle(.wasmPress(scale: 0.98))
+					.wasmGlassSurface(corner: 20)
+					.disabled(_telegramLoading)
+				}
 			}
+		}
+	}
+
+	private func _telegramNotice(icon: String, text: String) -> some View {
+		HStack(alignment: .top, spacing: 12) {
+			Image(systemName: icon)
+				.font(.wasm(.title3)).foregroundStyle(.secondary)
+			Text(text)
+				.font(.wasm(.subheadline)).foregroundStyle(.secondary)
+				.fixedSize(horizontal: false, vertical: true)
+				.multilineTextAlignment(.leading)
+			Spacer(minLength: 0)
+		}
+		.padding(16)
+		.wasmGlassSurface(corner: 22)
+	}
+
+	private func _telegramSummary(for file: TelegramChatFile) -> TelegramChatSummary {
+		_telegram.chats.first { $0.id == file.chatId }
+			?? TelegramChatSummary(
+				id: file.chatId,
+				title: file.chatTitle.isEmpty ? .localized("Channel") : file.chatTitle,
+				isChannel: true, fileCount: 0)
+	}
+
+	private func _telegramFileCard(_ file: TelegramChatFile) -> some View {
+		let chat = _telegramSummary(for: file)
+		let parts = file.displayParts
+		let downloading = _telegramDownloading.contains(file.uniqueKey)
+		return Button { _startTelegramDownload(file) } label: {
+			HStack(alignment: .top, spacing: 13) {
+				ChannelAvatar(chat: chat, size: 52)
+				VStack(alignment: .leading, spacing: 4) {
+					_title(parts.title)
+					HStack(spacing: 6) {
+						_tag((file.kind?.rawValue ?? "file").uppercased(),
+							 color: _telegramKindColor(file.kind))
+						if let version = parts.version {
+							Text("v\(version)")
+								.font(.wasm(.caption).weight(.semibold))
+								.foregroundStyle(.secondary)
+						}
+						if let tag = parts.tag {
+							Text(tag)
+								.font(.wasm(.caption)).foregroundStyle(.secondary)
+								.lineLimit(1)
+						}
+					}
+					Text(chat.title)
+						.font(.wasm(.caption).weight(.semibold))
+						.foregroundStyle(.secondary)
+						.lineLimit(1)
+					HStack(spacing: 5) {
+						Text(ByteCountFormatter.string(fromByteCount: file.size, countStyle: .file))
+						Text("·")
+						Text(file.date.formatted(.relative(presentation: .named)))
+					}
+					.font(.wasm(.caption)).foregroundStyle(.secondary)
+					if downloading {
+						ProgressView(value: _telegram.downloadProgress[file.id] ?? 0)
+							.tint(_telegramKindColor(file.kind))
+					}
+				}
+				Spacer(minLength: 4)
+				if downloading {
+					DownloadRing(progress: _telegram.downloadProgress[file.id] ?? 0,
+								 color: _telegramKindColor(file.kind))
+				} else if _telegramDone.contains(file.uniqueKey) {
+					SuccessCheck()
+				} else {
+					Image(systemName: "arrow.down.circle.fill")
+						.font(.wasm(size: 30))
+						.foregroundStyle(Color.accentColor)
+				}
+			}
+			.padding(14)
+			.contentShape(Rectangle())
+		}
+		.buttonStyle(.wasmPress(scale: 0.98))
+		.wasmGlassSurface(corner: 22)
+		.disabled(downloading)
+		.contextMenu {
+			Button { _startTelegramDownload(file) } label: {
+				Label(String.localized("Download"), systemImage: "arrow.down.circle")
+			}
+			Button { _openTelegramChat = chat } label: {
+				Label(String.localized("Open channel"), systemImage: "megaphone.fill")
+			}
+			Button { UIPasteboard.general.string = file.filename } label: {
+				Label(String.localized("Copy filename"), systemImage: "doc.on.doc")
+			}
+		}
+	}
+
+	private func _telegramKindColor(_ kind: TelegramFileKind?) -> Color {
+		switch kind {
+		case .ipa: return .blue
+		case .dylib: return .purple
+		case .deb: return .orange
+		case nil: return .gray
+		}
+	}
+
+	private func _startTelegramDownload(_ file: TelegramChatFile) {
+		guard !_telegramDownloading.contains(file.uniqueKey) else { return }
+		TelegramHaptics.tap()
+		withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+			_ = _telegramDownloading.insert(file.uniqueKey)
+		}
+		Task {
+			let ok = await _telegram.downloadAndImport(file)
+			withAnimation(.spring(response: 0.45, dampingFraction: 0.7)) {
+				_telegramDownloading.remove(file.uniqueKey)
+				if ok { _ = _telegramDone.insert(file.uniqueKey) }
+			}
+			if ok { TelegramHaptics.success() } else { TelegramHaptics.error() }
+		}
+	}
+
+	/// One global TDLib search page (channels + groups, empty
+	/// query = newest documents everywhere), filtered to
+	/// IPA/deb/dylib by the model and merged newest-first.
+	/// Runs only while this page is open, so Home scroll and
+	/// source updates never pay for it.
+	@MainActor
+	private func _loadTelegramFiles(reset: Bool) async {
+		guard _telegram.isConnected else { return }
+		if reset { _telegramGeneration += 1 }
+		let generation = _telegramGeneration
+		guard !_telegramLoading || reset else { return }
+		_telegramLoading = true
+		_telegramError = nil
+		defer { if generation == _telegramGeneration { _telegramLoading = false } }
+		do {
+			let page = try await _telegram.searchFiles(
+				query: "",
+				channelOffset: reset ? "" : _telegramChannelOffset,
+				groupOffset: reset ? "" : _telegramGroupOffset)
+			guard generation == _telegramGeneration, !Task.isCancelled else { return }
+			_telegramChannelOffset = page.channelOffset
+			_telegramGroupOffset = page.groupOffset
+			_telegramHasMore = page.hasMore
+			if reset {
+				_telegramFiles = page.files
+			} else {
+				let known = Set(_telegramFiles.map(\.uniqueKey))
+				_telegramFiles += page.files.filter { !known.contains($0.uniqueKey) }
+			}
+			_telegramFiles.sort { $0.date > $1.date }
+			_telegramLoaded = true
+		} catch is CancellationError {
+			// Superseded by a refresh; nothing to show.
+		} catch {
+			guard generation == _telegramGeneration else { return }
+			_telegramError = telegramErrorMessage(error)
+			_telegramLoaded = true
 		}
 	}
 
