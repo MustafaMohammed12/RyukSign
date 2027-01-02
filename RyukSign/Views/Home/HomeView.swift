@@ -91,7 +91,7 @@ struct HomeCoverCropProcessor: ImageProcessing, Hashable {
 	let anchorTop: Bool
 
 	var identifier: String {
-		"wasm.covercrop.v1|\(width)x\(height)|\(mode)|top=\(anchorTop)"
+		"wasm.covercrop.v2|\(width)x\(height)|\(mode)|top=\(anchorTop)"
 	}
 
 	func process(_ image: UIImage) -> UIImage? {
@@ -192,8 +192,8 @@ enum _HomeDecode {
 			let heroHeight = max(280, height - 185)
 
 			return HomeCoverCropProcessor(
-				width: pageWidth * 3,
-				height: heroHeight * 3,
+				width: pageWidth,
+				height: heroHeight,
 				mode: landscape
 					? .fillOrWhole(
 						wholeWidth: pageWidth * 0.56,
@@ -231,7 +231,7 @@ enum _HomeDecode {
 
 	/// Hero icon tile (140pt max) / palette sample.
 	static var iconTile: ImageProcessors.Resize {
-		.resize(size: CGSize(width: 504, height: 504),
+		.resize(size: CGSize(width: 140, height: 140),
 				contentMode: .aspectFit)
 	}
 	static var palette: ImageProcessors.Resize {
@@ -2975,7 +2975,7 @@ struct HomeView: View {
 				// stack past the viewport, and the ScrollView
 				// centred it — rows clipped on BOTH edges.
 				.frame(width: _contentWidth)
-				.padding(.bottom, _isLandscape ? 104 : 150)
+				.padding(.bottom, _isLandscape ? 84 : 92)
 			}
 			.ignoresSafeArea(edges: _showsHero ? .top : [])
 			.background {
@@ -6385,7 +6385,7 @@ struct HomeView: View {
 			_categoryTileGrid(_browseCategories)
 				.padding(.horizontal, 20)
 				.padding(.top, 8)
-				.padding(.bottom, _isLandscape ? 104 : 150)
+				.padding(.bottom, _isLandscape ? 84 : 92)
 		}
 		.navigationTitle(HomeSectionID.categories.title)
 		.navigationBarTitleDisplayMode(.large)
@@ -6812,7 +6812,7 @@ struct HomeView: View {
 				_entryList(entries, ranked: ranked, onField: false)
 			}
 			.padding(.horizontal, 20)
-			.padding(.bottom, _isLandscape ? 104 : 150)
+			.padding(.bottom, _isLandscape ? 84 : 92)
 		}
 		.navigationTitle(title)
 		.navigationBarTitleDisplayMode(.inline)
@@ -7222,13 +7222,18 @@ struct WasmProfileAvatarView: View {
 			} else if let url = URL(string: _url), !_url.isEmpty {
 				// Link set but file not cached yet: show it live while
 				// the task below downloads it into Documents.
-				AsyncImage(url: url) { phase in
-					if let image = phase.image {
+				// Pipeline decode bounded to the avatar box:
+				// AsyncImage decoded the remote original at
+				// full size (a multi-MP photo behind a 42pt
+				// circle) on every appearance.
+				LazyImage(url: url) { state in
+					if let image = state.image {
 						image.resizable().scaledToFill()
 					} else {
 						_placeholder
 					}
 				}
+				.processors([.resize(width: max(size, 62))])
 			} else {
 				_placeholder
 			}
@@ -8102,7 +8107,11 @@ private struct _HeroArtworkImage: View {
 	/// the pipeline load ignores cancellation — see
 	/// _HeroImageLoadRace for why a task group could
 	/// not promise that.
-	private static func _loadImage(_ url: URL,
+	// Internal (not private): the Top 10 / shelf poster
+	// walks share this 5s deadline — their serial
+	// pipeline loads otherwise waited out the 20s
+	// request timeout per dead candidate.
+	static func _loadImage(_ url: URL,
 							processor: any ImageProcessing,
 							lowPriority: Bool = false) async -> UIImage? {
 		let request = ImageRequest(
@@ -8450,8 +8459,8 @@ private struct _HeroArtworkImage: View {
 		if bestArea == 0, _image == nil || _imageKey != _key,
 		   let artwork = await AppMetadataLookup.metadata(for: bundleID).artworkURL,
 		   !queue.contains(where: { $0.url == artwork }) {
-			let request = ImageRequest(url: artwork, processors: [_HomeDecode.iconTile])
-			if let image = try? await ImagePipeline.shared.image(for: request),
+			if let image = await Self._loadImage(
+				artwork, processor: _HomeDecode.iconTile),
 				!Task.isCancelled {
 				_image = image
 				_isIconLike = true
@@ -8505,22 +8514,31 @@ private struct _HeroIcon: View {
 	}
 
 	private func _load() async {
-		var urls: [URL] = []
-		if let icon = entry.app.iconURL { urls.append(icon) }
+		// Source icon FIRST: the App Store metadata
+		// lookup used to run before the icon load, so a
+		// cached source icon still waited on a network
+		// round-trip (and its failure) to paint. The
+		// lookup now runs only when the source icon is
+		// absent or fails. Each load carries the hero
+		// walk's 5s deadline, not the 20s request timeout.
+		if let icon = entry.app.iconURL,
+		   let image = await _HeroArtworkImage._loadImage(
+			icon, processor: _HomeDecode.iconTile) {
+			guard !Task.isCancelled else { return }
+			_image = image
+			_imageKey = _key
+			return
+		}
+		guard !Task.isCancelled else { return }
 		if let bundleID = entry.app.id, !bundleID.isEmpty,
 		   let artwork = await AppMetadataLookup.metadata(for: bundleID).artworkURL,
-		   !urls.contains(artwork) {
-			urls.append(artwork)
-		}
-		for url in urls {
-			// Tile is 140pt max: decode bounded to it.
-			let request = ImageRequest(url: url, processors: [_HomeDecode.iconTile])
-			if let image = try? await ImagePipeline.shared.image(for: request) {
-				guard !Task.isCancelled else { return }
-				_image = image
-				_imageKey = _key
-				return
-			}
+		   artwork != entry.app.iconURL,
+		   let image = await _HeroArtworkImage._loadImage(
+			artwork, processor: _HomeDecode.iconTile) {
+			guard !Task.isCancelled else { return }
+			_image = image
+			_imageKey = _key
+			return
 		}
 		_failed = true
 	}
@@ -8696,7 +8714,32 @@ private struct _HeroColourField: View, Equatable {
 	@State private var _paletteKey: String?
 	@State private var _failed = false
 
-	private static let cache = NSCache<NSString, _HeroPaletteBox>()
+	private static let cache: NSCache<NSString, _HeroPaletteBox> = {
+		let cache = NSCache<NSString, _HeroPaletteBox>()
+		// Bounded: palettes are tiny but the key set is
+		// every icon ever shown this session.
+		cache.countLimit = 256
+		return cache
+	}()
+	/// Seed-image extraction memo, weak keys (dies with
+	/// the bitmap): init runs on every Home render, and
+	/// a snapshot field with no icon URL to cache under
+	/// re-extracted its palette synchronously on main
+	/// every single render.
+	private static let _seedCache = NSMapTable<UIImage, _HeroPaletteBox>(
+		keyOptions: .weakMemory, valueOptions: .strongMemory)
+	private static let _seedLock = NSLock()
+	private static func _seedPalette(from image: UIImage) -> _HeroColourPalette? {
+		_seedLock.lock()
+		let hit = _seedCache.object(forKey: image)?.palette
+		_seedLock.unlock()
+		if let hit { return hit }
+		guard let palette = extract(image) else { return nil }
+		_seedLock.lock()
+		_seedCache.setObject(_HeroPaletteBox(palette), forKey: image)
+		_seedLock.unlock()
+		return palette
+	}
 
 	init(iconURL: URL?, bundleID: String?, fallback: Color, light: Bool,
 		 seedImage: UIImage? = nil, seedPalette: [Double]? = nil) {
@@ -8720,7 +8763,7 @@ private struct _HeroColourField: View, Equatable {
 		}
 		let seeded = cached
 			?? seedPalette.flatMap(Self.palette(fromComponents:))
-			?? seedImage.flatMap(Self.extract)
+			?? seedImage.flatMap(Self._seedPalette(from:))
 		// Only a freshly seeded palette needs storing. This
 		// init runs on every background-host render during a
 		// swipe; re-storing an already-cached palette each
@@ -8750,52 +8793,55 @@ private struct _HeroColourField: View, Equatable {
 	/// waits on an icon fetch or extraction mid-gesture.
 	/// No-op when memory or disk already has it.
 	static func prewarm(iconURL: URL?, bundleID: String?) async {
-		var urls: [URL] = []
-		if let iconURL { urls.append(iconURL) }
-		for url in urls {
-			let key = url.absoluteString as NSString
-			if cache.object(forKey: key) != nil { return }
-			if let persisted = HeroPaletteDiskCache
-				.components(for: url.absoluteString)
-				.flatMap(palette(fromComponents:)) {
-				cache.setObject(_HeroPaletteBox(persisted), forKey: key)
+		// Icon first, App Store metadata only when the
+		// icon is absent/fails: the lookup used to run
+		// before the icon load, so every uncached page's
+		// palette waited on a metadata round-trip even
+		// when its icon was already in the pipeline cache.
+		var candidates = iconURL.map { [$0] } ?? []
+		var metadataTried = false
+		while true {
+			for url in candidates {
+				let key = url.absoluteString as NSString
+				if cache.object(forKey: key) != nil { return }
+				if let persisted = HeroPaletteDiskCache
+					.components(for: url.absoluteString)
+					.flatMap(palette(fromComponents:)) {
+					cache.setObject(_HeroPaletteBox(persisted), forKey: key)
+					return
+				}
+				let request = ImageRequest(url: url, processors: [_HomeDecode.palette], priority: .low)
+				guard let image = try? await ImagePipeline.shared.image(for: request)
+				else { continue }
+				// Extraction off the main actor: prewarm must
+				// never hitch the scroll it is preparing for.
+				let palette = await Task.detached(priority: .utility) {
+					_HeroColourField.extract(image)
+				}.value
+				guard let palette else { continue }
+				cache.setObject(_HeroPaletteBox(palette), forKey: key)
+				// Also under the owner key (icon URL, else
+				// bundle ID) so _active can find it
+				// synchronously even when the palette came
+				// from the App Store artwork URL.
+				if let owner = iconURL?.absoluteString ?? bundleID {
+					cache.setObject(_HeroPaletteBox(palette),
+									forKey: owner as NSString)
+				}
+				if let iconURL {
+					HeroPaletteDiskCache.store(components(of: palette),
+										  for: iconURL.absoluteString)
+				}
 				return
 			}
-		}
-		if let bundleID, !bundleID.isEmpty,
-		   let artwork = await AppMetadataLookup.metadata(for: bundleID).artworkURL,
-		   !urls.contains(artwork) {
-			urls.append(artwork)
-		}
-		for url in urls {
-			let key = url.absoluteString as NSString
-			if cache.object(forKey: key) != nil { return }
-			let request = ImageRequest(url: url, processors: [_HomeDecode.palette], priority: .low)
-			guard let image = try? await ImagePipeline.shared.image(for: request)
-			else { continue }
-			// Extraction off the main actor: prewarm must
-			// never hitch the scroll it is preparing for.
-			let palette = await Task.detached(priority: .utility) {
-				_HeroColourField.extract(image)
-			}.value
-			guard let palette else { continue }
-			cache.setObject(_HeroPaletteBox(palette), forKey: key)
-			// Also under the owner key (icon URL, else
-			// bundle ID) so _active can find it
-			// synchronously even when the palette came
-			// from the App Store artwork URL.
-			if let owner = iconURL?.absoluteString ?? bundleID {
-				cache.setObject(_HeroPaletteBox(palette),
-								forKey: owner as NSString)
-			}
-			if let iconURL {
-				HeroPaletteDiskCache.store(components(of: palette),
-										  for: iconURL.absoluteString)
-			}
-			return
+			guard !metadataTried, let bundleID, !bundleID.isEmpty,
+				  let artwork = await AppMetadataLookup.metadata(for: bundleID).artworkURL,
+				  !candidates.contains(artwork)
+			else { return }
+			metadataTried = true
+			candidates = [artwork]
 		}
 	}
-
 	static func components(of palette: _HeroColourPalette) -> [Double] {
 		func rgb(_ color: Color) -> [Double] {
 			var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 1
@@ -8952,52 +8998,57 @@ private struct _HeroColourField: View, Equatable {
 			|| _paletteKey != (iconURL?.absoluteString ?? bundleID)
 		else { return }
 		let ownerKey = iconURL?.absoluteString ?? bundleID
-		var urls: [URL] = []
-		if let iconURL { urls.append(iconURL) }
-		if let bundleID, !bundleID.isEmpty,
-		   let artwork = await AppMetadataLookup.metadata(for: bundleID).artworkURL,
-		   !urls.contains(artwork) {
-			urls.append(artwork)
-		}
-		for url in urls {
-			let key = url.absoluteString as NSString
-			if let cached = Self.cache.object(forKey: key) {
-				_palette = cached.palette
+		// Icon first; the App Store metadata lookup runs
+		// only when the icon is absent or fails (it used
+		// to gate even a pipeline-cached icon's palette).
+		var candidates = iconURL.map { [$0] } ?? []
+		var metadataTried = false
+		while true {
+			for url in candidates {
+				let key = url.absoluteString as NSString
+				if let cached = Self.cache.object(forKey: key) {
+					_palette = cached.palette
+					_paletteKey = ownerKey
+					return
+				}
+				if let persisted = HeroPaletteDiskCache
+					.components(for: url.absoluteString)
+					.flatMap(Self.palette(fromComponents:)) {
+					Self.cache.setObject(_HeroPaletteBox(persisted), forKey: key)
+					_palette = persisted
+					_paletteKey = ownerKey
+					return
+				}
+				let request = ImageRequest(url: url, processors: [_HomeDecode.palette], priority: .low)
+				guard let image = try? await ImagePipeline.shared.image(for: request)
+				else { continue }
+				// Extraction off the main actor, same as
+				// prewarm: several card fields landing at
+				// once must never hitch the swipe.
+				let palette = await Task.detached(priority: .utility) {
+					_HeroColourField.extract(image)
+				}.value
+				guard let palette, !Task.isCancelled else { continue }
+				Self.cache.setObject(_HeroPaletteBox(palette), forKey: key)
+				if let ownerKey {
+					Self.cache.setObject(_HeroPaletteBox(palette),
+										 forKey: ownerKey as NSString)
+				}
+				HeroPaletteDiskCache.store(Self.components(of: palette),
+										   for: url.absoluteString)
+				_palette = palette
 				_paletteKey = ownerKey
 				return
 			}
-			if let persisted = HeroPaletteDiskCache
-				.components(for: url.absoluteString)
-				.flatMap(Self.palette(fromComponents:)) {
-				Self.cache.setObject(_HeroPaletteBox(persisted), forKey: key)
-				_palette = persisted
-				_paletteKey = ownerKey
-				return
-			}
-			let request = ImageRequest(url: url, processors: [_HomeDecode.palette], priority: .low)
-			guard let image = try? await ImagePipeline.shared.image(for: request)
-			else { continue }
-			// Extraction off the main actor, same as
-			// prewarm: several card fields landing at
-			// once must never hitch the swipe.
-			let palette = await Task.detached(priority: .utility) {
-				_HeroColourField.extract(image)
-			}.value
-			guard let palette, !Task.isCancelled else { continue }
-			Self.cache.setObject(_HeroPaletteBox(palette), forKey: key)
-			if let ownerKey {
-				Self.cache.setObject(_HeroPaletteBox(palette),
-									 forKey: ownerKey as NSString)
-			}
-			HeroPaletteDiskCache.store(Self.components(of: palette),
-									   for: url.absoluteString)
-			_palette = palette
-			_paletteKey = ownerKey
-			return
+			guard !metadataTried, let bundleID, !bundleID.isEmpty,
+				  let artwork = await AppMetadataLookup.metadata(for: bundleID).artworkURL,
+				  !candidates.contains(artwork)
+			else { break }
+			metadataTried = true
+			candidates = [artwork]
 		}
 		_failed = true
 	}
-
 	/// Spatial palette from a 32x32 sample, saturated pixels
 	/// weighted up and near-white/near-black down, so a white
 	/// icon background never washes out its own colours.
@@ -9364,11 +9415,11 @@ private struct _Top10Poster: View {
 			for url in urls {
 				for variant in AppStoreHelper.highResolutionVariants(url)
 				where tried.insert(variant.absoluteString).inserted {
-					guard let image = try? await ImagePipeline.shared.image(
-						for: ImageRequest(url: variant,
-										  processors: [_HomeDecode.fill(
-											width: 140, height: 252)],
-						priority: .low))
+					guard !Task.isCancelled else { return true }
+					guard let image = await _HeroArtworkImage._loadImage(
+						variant,
+						processor: _HomeDecode.fill(width: 140, height: 252),
+						lowPriority: true)
 					else { continue }
 					guard !Task.isCancelled else { return true }
 					// Square decode = the icon listed as a
@@ -9598,11 +9649,11 @@ private struct _ShelfPoster: View {
 			for url in urls {
 				for variant in AppStoreHelper.highResolutionVariants(url)
 				where tried.insert(variant.absoluteString).inserted {
-					guard let image = try? await ImagePipeline.shared.image(
-						for: ImageRequest(url: variant,
-										  processors: [_HomeDecode.fill(
-											width: width, height: height)],
-						priority: .low))
+					guard !Task.isCancelled else { return true }
+					guard let image = await _HeroArtworkImage._loadImage(
+						variant,
+						processor: _HomeDecode.fill(width: width, height: height),
+						lowPriority: true)
 					else { continue }
 					guard !Task.isCancelled else { return true }
 					// Square decode = the icon listed as a

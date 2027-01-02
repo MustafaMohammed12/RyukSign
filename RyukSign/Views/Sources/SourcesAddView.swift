@@ -7,6 +7,7 @@
 
 import SwiftUI
 import NimbleViews
+import NimbleExtensions
 import AltSourceKit
 import NimbleJSON
 import OSLog
@@ -35,7 +36,9 @@ struct SourcesAddView: View {
 	/// Featured sources, each verified live 2026-12-27: official or
 	/// developer-run legal sources, plus GitHub repos whose Releases
 	/// carry IPA assets (handled by the GitHub source support).
-	let recommendedSources: [URL] = [
+	/// Static: rebuilt (with force-unwrapped URL parsing) on
+	/// every view init before.
+	static let recommendedSources: [URL] = [
 		"https://apps.altstore.io",
 		"https://sidestore.io/apps-v2.json",
 		"https://alt.getutm.app",
@@ -53,7 +56,19 @@ struct SourcesAddView: View {
 		"https://github.com/LiveContainer/LiveContainer",
 		"https://github.com/claration/feather",
 		"https://github.com/DonutWare/Fladder"
-	].map { URL(string: $0)! }
+	].compactMap { URL(string: $0) }
+
+	/// Markdown-parsed once per app language instead of on
+	/// every body pass (each keystroke in the URL field
+	/// re-parsed it).
+	private static var _footerCache: [String: AttributedString] = [:]
+	static var _sourceURLFooter: AttributedString {
+		let language = String.appLanguageCode ?? ""
+		if let cached = _footerCache[language] { return cached }
+		let parsed = (try? AttributedString(markdown: String.localized("AltStore repositories and GitHub repositories (github.com/owner/repo or just owner/repo) are supported. GitHub sources list IPA assets from Releases.") + " [\(String.localized("Learn more about how to setup a repository..."))](https://faq.altstore.io/developers/make-a-source)")) ?? AttributedString()
+		_footerCache[language] = parsed
+		return parsed
+	}
 
 	// MARK: - Ryuk Repos Collection
 	@State var ryukRepos: [URL] = []
@@ -62,6 +77,7 @@ struct SourcesAddView: View {
 
 	@State private var _isImporting = false
 	@State var _isAddingRyukRepos = false
+	@State var _isFetchingRyukRepos = false
 	@State private var _isSavingSource = false
 	@State private var _sourceURL = ""
 	@State private var _userAgent: String?
@@ -73,7 +89,7 @@ struct SourcesAddView: View {
 			formContent
 				.toolbar { toolbarContent }
 				.animation(.default, value: _filteredRecommendedSourcesData.map { $0.data.id ?? "" })
-				.alert("Failed to Load Ryuk Repos", isPresented: $_showRyukErrorAlert) {
+				.alert("Failed to Load WasmSign Repos", isPresented: $_showRyukErrorAlert) {
 					Button("OK", role: .cancel) { }
 					Button("Retry") {
 						Task {
@@ -84,8 +100,12 @@ struct SourcesAddView: View {
 					Text(verbatim: ryukReposFetchError ?? String.localized("An unknown error occurred"))
 				}
 				.task {
-					await _fetchRecommendedRepositories()
-					await _fetchRyukReposList()
+					// Parallel: the repos list used to wait
+					// behind fetching/decoding all 17
+					// featured catalogs.
+					async let recommended: Void = _fetchRecommendedRepositories()
+					async let ryuk: Void = _fetchRyukReposList()
+					_ = await (recommended, ryuk)
 				}
 		}
 	}
@@ -117,7 +137,7 @@ struct SourcesAddView: View {
 				LabeledContent(String.localized("User-Agent"), value: _userAgent == nil ? String.localized("Default") : String.localized("Custom"))
 			}
 		} footer: {
-			Text((try? AttributedString(markdown: String.localized("AltStore repositories and GitHub repositories (github.com/owner/repo or just owner/repo) are supported. GitHub sources list IPA assets from Releases.") + " [\(String.localized("Learn more about how to setup a repository..."))](https://faq.altstore.io/developers/make-a-source)")) ?? AttributedString())
+			Text(Self._sourceURLFooter)
 		}
 	}
 
@@ -137,14 +157,16 @@ struct SourcesAddView: View {
 			}
 
 			Button(String.localized("Export"), systemImage: "doc.on.doc") {
-				let sources = Storage.shared.getSources()
-				if sources.isEmpty {
+				// sourceURL is optional (everywhere else in
+				// Storage it is compactMap'd); force-unwrapping
+				// it here crashed Export on a source without one.
+				let urls = Storage.shared.getSources()
+					.compactMap { $0.sourceURL?.absoluteString }
+				if urls.isEmpty {
 					Toast.error(String.localized("No sources to export"), duration: .sticky)
 				} else {
-					UIPasteboard.general.string = sources.map {
-						$0.sourceURL!.absoluteString
-					}.joined(separator: "\n")
-					Toast.success(sources.count == 1 ? String.localized("Successfully exported 1 source to clipboard") : String.localized("Successfully exported %lld sources to clipboard", arguments: sources.count))
+					UIPasteboard.general.string = urls.joined(separator: "\n")
+					Toast.success(urls.count == 1 ? String.localized("Successfully exported 1 source to clipboard") : String.localized("Successfully exported %lld sources to clipboard", arguments: urls.count))
 				}
 			}
 		} footer: {
@@ -173,11 +195,11 @@ struct SourcesAddView: View {
 					Image(systemName: "bolt.fill")
 						.foregroundColor(.orange)
 					VStack(alignment: .leading, spacing: 2) {
-						Text("Ryuk Repos")
+						Text("WasmSign Repos")
 							.font(.wasm(.headline))
 							.foregroundColor(.primary)
 						if ryukReposCount > 0 {
-							Text("Add \(ryukReposCount) Ryuk crafted repositories")
+							Text("Add \(ryukReposCount) WasmSign curated repositories")
 								.font(.wasm(.caption))
 								.foregroundColor(.secondary)
 						} else if ryukReposFetchError != nil {
@@ -213,7 +235,7 @@ struct SourcesAddView: View {
 				Text(error)
 					.foregroundColor(.red)
 			} else {
-				Text("Add a collection of popular repositories crafted by Ryuk.")
+				Text("Add a collection of popular repositories curated for WasmSign.")
 			}
 		}
 	}

@@ -44,10 +44,7 @@ struct RyukSignApp: App {
         }
     }
     
-    private var hasActiveDownloads: Bool {
-        !activeManualDownloads.isEmpty || !activeNonManualDownloads.isEmpty
-    }
-    
+
     init() {
         // Before anything writes defaults or builds UI: English on first
         // launch, existing users keep their language.
@@ -131,16 +128,30 @@ struct RyukSignApp: App {
     
     var body: some Scene {
         WindowGroup {
+            // Header state computed ONCE per render: the
+            // root observes DownloadManager, so this body
+            // re-evaluates on every progress publish, and
+            // hasActiveDownloads / downloadHeaderContent
+            // each re-filtered the download list several
+            // times per tick.
+            let headerManual = _downloadDisplay == .header
+                ? activeManualDownloads : []
+            let headerNonManual = _downloadDisplay == .header
+                ? activeNonManualDownloads : []
+            let hasActive = !headerManual.isEmpty
+                || !headerNonManual.isEmpty
+            let failedEmpty = downloadManager.failedDownloads.isEmpty
             // One tab bar for every display mode, a second one would lose the open page when switching
             VStack(spacing: 0) {
                 if _downloadDisplay == .header, !_downloads.isPageVisible {
-                    if hasActiveDownloads {
-                        downloadHeaderContent
+                    if hasActive {
+                        downloadHeaderContent(manual: headerManual,
+                                              nonManual: headerNonManual)
                             .transition(.move(edge: .top).combined(with: .opacity))
                             .zIndex(1)
                     }
 
-                    if !downloadManager.failedDownloads.isEmpty {
+                    if !failedEmpty {
                         FailedDownloadsHeaderView(downloadManager: downloadManager)
                             .transition(.move(edge: .top).combined(with: .opacity))
                             .zIndex(1)
@@ -152,8 +163,8 @@ struct RyukSignApp: App {
                     .environmentObject(tabSelection)
                     .onOpenURL(perform: _handleURL)
             }
-            .animation(.spring(response: 0.4, dampingFraction: 0.8), value: hasActiveDownloads)
-            .animation(.spring(response: 0.4, dampingFraction: 0.8), value: downloadManager.failedDownloads.isEmpty)
+            .animation(.spring(response: 0.4, dampingFraction: 0.8), value: hasActive)
+            .animation(.spring(response: 0.4, dampingFraction: 0.8), value: failedEmpty)
             .animation(.spring(response: 0.4, dampingFraction: 0.8), value: _downloads.isPageVisible)
             // Live language + font switch on every surface: locale,
             // RTL/LTR direction and font design, rebuilding the tree
@@ -213,7 +224,7 @@ struct RyukSignApp: App {
                     DispatchQueue.main.async {
                         UIAlertController.showAlertWithOk(
                             title: .localized("Library Unavailable"),
-                            message: .localized("Your apps and certificates are safe, but the library couldn't be opened. Free up storage and restart RyukSign.\n\n%@", arguments: error.localizedDescription)
+                            message: .localized("Your apps and certificates are safe, but the library couldn't be opened. Free up storage and restart WasmSign.\n\n%@", arguments: error.localizedDescription)
                         )
                     }
                 }
@@ -343,15 +354,16 @@ struct RyukSignApp: App {
     }
 
     @ViewBuilder
-    private var downloadHeaderContent: some View {
-        if !activeManualDownloads.isEmpty {
+    private func downloadHeaderContent(manual: [Download],
+                                       nonManual: [Download]) -> some View {
+        if !manual.isEmpty {
             DownloadHeaderView(downloadManager: downloadManager)
-        } else if !activeNonManualDownloads.isEmpty {
+        } else if !nonManual.isEmpty {
             let showInSourcesTab = UserDefaults.standard.bool(forKey: "Feather.showDownloadHeaderInSourcesTab")
             let shouldHide = tabSelection.selectedTab == .sources && !showInSourcesTab
 
             if !shouldHide {
-                ConditionalDownloadHeaderView(downloads: activeNonManualDownloads)
+                ConditionalDownloadHeaderView(downloads: nonManual)
             }
         }
     }
@@ -454,55 +466,38 @@ struct RyukSignApp: App {
 		} else {
 			let ext = url.pathExtension.lowercased()
 			if ext == "ipa" || ext == "tipa" {
-				// Handle file import using NSFileCoordinator for proper access control
+				// Stage off the main thread: a shared IPA can
+				// be gigabytes, and the coordinated copy used
+				// to run synchronously in onOpenURL — the app
+				// froze (watchdog territory) until it landed.
 				let tempDir = FileManager.default.uniqueTemporaryDirectory("FeatherShared")
 				let destinationURL = tempDir.appendingPathComponent(url.lastPathComponent)
-
-				let didStartAccessing = url.startAccessingSecurityScopedResource()
-
-				let coordinator = NSFileCoordinator()
-				var coordinatorError: NSError?
-
-				var copyError: Error?
-				coordinator.coordinate(readingItemAt: url, options: .withoutChanges, error: &coordinatorError) { sourceURL in
-					do {
-						try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
-						try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
-					} catch {
-						copyError = error
+				_stageSharedFile(url, tempDir: tempDir,
+								 destinationURL: destinationURL) { copyError, coordinatorError in
+					// Surface the real reason the staged copy failed, if any.
+					if let error = copyError {
+						UIAlertController.showErrorWithCopy(
+							title: .localized("Import Failed"),
+							message: .localized("Could not copy the shared file into the app.\n\nFile: %@\nReason: %@", arguments: url.lastPathComponent, error.localizedDescription)
+						)
+						return
 					}
+					if let error = coordinatorError {
+						UIAlertController.showErrorWithCopy(
+							title: .localized("Import Failed"),
+							message: .localized("Could not read the shared file. The other app may have denied access.\n\nFile: %@\nReason: %@", arguments: url.lastPathComponent, error.localizedDescription)
+						)
+						return
+					}
+					guard FileManager.default.fileExists(atPath: destinationURL.path) else {
+						UIAlertController.showErrorWithCopy(
+							title: .localized("Import Failed"),
+							message: .localized("The shared file could not be copied into the app. It may be inaccessible, or storage may be full.\n\nFile: %@", arguments: url.lastPathComponent)
+						)
+						return
+					}
+					_importSharedApp(destinationURL)
 				}
-
-				if didStartAccessing {
-					url.stopAccessingSecurityScopedResource()
-				}
-
-				// Surface the real reason the staged copy failed, if any.
-				if let error = copyError {
-					UIAlertController.showErrorWithCopy(
-						title: .localized("Import Failed"),
-						message: .localized("Could not copy the shared file into the app.\n\nFile: %@\nReason: %@", arguments: url.lastPathComponent, error.localizedDescription)
-					)
-					return
-				}
-
-				if let error = coordinatorError {
-					UIAlertController.showErrorWithCopy(
-						title: .localized("Import Failed"),
-						message: .localized("Could not read the shared file. The other app may have denied access.\n\nFile: %@\nReason: %@", arguments: url.lastPathComponent, error.localizedDescription)
-					)
-					return
-				}
-
-				guard FileManager.default.fileExists(atPath: destinationURL.path) else {
-					UIAlertController.showErrorWithCopy(
-						title: .localized("Import Failed"),
-						message: .localized("The shared file could not be copied into the app. It may be inaccessible, or storage may be full.\n\nFile: %@", arguments: url.lastPathComponent)
-					)
-					return
-				}
-
-				_importSharedApp(destinationURL)
 				return
 			}
 
@@ -536,26 +531,61 @@ struct RyukSignApp: App {
 		let tempDir = FileManager.default.temporaryDirectory
 			.appendingPathComponent("FeatherSharedTweak_\(UUID().uuidString)", isDirectory: true)
 		let destinationURL = tempDir.appendingPathComponent(url.lastPathComponent)
-
-		let didStartAccessing = url.startAccessingSecurityScopedResource()
-		let coordinator = NSFileCoordinator()
-		var coordinatorError: NSError?
-		coordinator.coordinate(readingItemAt: url, options: .withoutChanges, error: &coordinatorError) { sourceURL in
-			do {
-				try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
-				try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
-			} catch {
-				DispatchQueue.main.async { Toast.error(String.localized("Import Failed"), duration: .long) }
+		// Same off-main staging as the IPA path: a shared
+		// zip/deb copy must not freeze the first frame.
+		_stageSharedFile(url, tempDir: tempDir,
+						 destinationURL: destinationURL) { copyError, coordinatorError in
+			guard copyError == nil, coordinatorError == nil,
+				  FileManager.default.fileExists(atPath: destinationURL.path) else {
+				Toast.error(String.localized("Import Failed"), duration: .long)
+				try? FileManager.default.removeItem(at: tempDir)
+				return
+			}
+			// Zip listing reads the archive directory —
+			// keep it off main too, then finish on main.
+			DispatchQueue.global(qos: .userInitiated).async {
+				let wrapsApps = ext == "zip" && ZipListing.wrapsApps(destinationURL)
+				DispatchQueue.main.async {
+					_finishSharedTweak(ext: ext, destinationURL: destinationURL,
+									   tempDir: tempDir, wrapsApps: wrapsApps)
+				}
 			}
 		}
-		if didStartAccessing { url.stopAccessingSecurityScopedResource() }
+	}
 
-		guard coordinatorError == nil, FileManager.default.fileExists(atPath: destinationURL.path) else {
-			Toast.error(String.localized("Import Failed"), duration: .long)
-			return
+	/// Coordinated copy of a shared file into a staging
+	/// directory, off the main thread; completion on main.
+	/// Security-scoped access is held for the whole copy.
+	private func _stageSharedFile(_ url: URL, tempDir: URL, destinationURL: URL,
+								  completion: @escaping (Error?, NSError?) -> Void) {
+		DispatchQueue.global(qos: .userInitiated).async {
+			let didStartAccessing = url.startAccessingSecurityScopedResource()
+			var coordinatorError: NSError?
+			var copyError: Error?
+			NSFileCoordinator().coordinate(
+				readingItemAt: url, options: .withoutChanges,
+				error: &coordinatorError) { sourceURL in
+				do {
+					try FileManager.default.createDirectory(
+						at: tempDir, withIntermediateDirectories: true)
+					try FileManager.default.copyItem(
+						at: sourceURL, to: destinationURL)
+				} catch {
+					copyError = error
+				}
+			}
+			if didStartAccessing {
+				url.stopAccessingSecurityScopedResource()
+			}
+			DispatchQueue.main.async {
+				completion(copyError, coordinatorError)
+			}
 		}
+	}
 
-		if ext == "zip", ZipListing.wrapsApps(destinationURL) {
+	private func _finishSharedTweak(ext: String, destinationURL: URL,
+									tempDir: URL, wrapsApps: Bool) {
+		if wrapsApps {
 			_importSharedApp(destinationURL)
 		} else if ext == "zip" {
 			Task {
@@ -783,6 +813,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, DownloadManager.ErrorDelegat
         // vs the polling loop, and downloads lives on main.
         let lock = NSLock()
         var completed = false
+        var wasExpired = false
         func complete(_ success: Bool) {
             lock.lock()
             let first = !completed
@@ -790,8 +821,16 @@ class AppDelegate: NSObject, UIApplicationDelegate, DownloadManager.ErrorDelegat
             lock.unlock()
             if first { task.setTaskCompleted(success: success) }
         }
+        func expired() -> Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            return wasExpired
+        }
 
         task.expirationHandler = {
+            lock.lock()
+            wasExpired = true
+            lock.unlock()
             DispatchQueue.main.async {
                 DownloadManager.shared.pauseAllDownloads(byUser: false)
                 complete(false)
@@ -804,13 +843,22 @@ class AppDelegate: NSObject, UIApplicationDelegate, DownloadManager.ErrorDelegat
         let startTime = Date()
 
         DispatchQueue.global().async {
-            while DispatchQueue.main.sync(execute: { !DownloadManager.shared.downloads.isEmpty }) {
+            // Stop polling the moment the task expires
+            // (paused downloads stay non-empty, so the old
+            // loop held the task to the full 4-minute
+            // timeout), and report the real outcome: a
+            // timeout with downloads left is not success.
+            while !expired(),
+                  DispatchQueue.main.sync(execute: { !DownloadManager.shared.downloads.isEmpty }) {
                 if Date().timeIntervalSince(startTime) > timeout {
                     break
                 }
                 Thread.sleep(forTimeInterval: 5.0)
             }
-            complete(true)
+            let drained = DispatchQueue.main.sync {
+                DownloadManager.shared.downloads.isEmpty
+            }
+            complete(!expired() && drained)
         }
     }
 	
@@ -922,8 +970,9 @@ class AppDelegate: NSObject, UIApplicationDelegate, DownloadManager.ErrorDelegat
 				// URLCache would only duplicate bytes.
 				config.urlCache = nil
 				config.requestCachePolicy = .reloadIgnoringLocalCacheData
-				config.httpMaximumConnectionsPerHost = 6
-				config.timeoutIntervalForRequest = 30
+				config.httpMaximumConnectionsPerHost = 10
+				config.timeoutIntervalForRequest = 20
+				config.waitsForConnectivity = false
 				return DataLoader(configuration: config)
 			}()
 			let dataCache = try? DataCache(name: "thewonderofyou.Feather.datacache") // disk cache

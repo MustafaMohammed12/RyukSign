@@ -186,6 +186,62 @@ struct BackupRestoreSummary {
 	}
 }
 
+/// Coalesces progress reports from the detached
+/// zip/crypto task. Every report used to spawn a
+/// main-actor task and publish, re-rendering the
+/// capsule and the whole Backups page per 0.1% of
+/// zip and per 4 MiB crypto chunk; a queued report
+/// could also land in the *next* job and overwrite
+/// its phase. The gate drops stale generations and
+/// anything closer than half a percent / half a
+/// second, phase changes and completion aside.
+private final class _BackupReportGate: @unchecked Sendable {
+	private let _lock = NSLock()
+	private var _generation = 0
+	private var _phase: String?
+	private var _fraction: Double?
+	private var _time = Date.distantPast
+
+	func begin() -> Int {
+		_lock.lock()
+		defer { _lock.unlock() }
+		_generation += 1
+		_phase = nil
+		_fraction = nil
+		_time = .distantPast
+		return _generation
+	}
+
+	func invalidate() {
+		_lock.lock()
+		defer { _lock.unlock() }
+		_generation += 1
+		_phase = nil
+		_fraction = nil
+	}
+
+	func shouldReport(generation: Int, phase: String,
+					  fraction: Double?) -> Bool {
+		_lock.lock()
+		defer { _lock.unlock() }
+		guard generation == _generation else { return false }
+		let now = Date()
+		let phaseChanged = phase != _phase
+		let fractionMoved: Bool
+		if let fraction, let last = _fraction {
+			fractionMoved = abs(fraction - last) >= 0.005 || fraction >= 1
+		} else {
+			fractionMoved = (fraction == nil) != (_fraction == nil)
+		}
+		guard phaseChanged || fractionMoved
+				|| now.timeIntervalSince(_time) >= 0.5 else { return false }
+		_phase = phase
+		_fraction = fraction
+		_time = now
+		return true
+	}
+}
+
 @MainActor
 final class BackupManager: ObservableObject {
 	static let shared = BackupManager()
@@ -197,9 +253,15 @@ final class BackupManager: ObservableObject {
 	@Published private(set) var phaseText: String?
 	@Published private(set) var progress: Double?
 
+	nonisolated private let _reportGate = _BackupReportGate()
+
 	/// Progress callbacks arrive on the detached zip/crypto
 	/// task; hop to the main actor for the published state.
-	nonisolated private func _report(_ phase: String, _ fraction: Double?) {
+	nonisolated private func _report(_ phase: String, _ fraction: Double?,
+									 generation: Int) {
+		guard _reportGate.shouldReport(
+			generation: generation, phase: phase, fraction: fraction)
+		else { return }
 		Task { @MainActor in
 			// A queued report must not resurrect the card
 			// after the job finished and cleared its phase.
@@ -210,6 +272,7 @@ final class BackupManager: ObservableObject {
 	}
 
 	private func _finishPhase() {
+		_reportGate.invalidate()
 		phaseText = nil
 		progress = nil
 	}
@@ -320,6 +383,8 @@ final class BackupManager: ObservableObject {
 		"RyukSign.premiumSourceHosts",       // premium activation is install-bound
 		"RyukSign.defaultImportFolderBookmark", // security-scoped, dead on another install
 		"Feather.webManager.pass", // secret, travels in Accounts & Tokens instead
+		"WasmSign.googleDrive.email", // account identity, travels in Accounts & Tokens instead — never in a plain Settings backup
+		"WasmSign.googleDrive.name",
 	]
 
 	/// Keys outside the app prefixes that are still ours to restore.
@@ -366,7 +431,26 @@ final class BackupManager: ObservableObject {
 	/// Storage breakdown. URL lists are gathered on the main actor;
 	/// the recursive sizing runs detached so a multi-gigabyte
 	/// Library never stalls the screen.
+	/// Single-flight sizing walk. The Backups page asks
+	/// on every appearance and after every job, and the
+	/// detached walk is not stopped by the page going
+	/// away — without this, bouncing in and out of the
+	/// page piled up concurrent multi-gigabyte tree
+	/// walks competing with the backup itself.
+	private var _sizesTask: Task<[BackupComponents: Int64], Never>?
+
 	func componentSizes() async -> [BackupComponents: Int64] {
+		if let _sizesTask { return await _sizesTask.value }
+		let task = Task { @MainActor in
+			let sizes = await self._componentSizesUncached()
+			self._sizesTask = nil
+			return sizes
+		}
+		_sizesTask = task
+		return await task.value
+	}
+
+	private func _componentSizesUncached() async -> [BackupComponents: Int64] {
 		var roots: [BackupComponents: [URL]] = [:]
 		roots[.certificates] = Storage.shared.getAllCertificates().flatMap { cert in
 			[Storage.shared.getFile(.certificate, from: cert),
@@ -391,10 +475,12 @@ final class BackupManager: ObservableObject {
 			$0 + ($1.sourceURL?.absoluteString.utf8.count ?? 0)
 				+ ($1.name?.utf8.count ?? 0) + 64
 		})
-		let settingsBytes = Int64((try? PropertyListSerialization.data(
-			fromPropertyList: UserDefaults.standard.dictionaryRepresentation()
-				.filter { Self.isBackupableSettingKey($0.key) },
-			format: .binary, options: 0))?.count ?? 0)
+		// Captured here, serialized detached below: the
+		// defaults plist can carry large blobs, and
+		// serializing it on the main actor stalled the
+		// page that asked for sizes.
+		let settings = UserDefaults.standard.dictionaryRepresentation()
+			.filter { Self.isBackupableSettingKey($0.key) }
 
 		return await Task.detached(priority: .utility) {
 			var sizes: [BackupComponents: Int64] = [:]
@@ -404,12 +490,14 @@ final class BackupManager: ObservableObject {
 				}
 			}
 			sizes[.sources] = sourcesBytes
-			sizes[.settings, default: 0] += settingsBytes
+			sizes[.settings, default: 0] += Int64((try? PropertyListSerialization.data(
+				fromPropertyList: settings, format: .binary, options: 0))?.count ?? 0)
 			return sizes
 		}.value
 	}
 
 	func makeBackup(password: String, components: BackupComponents) async throws -> URL {
+		let generation = _reportGate.begin()
 		phaseText = String.localized("Preparing backup…")
 		progress = nil
 		defer { _finishPhase() }
@@ -418,7 +506,12 @@ final class BackupManager: ObservableObject {
 		// it already lives, so a full backup never copies the
 		// Library twice or holds it in memory.
 		let staging = _fm.uniqueTemporaryDirectory("RyukBackup")
-		try _fm.createDirectory(at: staging, withIntermediateDirectories: true)
+		// Staging and the not-yet-sealed archive can hold
+		// plaintext secrets; keep both behind file
+		// protection until first unlock (background jobs
+		// still run after that).
+		try _fm.createDirectory(at: staging, withIntermediateDirectories: true,
+			attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
 		defer { try? _fm.removeItem(at: staging) }
 
 		var entries: [(url: URL, path: String)] = []
@@ -502,9 +595,16 @@ final class BackupManager: ObservableObject {
 				settings[key] = value
 			}
 			if !settings.isEmpty {
-				let data = try PropertyListSerialization.data(fromPropertyList: settings, format: .binary, options: 0)
+				// Serialized detached: defaults can carry
+				// large blobs, and this used to block the
+				// main actor (and the capsule) in prep.
 				let file = staging.appendingPathComponent("settings.plist")
-				try data.write(to: file)
+				let captured = settings
+				try await Task.detached(priority: .userInitiated) {
+					let data = try PropertyListSerialization.data(
+						fromPropertyList: captured, format: .binary, options: 0)
+					try data.write(to: file)
+				}.value
 				entries.append((file, "settings.plist"))
 				counts[String(BackupComponents.settings.rawValue)] = settings.count
 				written.insert(.settings)
@@ -557,8 +657,13 @@ final class BackupManager: ObservableObject {
 				tweakStoreItems: tweakStoreItems.isEmpty ? nil : tweakStoreItems,
 				googleClientID: GoogleDriveBackup.shared.isConfigured
 					? GoogleDriveBackup.shared.clientID : nil,
-				googleRefreshToken: GoogleDriveBackup.shared.refreshTokenForBackup,
-				googleEmail: GoogleDriveBackup.shared.accountEmail
+				// A refresh token without its client ID can
+				// never refresh; backing it up alone only
+				// restored a stuck signed-in state.
+				googleRefreshToken: GoogleDriveBackup.shared.isConfigured
+					? GoogleDriveBackup.shared.refreshTokenForBackup : nil,
+				googleEmail: GoogleDriveBackup.shared.isConfigured
+					? GoogleDriveBackup.shared.accountEmail : nil
 			)
 			let hasTelegram = secrets.telegramApiId != nil || secrets.telegramApiHash != nil
 			let hasLocalCertificate = _fm.fileExists(
@@ -572,7 +677,12 @@ final class BackupManager: ObservableObject {
 				let accountsDir = staging.appendingPathComponent("accounts")
 				try _fm.createDirectory(at: accountsDir, withIntermediateDirectories: true)
 				let secretsFile = accountsDir.appendingPathComponent("secrets.json")
-				try JSONEncoder().encode(secrets).write(to: secretsFile)
+				// Plaintext tokens exist only in this staging
+				// file, only until the archive is sealed:
+				// keep it behind file protection meanwhile.
+				try JSONEncoder().encode(secrets).write(
+					to: secretsFile,
+					options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
 				entries.append((secretsFile, "accounts/secrets.json"))
 
 				if hasTelegram, _fm.fileExists(atPath: Self._telegramDirectory.path) {
@@ -582,18 +692,30 @@ final class BackupManager: ObservableObject {
 					skipping["accounts/telegram"] = ["files"]
 				}
 				// The chats cache is a convenience copy, read
-				// whole on the main actor: cap it so a bloated
-				// cache can never stall or jetsam the backup.
-				let chatsCacheSize = (try? Self._telegramChatsCache
-					.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-				if hasTelegram, chatsCacheSize <= 32 * 1024 * 1024,
-				   let data = try? Data(contentsOf: Self._telegramChatsCache),
-				   var chats = try? JSONDecoder().decode([TelegramChatSummary].self, from: data) {
-					// Cached avatar paths point at this install's container.
-					for index in chats.indices { chats[index].photoPath = nil }
+				// whole: cap it so a bloated cache can never
+				// jetsam the backup, and decode/re-encode it
+				// detached — up to 32 MiB of JSON on the main
+				// actor froze the capsule for seconds in prep.
+				if hasTelegram {
 					let cacheFile = accountsDir.appendingPathComponent("TelegramChatsCache.json")
-					try? JSONEncoder().encode(chats).write(to: cacheFile)
-					if _fm.fileExists(atPath: cacheFile.path) {
+					let source = Self._telegramChatsCache
+					let staged = await Task.detached(priority: .userInitiated) { () -> Bool in
+						let size = (try? source
+							.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+						guard size <= 32 * 1024 * 1024,
+							  let data = try? Data(contentsOf: source),
+							  var chats = try? JSONDecoder().decode(
+								[TelegramChatSummary].self, from: data)
+						else { return false }
+						// Cached avatar paths point at this
+						// install's container.
+						for index in chats.indices { chats[index].photoPath = nil }
+						guard let encoded = try? JSONEncoder().encode(chats),
+							  (try? encoded.write(to: cacheFile)) != nil
+						else { return false }
+						return true
+					}.value
+					if staged {
 						entries.append((cacheFile, "accounts/TelegramChatsCache.json"))
 					}
 				}
@@ -634,7 +756,8 @@ final class BackupManager: ObservableObject {
 		entries.append((manifestFile, "manifest.json"))
 
 		let outDir = _fm.uniqueTemporaryDirectory("RyukBackupOut")
-		try _fm.createDirectory(at: outDir, withIntermediateDirectories: true)
+		try _fm.createDirectory(at: outDir, withIntermediateDirectories: true,
+			attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
 		let file = outDir.appendingPathComponent("WasmSign-Backup-\(Self._stamp()).ryukbackup")
 
 		// One copy only: the zip is written straight to the final
@@ -657,7 +780,7 @@ final class BackupManager: ObservableObject {
 			// check it between files and chunks.
 			let work = Task.detached(priority: .userInitiated) { [self] in
 				let fm = FileManager.default
-				_report(String.localized("Checking free space…"), nil)
+				_report(String.localized("Checking free space…"), nil, generation: generation)
 				let needed = entries.reduce(Int64(0)) {
 					$0 + fm.allocatedSize(at: $1.url)
 				} + 64 * 1024 * 1024
@@ -667,19 +790,19 @@ final class BackupManager: ObservableObject {
 				do {
 					// Zip is the long part (0-90%); sealing
 					// the finished archive is the last 10%.
-					_report(String.localized("Creating backup…"), 0)
+					_report(String.localized("Creating backup…"), 0, generation: generation)
 					try ZipWriter.write(entries: entries, skippingTopLevel: skipping, to: file, level: 0) { fraction in
-						_report(String.localized("Creating backup…"), fraction * 0.9)
+						_report(String.localized("Creating backup…"), fraction * 0.9, generation: generation)
 					}
 					_report(password.isEmpty
 						? String.localized("Finishing backup…")
-						: String.localized("Encrypting backup…"), 0.9)
+						: String.localized("Encrypting backup…"), 0.9, generation: generation)
 					try BackupCrypto.sealFileInPlace(file, password: password) { fraction in
 						_report(password.isEmpty
 							? String.localized("Finishing backup…")
-							: String.localized("Encrypting backup…"), 0.9 + fraction * 0.1)
+							: String.localized("Encrypting backup…"), 0.9 + fraction * 0.1, generation: generation)
 					}
-					_report(String.localized("Finishing backup…"), 1)
+					_report(String.localized("Finishing backup…"), 1, generation: generation)
 				} catch {
 					let nsError = error as NSError
 					if nsError.domain == NSCocoaErrorDomain,
@@ -704,23 +827,27 @@ final class BackupManager: ObservableObject {
 	}
 
 	func open(_ url: URL, password: String) async throws -> BackupArchive {
+		let generation = _reportGate.begin()
 		phaseText = String.localized("Opening backup…")
 		progress = nil
 		defer { _finishPhase() }
 		let work = _fm.uniqueTemporaryDirectory("RyukRestore")
-		try _fm.createDirectory(at: work, withIntermediateDirectories: true)
+		// The extracted tree holds plaintext secrets.json
+		// until the archive is dropped.
+		try _fm.createDirectory(at: work, withIntermediateDirectories: true,
+			attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
 
 		do {
 			let extractDir = work.appendingPathComponent("extract")
 			let unpack = Task.detached(priority: .userInitiated) { [self] in
 				let packURL = work.appendingPathComponent("pack.zip")
-				_report(String.localized("Decrypting backup…"), 0)
+				_report(String.localized("Decrypting backup…"), 0, generation: generation)
 				try BackupCrypto.unsealFile(url, to: packURL, password: password) { fraction in
-					_report(String.localized("Decrypting backup…"), fraction * 0.5)
+					_report(String.localized("Decrypting backup…"), fraction * 0.5, generation: generation)
 				}
 				// Unzip has no progress callback; the card
 				// shows the phase with a spinner for it.
-				_report(String.localized("Extracting backup…"), nil)
+				_report(String.localized("Extracting backup…"), nil, generation: generation)
 				try FileManager.default.createDirectory(at: extractDir, withIntermediateDirectories: true)
 				try ZipListing.requireSafe(packURL)
 				try Zip.unzipFile(packURL, destination: extractDir, overwrite: true, password: nil)
@@ -733,8 +860,21 @@ final class BackupManager: ObservableObject {
 			}
 
 			guard let root = _findRoot(in: extractDir) else { throw BackupCrypto.Failure.badFormat }
-			let manifestData = try Data(contentsOf: root.appendingPathComponent("manifest.json"))
-			let manifest = try JSONDecoder().decode(BackupManifest.self, from: manifestData)
+			// Read and decoded detached, with a cap: a
+			// crafted backup's manifest.json is whatever
+			// size the zip says, and reading it whole on
+			// the main actor could freeze or jetsam.
+			// A real manifest is kilobytes per app/cert.
+			let manifestFile = root.appendingPathComponent("manifest.json")
+			let manifest = try await Task.detached(priority: .userInitiated) {
+				let size = (try? manifestFile
+					.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+				guard size <= 64 * 1024 * 1024 else {
+					throw BackupCrypto.Failure.badFormat
+				}
+				let data = try Data(contentsOf: manifestFile)
+				return try JSONDecoder().decode(BackupManifest.self, from: data)
+			}.value
 			return BackupArchive(manifest: manifest, root: root, work: work)
 		} catch {
 			try? _fm.removeItem(at: work)
@@ -742,7 +882,7 @@ final class BackupManager: ObservableObject {
 		}
 	}
 
-	func restore(_ archive: BackupArchive, components: BackupComponents) async -> BackupRestoreSummary {
+	func restore(_ archive: BackupArchive, components: BackupComponents) async throws -> BackupRestoreSummary {
 		let manifest = archive.manifest
 		let root = archive.root
 		let wanted = components.intersection(archive.contents)
@@ -752,9 +892,14 @@ final class BackupManager: ObservableObject {
 		// Restore work itself stays on the main actor (CoreData
 		// records), yielding between components so the card
 		// actually paints instead of freezing on "Working…".
+		_ = _reportGate.begin()
 		let steps = BackupComponents.ordered.filter { wanted.contains($0) }
 		var stepIndex = 0
-		func step(_ component: BackupComponents) async {
+		func step(_ component: BackupComponents) async throws {
+			// Cancel lands between components (and inside
+			// the detached file copies below), instead of
+			// being ignored for the whole restore.
+			try Task.checkCancellation()
 			phaseText = String.localized("Restoring %@…", arguments: component.title)
 			progress = steps.isEmpty ? nil
 				: Double(stepIndex) / Double(steps.count)
@@ -763,7 +908,7 @@ final class BackupManager: ObservableObject {
 		}
 		defer { _finishPhase() }
 
-		if wanted.contains(.certificates) { await step(.certificates) }
+		if wanted.contains(.certificates) { try await step(.certificates) }
 		if wanted.contains(.certificates) {
 			var added = 0
 			var skipped = 0
@@ -803,12 +948,23 @@ final class BackupManager: ObservableObject {
 			}
 		}
 
-		if wanted.contains(.library) { await step(.library) }
+		if wanted.contains(.library) { try await step(.library) }
 		if wanted.contains(.library) {
 			var added = 0
 			var skipped = 0
 			let existing = Storage.shared.libraryUUIDs
-			for app in manifest.library ?? [] {
+			for (index, app) in (manifest.library ?? []).enumerated() {
+				// Yield periodically so the capsule paints
+				// during a long Library restore, and let
+				// Cancel land — saving what already moved
+				// so records and folders stay in step.
+				if index % 25 == 24 {
+					await Task.yield()
+					if Task.isCancelled {
+						if added > 0 { Storage.shared.saveContext() }
+						throw CancellationError()
+					}
+				}
 				guard UUID(uuidString: app.uuid) != nil else { skipped += 1; continue }
 				if existing.contains(app.uuid) { skipped += 1; continue }
 				let srcDir = root.appendingPathComponent("library")
@@ -863,7 +1019,7 @@ final class BackupManager: ObservableObject {
 			summary.record(.library, added: added, skipped: skipped)
 		}
 
-		if wanted.contains(.sources) { await step(.sources) }
+		if wanted.contains(.sources) { try await step(.sources) }
 		if wanted.contains(.sources) {
 			var added = 0
 			var skipped = 0
@@ -880,40 +1036,71 @@ final class BackupManager: ObservableObject {
 			summary.record(.sources, added: added, skipped: skipped)
 		}
 
-		if wanted.contains(.settings) { await step(.settings) }
-		if
-			wanted.contains(.settings),
-			let data = try? Data(contentsOf: root.appendingPathComponent("settings.plist")),
-			let dict = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any]
-		{
-			var added = 0
-			for (key, value) in dict where Self.isBackupableSettingKey(key) {
-				UserDefaults.standard.set(value, forKey: key)
-				added += 1
+		if wanted.contains(.settings) { try await step(.settings) }
+		if wanted.contains(.settings) {
+			// Parsed detached with a cap, applied here:
+			// settings.plist in a crafted backup can be
+			// arbitrarily large, and reading it whole on
+			// the main actor froze/jetsammed restore.
+			let settingsFile = root.appendingPathComponent("settings.plist")
+			let dict = await Task.detached(priority: .userInitiated) { () -> [String: Any]? in
+				let size = (try? settingsFile
+					.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+				guard size <= 64 * 1024 * 1024,
+					  let data = try? Data(contentsOf: settingsFile)
+				else { return nil }
+				return try? PropertyListSerialization.propertyList(
+					from: data, options: [], format: nil) as? [String: Any]
+			}.value
+			if let dict {
+				var added = 0
+				for (key, value) in dict where Self.isBackupableSettingKey(key) {
+					UserDefaults.standard.set(value, forKey: key)
+					added += 1
+				}
+				Storage.shared.migrateCertificateSelection()
+				summary.record(.settings, added: added, skipped: 0)
 			}
-			Storage.shared.migrateCertificateSelection()
-			summary.record(.settings, added: added, skipped: 0)
 		}
 
 		if wanted.contains(.settings) {
-			var extras = 0
-			for extra in Self._settingsExtras {
-				let src = root.appendingPathComponent(extra.archiveName)
-				guard _fm.fileExists(atPath: src.path) else { continue }
-				_mergeCopy(from: src, to: extra.source)
-				extras += 1
+			// File copies detached: history/icon trees can
+			// be large, and copying them on the main actor
+			// froze the capsule (and risked the watchdog)
+			// for the whole component.
+			let pairs = Self._settingsExtras.map {
+				(src: root.appendingPathComponent($0.archiveName), dst: $0.source)
+			}
+			let extras = try await Self._detachedCancellable {
+				var count = 0
+				for pair in pairs
+				where FileManager.default.fileExists(atPath: pair.src.path) {
+					try Self._mergeCopy(from: pair.src, to: pair.dst)
+					count += 1
+				}
+				return count
 			}
 			if extras > 0, !summary.restored.contains(.settings) {
 				summary.record(.settings, added: extras, skipped: 0)
 			}
 		}
 
-		if wanted.contains(.accounts) { await step(.accounts) }
+		if wanted.contains(.accounts) { try await step(.accounts) }
 		if wanted.contains(.accounts) {
 			let accountsDir = root.appendingPathComponent("accounts")
 			var added = 0
-			if let data = try? Data(contentsOf: accountsDir.appendingPathComponent("secrets.json")),
-			   let secrets = try? JSONDecoder().decode(AccountSecrets.self, from: data) {
+			// Capped, detached decode like the manifest:
+			// real secrets.json is a few kilobytes.
+			let secretsFile = accountsDir.appendingPathComponent("secrets.json")
+			let decodedSecrets = await Task.detached(priority: .userInitiated) { () -> AccountSecrets? in
+				let size = (try? secretsFile
+					.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+				guard size <= 16 * 1024 * 1024,
+					  let data = try? Data(contentsOf: secretsFile)
+				else { return nil }
+				return try? JSONDecoder().decode(AccountSecrets.self, from: data)
+			}.value
+			if let secrets = decodedSecrets {
 				if let token = secrets.githubToken {
 					GitHubTokenStore.token = token
 					added += 1
@@ -944,12 +1131,20 @@ final class BackupManager: ObservableObject {
 
 					let sessionSrc = accountsDir.appendingPathComponent("telegram")
 					if _fm.fileExists(atPath: sessionSrc.path) {
-						// Replace wholesale: a half-merged TDLib database
-						// would not open. Restart (prompted after restore)
-						// lets Telegram pick the session up cleanly.
-						try? _fm.removeItem(at: Self._telegramDirectory)
-						try? _fm.copyItem(at: sessionSrc, to: Self._telegramDirectory)
-						TelegramKeychain.set("1", for: "sessionReady")
+						// Replace wholesale, detached: a
+						// half-merged TDLib database would not
+						// open, and copying the session on the
+						// main actor froze restore. The copy
+						// lands beside the old directory first,
+						// so cancelling mid-copy leaves the
+						// existing session intact. Restart
+						// (prompted after restore) lets
+						// Telegram pick the session up cleanly.
+						let sessionDst = Self._telegramDirectory
+						let replaced = try await Self._detachedCancellable {
+							try Self._replaceDirectory(from: sessionSrc, to: sessionDst)
+						}
+						TelegramKeychain.set(replaced ? "1" : nil, for: "sessionReady")
 					} else {
 						// Credentials without a session: sign in fresh
 						// instead of claiming a saved session exists.
@@ -958,100 +1153,188 @@ final class BackupManager: ObservableObject {
 
 					let cacheSrc = accountsDir.appendingPathComponent("TelegramChatsCache.json")
 					if _fm.fileExists(atPath: cacheSrc.path) {
-						try? _fm.removeItem(at: Self._telegramChatsCache)
-						try? _fm.copyItem(at: cacheSrc, to: Self._telegramChatsCache)
+						let cacheDst = Self._telegramChatsCache
+						_ = try await Self._detachedCancellable {
+							try? FileManager.default.removeItem(at: cacheDst)
+							try? FileManager.default.copyItem(at: cacheSrc, to: cacheDst)
+						}
 					}
 					added += 1
 				}
 			}
 			let localCertSrc = accountsDir.appendingPathComponent("localCertificate")
 			if _fm.fileExists(atPath: localCertSrc.path) {
-				// Replace wholesale so cert, key and profile stay
-				// one matched set; restart applies it.
-				try? _fm.removeItem(at: Self._localCertificateDirectory)
-				try? _fm.copyItem(at: localCertSrc,
-								  to: Self._localCertificateDirectory)
-				added += 1
+				// Replace wholesale (detached, beside-first
+				// like the Telegram session) so cert, key
+				// and profile stay one matched set; restart
+				// applies it.
+				let localCertDst = Self._localCertificateDirectory
+				let replaced = try await Self._detachedCancellable {
+					try Self._replaceDirectory(from: localCertSrc, to: localCertDst)
+				}
+				if replaced { added += 1 }
 			}
 			summary.record(.accounts, added: added, skipped: 0)
 		}
 
 		let tweaksDir = root.appendingPathComponent("tweaks")
-		if wanted.contains(.tweaks) { await step(.tweaks) }
+		if wanted.contains(.tweaks) { try await step(.tweaks) }
 		if wanted.contains(.tweaks), _fm.fileExists(atPath: tweaksDir.path) {
 			let added = TweakManager.shared.mergeFromBackup(tweaksDir: tweaksDir)
 			summary.record(.tweaks, added: added, skipped: (manifest.count(of: .tweaks) ?? added) - added)
 		}
 
-		if wanted.contains(.files) { await step(.files) }
+		if wanted.contains(.files) { try await step(.files) }
 		if wanted.contains(.files) {
-			var added = 0
-			var skipped = 0
-			for filesRoot in _filesRoots {
-				let src = root.appendingPathComponent(filesRoot.archiveName)
-				guard _fm.fileExists(atPath: src.path) else { continue }
-				let result = _mergeCopySkippingExisting(from: src, to: filesRoot.source)
-				added += result.added
-				skipped += result.skipped
+			// The big one: exported IPAs and loose files
+			// are gigabytes of copyItem that used to run
+			// on the main actor, freezing the capsule for
+			// the whole component and ignoring Cancel.
+			var pairs = _filesRoots.map {
+				(src: root.appendingPathComponent($0.archiveName), dst: $0.source)
 			}
-			let documentsSrc = root.appendingPathComponent("files/documents")
-			if _fm.fileExists(atPath: documentsSrc.path) {
-				let result = _mergeCopySkippingExisting(from: documentsSrc, to: URL.documentsDirectory)
-				added += result.added
-				skipped += result.skipped
+			pairs.append((src: root.appendingPathComponent("files/documents"),
+						  dst: URL.documentsDirectory))
+			let result = try await Self._detachedCancellable {
+				var added = 0
+				var skipped = 0
+				for pair in pairs
+				where FileManager.default.fileExists(atPath: pair.src.path) {
+					let merged = try Self._mergeCopySkippingExisting(
+						from: pair.src, to: pair.dst)
+					added += merged.added
+					skipped += merged.skipped
+				}
+				return (added: added, skipped: skipped)
 			}
-			summary.record(.files, added: added, skipped: skipped)
+			summary.record(.files, added: result.added, skipped: result.skipped)
 		}
 
 		progress = 1
 		return summary
 	}
 
-	/// Copies a file or merges a directory over whatever is already here.
-	private func _mergeCopy(from src: URL, to dst: URL) {
-		var isDirectory: ObjCBool = false
-		guard _fm.fileExists(atPath: src.path, isDirectory: &isDirectory) else { return }
-		if isDirectory.boolValue {
-			try? _fm.createDirectory(at: dst, withIntermediateDirectories: true)
-			for item in (try? _fm.contentsOfDirectory(at: src, includingPropertiesForKeys: nil)) ?? [] {
-				_mergeCopy(from: item, to: dst.appendingPathComponent(item.lastPathComponent))
-			}
-		} else {
-			try? _fm.createDirectory(at: dst.deletingLastPathComponent(), withIntermediateDirectories: true)
-			try? _fm.removeItem(at: dst)
-			try? _fm.copyItem(at: src, to: dst)
+	/// Runs restore file work detached, forwarding
+	/// cancellation into it (the helpers check between
+	/// items), so the main actor stays responsive and
+	/// Cancel actually stops the copy.
+	nonisolated private static func _detachedCancellable<T>(
+		_ work: @escaping @Sendable () throws -> T
+	) async throws -> T {
+		let task = Task.detached(priority: .userInitiated, operation: work)
+		return try await withTaskCancellationHandler {
+			try await task.value
+		} onCancel: {
+			task.cancel()
 		}
 	}
 
-	/// Files restore never overwrites: anything already here stays,
-	/// and is counted as skipped. Symlinks are not recreated.
-	private func _mergeCopySkippingExisting(from src: URL, to dst: URL) -> (added: Int, skipped: Int) {
-		if (try? src.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == true {
-			return (0, 1)
-		}
-		var isDirectory: ObjCBool = false
-		guard _fm.fileExists(atPath: src.path, isDirectory: &isDirectory) else { return (0, 0) }
-		if isDirectory.boolValue {
-			try? _fm.createDirectory(at: dst, withIntermediateDirectories: true)
-			var added = 0
-			var skipped = 0
-			for item in (try? _fm.contentsOfDirectory(at: src, includingPropertiesForKeys: nil)) ?? [] {
-				let result = _mergeCopySkippingExisting(
-					from: item, to: dst.appendingPathComponent(item.lastPathComponent)
-				)
-				added += result.added
-				skipped += result.skipped
-			}
-			return (added, skipped)
-		}
-		guard !_fm.fileExists(atPath: dst.path) else { return (0, 1) }
+	/// Copies `src` beside `dst`, then swaps it in.
+	/// Cancelling or failing mid-copy leaves the existing
+	/// directory untouched instead of deleted-but-not-
+	/// replaced. Returns whether the swap happened.
+	nonisolated private static func _replaceDirectory(from src: URL, to dst: URL) throws -> Bool {
+		let fm = FileManager.default
+		let staging = dst.deletingLastPathComponent()
+			.appendingPathComponent(".restore-\(UUID().uuidString)", isDirectory: true)
+		defer { try? fm.removeItem(at: staging) }
 		do {
-			try _fm.createDirectory(at: dst.deletingLastPathComponent(), withIntermediateDirectories: true)
-			try _fm.copyItem(at: src, to: dst)
-			return (1, 0)
+			try fm.createDirectory(at: dst.deletingLastPathComponent(),
+								   withIntermediateDirectories: true)
+			try fm.copyItem(at: src, to: staging)
+			try Task.checkCancellation()
+			try? fm.removeItem(at: dst)
+			try fm.moveItem(at: staging, to: dst)
+			return true
+		} catch is CancellationError {
+			throw CancellationError()
 		} catch {
-			return (0, 1)
+			return false
 		}
+	}
+
+	/// Copies a file or merges a directory over whatever
+	/// is already here. Iterative, not recursive: a
+	/// crafted backup can nest directories thousands
+	/// deep, and recursion overflowed the stack. Pool
+	/// per item and a cancellation check per item, for
+	/// the detached task this runs on.
+	nonisolated private static func _mergeCopy(from src: URL, to dst: URL) throws {
+		let fm = FileManager.default
+		var stack: [(src: URL, dst: URL)] = [(src, dst)]
+		while let pair = stack.popLast() {
+			try Task.checkCancellation()
+			try autoreleasepool {
+				var isDirectory: ObjCBool = false
+				guard fm.fileExists(atPath: pair.src.path,
+									isDirectory: &isDirectory) else { return }
+				if isDirectory.boolValue {
+					try? fm.createDirectory(at: pair.dst,
+											withIntermediateDirectories: true)
+					for item in (try? fm.contentsOfDirectory(
+						at: pair.src, includingPropertiesForKeys: nil)) ?? [] {
+						stack.append((item, pair.dst.appendingPathComponent(
+							item.lastPathComponent)))
+					}
+				} else {
+					try? fm.createDirectory(
+						at: pair.dst.deletingLastPathComponent(),
+						withIntermediateDirectories: true)
+					try? fm.removeItem(at: pair.dst)
+					try? fm.copyItem(at: pair.src, to: pair.dst)
+				}
+			}
+		}
+	}
+
+	/// Files restore never overwrites: anything already
+	/// here stays, and is counted as skipped. Symlinks
+	/// are not recreated. Iterative/pooled/cancellable
+	/// like _mergeCopy.
+	nonisolated private static func _mergeCopySkippingExisting(
+		from src: URL, to dst: URL
+	) throws -> (added: Int, skipped: Int) {
+		let fm = FileManager.default
+		var added = 0
+		var skipped = 0
+		var stack: [(src: URL, dst: URL)] = [(src, dst)]
+		while let pair = stack.popLast() {
+			try Task.checkCancellation()
+			autoreleasepool {
+				if (try? pair.src.resourceValues(
+					forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == true {
+					skipped += 1
+					return
+				}
+				var isDirectory: ObjCBool = false
+				guard fm.fileExists(atPath: pair.src.path,
+									isDirectory: &isDirectory) else { return }
+				if isDirectory.boolValue {
+					try? fm.createDirectory(at: pair.dst,
+											withIntermediateDirectories: true)
+					for item in (try? fm.contentsOfDirectory(
+						at: pair.src, includingPropertiesForKeys: nil)) ?? [] {
+						stack.append((item, pair.dst.appendingPathComponent(
+							item.lastPathComponent)))
+					}
+					return
+				}
+				guard !fm.fileExists(atPath: pair.dst.path) else {
+					skipped += 1
+					return
+				}
+				do {
+					try fm.createDirectory(
+						at: pair.dst.deletingLastPathComponent(),
+						withIntermediateDirectories: true)
+					try fm.copyItem(at: pair.src, to: pair.dst)
+					added += 1
+				} catch {
+					skipped += 1
+				}
+			}
+		}
+		return (added, skipped)
 	}
 
 	private func _findRoot(in dir: URL) -> URL? {

@@ -45,6 +45,68 @@ enum BackupCrypto {
 		return head == magic || head == streamMagic
 	}
 
+	/// What a backup's first bytes say, from a prefix fetched
+	/// before the file itself (Drive Range peek) so Restore
+	/// can prompt for the password immediately.
+	enum HeaderCheck {
+		case plain
+		case encrypted
+		case invalid
+	}
+
+	static func headerCheck(_ prefix: Data) -> HeaderCheck {
+		let bytes = Data(prefix)
+		guard bytes.count >= plainMagic.count else { return .invalid }
+		let head = bytes.prefix(plainMagic.count)
+		if head == plainMagic { return .plain }
+		if head == magic || head == streamMagic { return .encrypted }
+		return .invalid
+	}
+
+	/// Total prefix bytes needed to verify a password against
+	/// a chunked (RYUKBK2) backup: magic + salt + frame
+	/// length + the first frame. Nil for the old single-blob
+	/// format (its only frame is the whole file) and for a
+	/// corrupt frame length — the same cap unsealFile uses,
+	/// so a hostile header can never make the peek fetch
+	/// more than one chunk.
+	static func firstFrameByteCount(_ prefix: Data) -> Int? {
+		let bytes = Data(prefix)
+		let header = streamMagic.count + saltCount + 4
+		guard bytes.count >= header,
+			  bytes.prefix(streamMagic.count) == streamMagic
+		else { return nil }
+		let length = bytes.subdata(in: (header - 4)..<header)
+			.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self).bigEndian }
+		guard length > 0, length <= UInt32(_chunkCount + 64) else { return nil }
+		return header + Int(length)
+	}
+
+	/// Verifies a password against the first frame in a
+	/// fetched prefix, before the backup is downloaded:
+	/// true/false when the prefix settles it, nil when it
+	/// cannot (old format, short prefix) and the answer
+	/// must wait for the real unseal. Runs the same PBKDF2
+	/// as unsealing, so call it off the main actor.
+	static func verifyPassword(prefix: Data, password: String) -> Bool? {
+		guard headerCheck(prefix) == .encrypted else { return nil }
+		guard !password.isEmpty else { return false }
+		let bytes = Data(prefix)
+		guard let total = firstFrameByteCount(bytes), bytes.count >= total
+		else { return nil }
+		let header = streamMagic.count + saltCount
+		let salt = bytes.subdata(in: streamMagic.count..<header)
+		let frame = bytes.subdata(in: (header + 4)..<total)
+		guard let key = try? _deriveKey(password: password, salt: salt)
+		else { return nil }
+		do {
+			_ = try AES.GCM.open(try AES.GCM.SealedBox(combined: frame), using: key)
+			return true
+		} catch {
+			return false
+		}
+	}
+
 	/// File-to-file seal: never holds more than one chunk in memory.
 	/// Empty password writes the plain magic plus a streamed copy.
 	static func sealFile(_ source: URL, to destination: URL, password: String) throws {
@@ -65,6 +127,7 @@ enum BackupCrypto {
 		try output.write(contentsOf: streamMagic)
 		try output.write(contentsOf: salt)
 		while true {
+			try Task.checkCancellation()
 			// Pool per chunk: this runs on a detached task, so
 			// without it every 4 MiB chunk's bridged buffers
 			// stay autoreleased until the whole backup is
@@ -202,6 +265,18 @@ enum BackupCrypto {
 		let key = try _deriveKey(password: password, salt: salt)
 
 		if head == magic {
+			// Single-blob format: the whole box and its
+			// plaintext are in memory at once, so a crafted
+			// or corrupted multi-gigabyte RYUKBK1 file would
+			// jetsam the app instead of failing. Real
+			// single-blob backups predate Library support
+			// and are far below this cap.
+			let start = try input.offset()
+			let end = try input.seekToEnd()
+			guard end - start <= 512 * 1024 * 1024 else {
+				throw Failure.badFormat
+			}
+			try input.seek(toOffset: start)
 			let box = try input.readToEnd() ?? Data()
 			do {
 				try output.write(contentsOf: AES.GCM.open(try AES.GCM.SealedBox(combined: box), using: key))

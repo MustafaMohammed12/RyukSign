@@ -41,6 +41,20 @@ enum AppMetadataLookup {
 		/// reviews feed. Optional so entries cached before
 		/// this field existed still decode.
 		var trackId: Int?
+		/// Device models the listing declares support for
+		/// (e.g. "iPhone12ProMax-iPhone12ProMax"), for the
+		/// Information section's Compatibility row. Optional
+		/// so entries cached before this field existed still
+		/// decode; a fetched listing stores [] when Apple
+		/// sends none, so nil means "not fetched yet".
+		var supportedDevices: [String]?
+		/// Content advisories behind the age rating (e.g.
+		/// "Infrequent/Mild Cartoon or Fantasy Violence"),
+		/// verbatim from the listing. Same nil/[] contract
+		/// as supportedDevices. The lookup payload carries
+		/// no in-app-purchase, privacy, or accessibility
+		/// facts, so those rows are omitted, never invented.
+		var advisories: [String]?
 	}
 
 	/// One real App Store customer review, verbatim from
@@ -56,8 +70,8 @@ enum AppMetadataLookup {
 		var date: Date?
 	}
 
-	private struct _Response: Decodable {
-		struct Result: Decodable {
+	private struct _Response: Decodable, Sendable {
+		struct Result: Decodable, Sendable {
 			let languageCodesISO2A: [String]?
 			let minimumOsVersion: String?
 			let averageUserRating: Double?
@@ -77,6 +91,8 @@ enum AppMetadataLookup {
 			let bundleId: String?
 			let screenshotUrls: [String]?
 			let ipadScreenshotUrls: [String]?
+			let supportedDevices: [String]?
+			let advisories: [String]?
 		}
 		let results: [Result]
 	}
@@ -87,6 +103,7 @@ enum AppMetadataLookup {
 	}
 
 	private static var _cache: [String: _Entry]?
+	private static var _cacheLoadTask: Task<[String: _Entry], Never>?
 	private static var _inFlight: [String: Task<Metadata, Never>] = [:]
 	/// Save coalescing generation (see _saveCache).
 	private static var _saveGeneration = 0
@@ -97,12 +114,28 @@ enum AppMetadataLookup {
 			.appendingPathComponent("AppStoreMetadata.json")
 	}
 
-	private static func _loadCache() -> [String: _Entry] {
+	/// First load reads + decodes up to 300 description-heavy
+	/// entries; that used to run synchronously on the main
+	/// actor inside the first metadata()/batch call, freezing
+	/// the push (or Home's ranking pass) behind a file decode.
+	/// Load off-main once, coalesced; callers all await.
+	private static func _loadCache() async -> [String: _Entry] {
 		if let cache = _cache { return cache }
-		let loaded = (try? Data(contentsOf: _fileURL))
-			.flatMap { try? JSONDecoder().decode([String: _Entry].self, from: $0) } ?? [:]
-		_cache = loaded
-		return loaded
+		if let running = _cacheLoadTask {
+			let loaded = await running.value
+			if _cache == nil { _cache = loaded }
+			return _cache ?? loaded
+		}
+		let fileURL = _fileURL
+		let task = Task.detached(priority: .utility) {
+			(try? Data(contentsOf: fileURL))
+				.flatMap { try? JSONDecoder().decode([String: _Entry].self, from: $0) } ?? [:]
+		}
+		_cacheLoadTask = task
+		let loaded = await task.value
+		if _cache == nil { _cache = loaded }
+		_cacheLoadTask = nil
+		return _cache ?? loaded
 	}
 
 	private static func _saveCache() {
@@ -147,13 +180,17 @@ enum AppMetadataLookup {
 	}
 
 	static func metadata(for bundleID: String) async -> Metadata {
-		if let entry = _loadCache()[bundleID], _isFresh(entry) {
+		if let entry = await _loadCache()[bundleID], _isFresh(entry) {
 			// Entries cached before trackId existed would
 			// block the reviews feed for a week; refetch
-			// those once so the field lands.
+			// those once so the field lands. Same for the
+			// Information section's supportedDevices /
+			// advisories: nil there means a pre-field cache.
 			if entry.metadata.trackName == nil
 				|| (entry.metadata.trackId != nil
-					&& entry.metadata.screenshotURLs != nil) {
+					&& entry.metadata.screenshotURLs != nil
+					&& entry.metadata.supportedDevices != nil
+					&& entry.metadata.advisories != nil) {
 				return entry.metadata
 			}
 		}
@@ -169,29 +206,60 @@ enum AppMetadataLookup {
 		return result
 	}
 
-	private static func _fetch(_ bundleID: String) async -> Metadata {
+	/// Query-value encoding that also escapes `&`, `=` and
+	/// `+`: `.urlQueryAllowed` leaves them, so a source-
+	/// controlled bundle ID could inject extra lookup
+	/// parameters (or turn into spaces via `+`).
+	private nonisolated static func _encodedQueryValue(_ value: String) -> String? {
+		value.addingPercentEncoding(
+			withAllowedCharacters: CharacterSet.urlQueryAllowed
+				.subtracting(CharacterSet(charactersIn: "&=+")))
+	}
+
+	/// One lookup round-trip with decode + mapping off the
+	/// main actor (a 40-result batch payload decoded on main
+	/// behind Home scroll). `nil` = network/HTTP/parse
+	/// failure (never cached); `[]` = Apple answered, no
+	/// such app (cacheable miss).
+	private nonisolated static func _lookupMetadata(
+		from url: URL
+	) async -> [(bundleId: String?, metadata: Metadata)]? {
 		guard
-			let encoded = bundleID.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
-			let url = URL(string: "https://itunes.apple.com/lookup?bundleId=\(encoded)"),
-			let (data, _) = try? await URLSession.shared.data(from: url),
-			let response = try? JSONDecoder().decode(_Response.self, from: data)
+			let (data, response) = try? await URLSession.shared.data(from: url),
+			(response as? HTTPURLResponse)?.statusCode == 200
+		else { return nil }
+		return await Task.detached(priority: .utility) {
+			guard let decoded = try? JSONDecoder().decode(_Response.self, from: data)
+			else { return nil }
+			return decoded.results.map { (bundleId: $0.bundleId, metadata: _metadata(from: $0)) }
+		}.value
+	}
+
+	private static func _fetch(_ bundleID: String) async -> Metadata {
+		// Same storefront as the batch lookup and
+		// AppStoreHelper: without `country` a non-US-only
+		// listing missed here while its banner resolved.
+		let country = Locale.current.region?.identifier ?? "US"
+		guard
+			let encoded = _encodedQueryValue(bundleID),
+			let url = URL(string: "https://itunes.apple.com/lookup?bundleId=\(encoded)&country=\(country)"),
+			let results = await _lookupMetadata(from: url)
 		else {
 			// Network/parse failure is not a miss — don't cache
 			// it, or one offline moment empties the page for a day.
-			return _loadCache()[bundleID]?.metadata ?? Metadata()
+			return await _loadCache()[bundleID]?.metadata ?? Metadata()
 		}
-		guard let first = response.results.first else {
+		guard let first = results.first else {
 			// Cache the miss too, so scrolling back to this app
 			// doesn't refetch a bundle ID the App Store doesn't know.
-			_store(Metadata(), for: bundleID)
+			await _store(Metadata(), for: bundleID)
 			return Metadata()
 		}
-		let metadata = _metadata(from: first)
-		_store(metadata, for: bundleID)
-		return metadata
+		await _store(first.metadata, for: bundleID)
+		return first.metadata
 	}
 
-	private static func _metadata(from first: _Response.Result) -> Metadata {
+	private nonisolated static func _metadata(from first: _Response.Result) -> Metadata {
 		let iso = ISO8601DateFormatter()
 		let shots = (first.screenshotUrls?.isEmpty == false)
 			? first.screenshotUrls ?? [] : first.ipadScreenshotUrls ?? []
@@ -212,7 +280,9 @@ enum AppMetadataLookup {
 			trackName: first.trackName,
 			artworkURL: first.artworkUrl512.flatMap(URL.init(string:)),
 			screenshotURLs: shots.compactMap(URL.init(string:)),
-			trackId: first.trackId
+			trackId: first.trackId,
+			supportedDevices: first.supportedDevices ?? [],
+			advisories: first.advisories ?? []
 		)
 	}
 
@@ -227,50 +297,67 @@ enum AppMetadataLookup {
 	static func metadata(forBundleIDs bundleIDs: [String]) async -> [String: Metadata] {
 		var result: [String: Metadata] = [:]
 		var missing: [String] = []
-		let cache = _loadCache()
+		var missingSeen = Set<String>()
+		let cache = await _loadCache()
 		for bundleID in bundleIDs where result[bundleID] == nil {
 			if let entry = cache[bundleID], _isFresh(entry),
 			   entry.metadata.trackName == nil
 				|| (entry.metadata.trackId != nil
-					&& entry.metadata.screenshotURLs != nil) {
+					&& entry.metadata.screenshotURLs != nil
+					&& entry.metadata.supportedDevices != nil
+					&& entry.metadata.advisories != nil) {
 				result[bundleID] = entry.metadata
-			} else if !missing.contains(bundleID) {
+			} else if missingSeen.insert(bundleID).inserted {
 				missing.append(bundleID)
 			}
 		}
-		guard !missing.isEmpty else { return result }
+		// A single lookup for the same app may already be
+		// running (detail page open while ranking runs):
+		// join it instead of asking Apple twice.
+		var toFetch: [String] = []
+		for bundleID in missing {
+			if let running = _inFlight[bundleID] {
+				result[bundleID] = await running.value
+			} else {
+				toFetch.append(bundleID)
+			}
+		}
+		guard !toFetch.isEmpty else { return result }
 		let country = Locale.current.region?.identifier ?? "US"
-		for start in stride(from: 0, to: missing.count, by: 40) {
-			let chunk = Array(missing[start..<min(start + 40, missing.count)])
-			let joined = chunk.joined(separator: ",")
+		for start in stride(from: 0, to: toFetch.count, by: 40) {
+			let chunk = Array(toFetch[start..<min(start + 40, toFetch.count)])
+			// Encode each ID on its own; only the separators
+			// stay literal commas.
+			let joined = chunk.compactMap { _encodedQueryValue($0) }
+				.joined(separator: ",")
 			guard
-				let encoded = joined.addingPercentEncoding(
-					withAllowedCharacters: .urlQueryAllowed),
-				let url = URL(string: "https://itunes.apple.com/lookup?bundleId=\(encoded)&country=\(country)"),
-				let (data, _) = try? await URLSession.shared.data(from: url),
-				let response = try? JSONDecoder().decode(_Response.self, from: data)
+				!joined.isEmpty,
+				let url = URL(string: "https://itunes.apple.com/lookup?bundleId=\(joined)&country=\(country)"),
+				let results = await _lookupMetadata(from: url)
 			else {
 				// Offline chunk: stale cache beats nothing,
 				// and nothing new is cached.
 				for bundleID in chunk {
-					if let stale = _loadCache()[bundleID]?.metadata {
+					if let stale = _cache?[bundleID]?.metadata {
 						result[bundleID] = stale
 					}
 				}
 				continue
 			}
 			var byLower: [String: Metadata] = [:]
-			for item in response.results {
+			for item in results {
 				guard let id = item.bundleId else { continue }
-				byLower[id.lowercased()] = _metadata(from: item)
+				byLower[id.lowercased()] = item.metadata
 			}
+			// Merge the whole chunk into the cache in one
+			// mutation; copying the 300-entry dictionary per
+			// game on the main actor was pure waste. One
+			// save after the whole batch (see _saveCache
+			// coalescing).
+			if _cache == nil { _cache = [:] }
 			for bundleID in chunk {
 				let metadata = byLower[bundleID.lowercased()] ?? Metadata()
-				// In-memory only here; one save after the
-				// whole batch (see _saveCache coalescing).
-				var cache = _loadCache()
-				cache[bundleID] = _Entry(date: Date(), metadata: metadata)
-				_cache = cache
+				_cache?[bundleID] = _Entry(date: Date(), metadata: metadata)
 				result[bundleID] = metadata
 			}
 		}
@@ -278,10 +365,12 @@ enum AppMetadataLookup {
 		return result
 	}
 
-	private static func _store(_ metadata: Metadata, for bundleID: String) {
-		var cache = _loadCache()
-		cache[bundleID] = _Entry(date: Date(), metadata: metadata)
-		_cache = cache
+	private static func _store(_ metadata: Metadata, for bundleID: String) async {
+		// Await the first load so a store landing during it
+		// can't clobber the on-disk cache with one entry.
+		_ = await _loadCache()
+		if _cache == nil { _cache = [:] }
+		_cache?[bundleID] = _Entry(date: Date(), metadata: metadata)
 		_saveCache()
 	}
 
@@ -293,7 +382,10 @@ enum AppMetadataLookup {
 	}
 
 	private static var _reviewCache: [String: _ReviewEntry]?
+	private static var _reviewCacheLoadTask: Task<[String: _ReviewEntry], Never>?
 	private static var _reviewsInFlight: [String: Task<[Review], Never>] = [:]
+	/// Save coalescing generation (see _saveReviewCache).
+	private static var _reviewSaveGeneration = 0
 
 	private static var _reviewFileURL: URL {
 		URL.applicationSupportDirectory
@@ -301,12 +393,24 @@ enum AppMetadataLookup {
 			.appendingPathComponent("AppStoreReviews.json")
 	}
 
-	private static func _loadReviewCache() -> [String: _ReviewEntry] {
+	/// Same off-main first load as _loadCache.
+	private static func _loadReviewCache() async -> [String: _ReviewEntry] {
 		if let cache = _reviewCache { return cache }
-		let loaded = (try? Data(contentsOf: _reviewFileURL))
-			.flatMap { try? JSONDecoder().decode([String: _ReviewEntry].self, from: $0) } ?? [:]
-		_reviewCache = loaded
-		return loaded
+		if let running = _reviewCacheLoadTask {
+			let loaded = await running.value
+			if _reviewCache == nil { _reviewCache = loaded }
+			return _reviewCache ?? loaded
+		}
+		let fileURL = _reviewFileURL
+		let task = Task.detached(priority: .utility) {
+			(try? Data(contentsOf: fileURL))
+				.flatMap { try? JSONDecoder().decode([String: _ReviewEntry].self, from: $0) } ?? [:]
+		}
+		_reviewCacheLoadTask = task
+		let loaded = await task.value
+		if _reviewCache == nil { _reviewCache = loaded }
+		_reviewCacheLoadTask = nil
+		return _reviewCache ?? loaded
 	}
 
 	private static func _saveReviewCache() {
@@ -317,9 +421,18 @@ enum AppMetadataLookup {
 			for (key, _) in excess { cache.removeValue(forKey: key) }
 			_reviewCache = cache
 		}
+		// Coalesced + debounced like _saveCache: uncoalesced,
+		// concurrent review stores raced whole-cache writes
+		// and an older snapshot could land last, silently
+		// dropping newer entries.
+		_reviewSaveGeneration += 1
+		let generation = _reviewSaveGeneration
 		let snapshot = cache
 		let fileURL = _reviewFileURL
 		Task.detached(priority: .utility) {
+			try? await Task.sleep(nanoseconds: 400_000_000)
+			let current = await MainActor.run { generation == _reviewSaveGeneration }
+			guard current else { return }
 			try? FileManager.default.createDirectory(
 				at: fileURL.deletingLastPathComponent(),
 				withIntermediateDirectories: true
@@ -337,7 +450,7 @@ enum AppMetadataLookup {
 	/// The user's storefront first, US as fallback when it
 	/// has none — either way the text is Apple's, verbatim.
 	static func reviews(for bundleID: String) async -> [Review] {
-		if let entry = _loadReviewCache()[bundleID],
+		if let entry = await _loadReviewCache()[bundleID],
 		   Date().timeIntervalSince(entry.date) < 86_400 {
 			return entry.reviews
 		}
@@ -366,11 +479,11 @@ enum AppMetadataLookup {
 		guard let reviews = fetched else {
 			// Network/parse failure is not "no reviews":
 			// stale cards beat blanking the section.
-			return _loadReviewCache()[bundleID]?.reviews ?? []
+			return await _loadReviewCache()[bundleID]?.reviews ?? []
 		}
-		var cache = _loadReviewCache()
-		cache[bundleID] = _ReviewEntry(date: Date(), reviews: reviews)
-		_reviewCache = cache
+		_ = await _loadReviewCache()
+		if _reviewCache == nil { _reviewCache = [:] }
+		_reviewCache?[bundleID] = _ReviewEntry(date: Date(), reviews: reviews)
 		_saveReviewCache()
 		return reviews
 	}
@@ -378,11 +491,14 @@ enum AppMetadataLookup {
 	/// One customer-reviews feed round-trip. `nil` means
 	/// the request failed; `[]` means Apple answered and
 	/// there are no written reviews in this storefront.
-	private static func _reviewsFeed(trackId: Int, storefront: String) async -> [Review]? {
+	private nonisolated static func _reviewsFeed(trackId: Int, storefront: String) async -> [Review]? {
 		guard
 			let url = URL(string: "https://itunes.apple.com/\(storefront)/rss/customerreviews/page=1/id=\(trackId)/sortby=mostrecent/json"),
-			let (data, _) = try? await URLSession.shared.data(from: url),
-			let feed = try? JSONDecoder().decode(_ReviewsFeed.self, from: data)
+			let (data, response) = try? await URLSession.shared.data(from: url),
+			(response as? HTTPURLResponse)?.statusCode == 200,
+			let feed = await Task.detached(priority: .utility, operation: {
+				try? JSONDecoder().decode(_ReviewsFeed.self, from: data)
+			}).value
 		else { return nil }
 		let iso = ISO8601DateFormatter()
 		var seen = Set<String>()
@@ -410,10 +526,10 @@ enum AppMetadataLookup {
 	/// Apple's RSS-as-JSON shape: every value is wrapped
 	/// in a `label`, and a single review arrives as one
 	/// object instead of a one-element array.
-	private struct _ReviewsFeed: Decodable {
-		struct Label: Decodable { let label: String }
-		struct Author: Decodable { let name: Label }
-		struct Entry: Decodable {
+	private struct _ReviewsFeed: Decodable, Sendable {
+		struct Label: Decodable, Sendable { let label: String }
+		struct Author: Decodable, Sendable { let name: Label }
+		struct Entry: Decodable, Sendable {
 			let id: Label
 			let title: Label
 			let content: Label

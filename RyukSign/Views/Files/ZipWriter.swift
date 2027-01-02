@@ -35,15 +35,15 @@ enum ZipWriter {
 		level: Int32,
 		progress: (Double) -> Void = { _ in }
 	) throws {
-		let entries = roots.flatMap {
-			_entries($0.url, named: $0.path, skippingTopLevel: skippingTopLevel[$0.path] ?? [])
+		let entries = try roots.flatMap {
+			try _entries($0.url, named: $0.path, skippingTopLevel: skippingTopLevel[$0.path] ?? [])
 		}
 		try _write(entries, to: destination, password: nil, level: level, progress: progress)
 	}
 
 	static func write(_ urls: [URL], to destination: URL, password: String?, level: Int32, progress: (Double) -> Void) throws {
 		var names = Set<String>()
-		let entries = urls.flatMap { _entries($0, named: _unique($0, &names)) }
+		let entries = try urls.flatMap { try _entries($0, named: _unique($0, &names)) }
 		try _write(entries, to: destination, password: password, level: level, progress: progress)
 	}
 
@@ -113,7 +113,7 @@ enum ZipWriter {
 		return name
 	}
 
-	private static func _entries(_ root: URL, named name: String, skippingTopLevel: Set<String> = []) -> [Entry] {
+	private static func _entries(_ root: URL, named name: String, skippingTopLevel: Set<String> = []) throws -> [Entry] {
 		let base = root.standardizedFileURL.path
 		let keys: [URLResourceKey] = [.isDirectoryKey, .isRegularFileKey, .fileSizeKey, .contentModificationDateKey, .isSymbolicLinkKey]
 
@@ -152,7 +152,13 @@ enum ZipWriter {
 		guard let enumerator = FileManager.default.enumerator(
 			at: root, includingPropertiesForKeys: keys) else { return [rootEntry] }
 		var entries = [rootEntry]
+		var enumerated = 0
 		while let item = enumerator.nextObject() {
+			// Walking a huge tree is itself the long part
+			// before any byte is written: Cancel must land
+			// here too, not only between archived files.
+			enumerated += 1
+			if enumerated % 1024 == 0 { try Task.checkCancellation() }
 			guard let url = item as? URL else { continue }
 			// Prune whole subtrees instead of walking them and
 			// filtering after: Telegram's files/ downloads are
@@ -188,6 +194,10 @@ enum ZipWriter {
 		let handle = try FileHandle(forReadingFrom: url)
 		defer { try? handle.close() }
 		while true {
+			// Between chunks, not just between files: one
+			// multi-gigabyte entry (a Library IPA) otherwise
+			// ignores Cancel until it is fully archived.
+			try Task.checkCancellation()
 			// Pool per chunk, same jetsam guard as _write: the
 			// chunk and its bridged buffers die here, not at
 			// the end of a multi-gigabyte archive.
