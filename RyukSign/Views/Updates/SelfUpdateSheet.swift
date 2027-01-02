@@ -1082,16 +1082,16 @@ struct SelfUpdateSheet: View {
 		}
 	}
 
-	/// Freeside install-card header, WasmSign identity
+	/// Freeside install-card header, Wasmio identity
 	/// (owner-approved mockup 2027-01-02): app icon,
-	/// "WasmSign X is available", version • size, bundle
+	/// "Wasmio X is available", version • size, bundle
 	/// ID, then the centred certificate status line.
 	/// The What's New pager and every action stay below.
 	private var _freesideTitle: String {
 		switch release.change {
-		case .update: String(format: "WasmSign %@ is available", release.version)
-		case .reinstall: String(format: "Reinstall WasmSign %@", release.version)
-		case .downgrade: String(format: "Downgrade to WasmSign %@", release.version)
+		case .update: String(format: "Wasmio %@ is available", release.version)
+		case .reinstall: String(format: "Reinstall Wasmio %@", release.version)
+		case .downgrade: String(format: "Downgrade to Wasmio %@", release.version)
 		}
 	}
 

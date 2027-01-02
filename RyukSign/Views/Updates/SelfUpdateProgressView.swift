@@ -67,7 +67,7 @@ struct SelfUpdateProgressView: View, Equatable {
 			}
 
 			VStack(spacing: 4) {
-				Text(verbatim: "WasmSign \(release.version)")
+				Text(verbatim: "Wasmio \(release.version)")
 					.font(.wasm(.title3).bold())
 				Text(verbatim: _hint ?? " ")
 					.font(.wasm(.subheadline))
@@ -114,7 +114,7 @@ struct SelfUpdateProgressView: View, Equatable {
 		return _manager.phase == .signedReady ? "Signed. The downloaded update stays cached for retries."
 			: _manager.method == .server && _manager.installProgress == 0
 			? "Tap Install when iOS asks."
-			: "WasmSign closes when it's done."
+			: "Wasmio closes when it's done."
 	}
 
 	private func _row(_ step: Step, index: Int) -> some View {
