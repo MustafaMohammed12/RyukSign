@@ -5,7 +5,7 @@
 //  One place for local-notification categories, thread grouping and
 //  tap routing. Every notification carries a route payload in userInfo,
 //  so tapping it lands on the exact thing it was about — the app, the
-//  source, the Telegram channel, Certificates, or the WasmSign update
+//  source, the Telegram channel, Certificates, or the Wasmio update
 //  card — instead of just opening the app wherever it was left.
 //
 
@@ -33,15 +33,15 @@ enum NotificationRouter {
 		/// "You have N new … notifications" that hides the content.
 		var summaryFormat: String {
 			switch self {
-			case .appUpdate: return .localized("%u app updates in WasmSign: %@")
-			case .sourceRelease: return .localized("%u new releases in WasmSign: %@")
-			case .sourceNews: return .localized("%u source news items in WasmSign: %@")
-			case .watchlist: return .localized("%u watched app updates in WasmSign: %@")
-			case .telegram: return .localized("%u new Telegram files in WasmSign: %@")
-			case .certificate: return .localized("%u certificate alerts in WasmSign: %@")
-			case .selfUpdate: return .localized("%u WasmSign updates: %@")
-			case .download: return .localized("%u downloads in WasmSign: %@")
-			case .pairing: return .localized("%u pairing alerts in WasmSign: %@")
+			case .appUpdate: return .localized("%u app updates in Wasmio: %@")
+			case .sourceRelease: return .localized("%u new releases in Wasmio: %@")
+			case .sourceNews: return .localized("%u source news items in Wasmio: %@")
+			case .watchlist: return .localized("%u watched app updates in Wasmio: %@")
+			case .telegram: return .localized("%u new Telegram files in Wasmio: %@")
+			case .certificate: return .localized("%u certificate alerts in Wasmio: %@")
+			case .selfUpdate: return .localized("%u Wasmio updates: %@")
+			case .download: return .localized("%u downloads in Wasmio: %@")
+			case .pairing: return .localized("%u pairing alerts in Wasmio: %@")
 			}
 		}
 	}
@@ -58,7 +58,7 @@ enum NotificationRouter {
 		/// One Telegram channel's files.
 		case telegram(chatID: Int64)
 		case certificates
-		/// The floating WasmSign update card.
+		/// The floating Wasmio update card.
 		case selfUpdate
 		case downloads
 		case settings

@@ -6,7 +6,7 @@
 //  silent-audio session (`audio` background mode) or continuous
 //  low-accuracy location updates (`location` background mode; the
 //  coordinates are discarded, never stored or sent). Either keeps
-//  WasmSign running after it is backgrounded, so the existing
+//  Wasmio running after it is backgrounded, so the existing
 //  local-notification checks keep firing without reopening the app —
 //  the same trick modified messengers use. Honest limits: it costs
 //  battery the whole time it
@@ -45,7 +45,7 @@ final class BackgroundKeepAlive: NSObject, ObservableObject, CLLocationManagerDe
 	static let enabledKey = "RyukSign.notifications.keepAlive"
 	static let methodKey = "RyukSign.notifications.keepAlive.method"
 
-	/// Fast tick: the kept-alive app re-checks WasmSign's own
+	/// Fast tick: the kept-alive app re-checks Wasmio's own
 	/// update about every minute (one conditional ETag request,
 	/// normally a 304), so a release published while the app sits
 	/// in the background notifies within about a minute instead
@@ -236,7 +236,7 @@ final class BackgroundKeepAlive: NSObject, ObservableObject, CLLocationManagerDe
 		guard CLLocationManager.locationServicesEnabled() else {
 			isVerified = false
 			needsSettings = true
-			lastError = String.localized("Location Services is turned off for the whole iPhone. WasmSign can't switch it on for you — turn it on in Settings > Privacy & Security > Location Services, or choose Audio instead.")
+			lastError = String.localized("Location Services is turned off for the whole iPhone. Wasmio can't switch it on for you — turn it on in Settings > Privacy & Security > Location Services, or choose Audio instead.")
 			return false
 		}
 		let manager = _locationManager ?? CLLocationManager()
@@ -252,12 +252,12 @@ final class BackgroundKeepAlive: NSObject, ObservableObject, CLLocationManagerDe
 		case .notDetermined:
 			manager.requestAlwaysAuthorization()
 			isVerified = false
-			lastError = String.localized("Allow location access so WasmSign can stay running in the background.")
+			lastError = String.localized("Allow location access so Wasmio can stay running in the background.")
 			return false
 		case .denied, .restricted:
 			isVerified = false
 			needsSettings = true
-			lastError = String.localized("Location access is off for WasmSign. Turn it on in Settings, or choose Audio instead.")
+			lastError = String.localized("Location access is off for Wasmio. Turn it on in Settings, or choose Audio instead.")
 			return false
 		case .authorizedAlways, .authorizedWhenInUse:
 			break
@@ -282,7 +282,7 @@ final class BackgroundKeepAlive: NSObject, ObservableObject, CLLocationManagerDe
 				self.isRunning = false
 				self.isVerified = false
 				self.needsSettings = true
-				self.lastError = String.localized("Location access is off for WasmSign. Turn it on in Settings, or choose Audio instead.")
+				self.lastError = String.localized("Location access is off for Wasmio. Turn it on in Settings, or choose Audio instead.")
 			default:
 				break
 			}
@@ -315,7 +315,7 @@ final class BackgroundKeepAlive: NSObject, ObservableObject, CLLocationManagerDe
 			self.isRunning = false
 			self.isVerified = false
 			self.needsSettings = true
-			self.lastError = String.localized("Location access is off for WasmSign. Turn it on in Settings, or choose Audio instead.")
+			self.lastError = String.localized("Location access is off for Wasmio. Turn it on in Settings, or choose Audio instead.")
 		}
 	}
 
@@ -412,7 +412,7 @@ final class BackgroundKeepAlive: NSObject, ObservableObject, CLLocationManagerDe
 			return
 		}
 		if _audioRestartFailures >= 3 {
-			lastError = String.localized("Background audio keeps stopping and couldn't be restarted. Turn Keep WasmSign Running off and on, or choose Location instead.")
+			lastError = String.localized("Background audio keeps stopping and couldn't be restarted. Turn Keep Wasmio Running off and on, or choose Location instead.")
 		}
 	}
 
@@ -423,7 +423,7 @@ final class BackgroundKeepAlive: NSObject, ObservableObject, CLLocationManagerDe
 			isRunning = false
 			isVerified = false
 			needsSettings = true
-			lastError = String.localized("Location Services is turned off for the whole iPhone. WasmSign can't switch it on for you — turn it on in Settings > Privacy & Security > Location Services, or choose Audio instead.")
+			lastError = String.localized("Location Services is turned off for the whole iPhone. Wasmio can't switch it on for you — turn it on in Settings > Privacy & Security > Location Services, or choose Audio instead.")
 			return
 		}
 		let now = Date()
@@ -436,7 +436,7 @@ final class BackgroundKeepAlive: NSObject, ObservableObject, CLLocationManagerDe
 		// claiming it runs.
 		isVerified = false
 		if let restarted = _locationRestartedAt, now.timeIntervalSince(restarted) < 180 {
-			lastError = String.localized("Location updates aren't arriving, so WasmSign may not stay running. Check Location Services in Settings, or choose Audio instead.")
+			lastError = String.localized("Location updates aren't arriving, so Wasmio may not stay running. Check Location Services in Settings, or choose Audio instead.")
 			needsSettings = true
 			return
 		}

@@ -82,7 +82,7 @@ enum FR {
 		completion: @escaping (Result<Signed, Error>) -> Void
 	) {
 		var options = options
-		// Signing WasmSign itself must never change its identity: a new
+		// Signing Wasmio itself must never change its identity: a new
 		// bundle ID means a new app container, and keychain isolation /
 		// app-group removal can orphan the Telegram session key. That
 		// combination is what made updates demand a fresh Telegram
@@ -114,7 +114,7 @@ enum FR {
 			// to "Wasm" and replaced its icon with a blank placeholder,
 			// which is what notifications then showed. Self-signing
 			// always keeps the shipped name and icon.
-			options.appName = "WasmSign"
+			options.appName = "Wasmio"
 			var overrides = options.infoPlistOverrideDict
 			for key in ["CFBundleName", "CFBundleDisplayName", "CFBundleIcons", "CFBundleIcons~ipad"] {
 				overrides.removeValue(forKey: key)

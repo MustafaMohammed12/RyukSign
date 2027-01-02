@@ -1,6 +1,6 @@
 //
 //  AppOpener.swift
-//  WasmSign
+//  Wasmio
 //
 //  OPEN that actually opens. No single route is trustworthy on
 //  current iOS, so every route is tried, most exact first, and
@@ -25,7 +25,7 @@
 //     open apps signed before the injected scheme existed
 //     (route 1 simply refuses for those, then this runs).
 //     Its Bool can lie (true, nothing launches), so success
-//     is verified by WasmSign actually resigning active;
+//     is verified by Wasmio actually resigning active;
 //     a lying true falls through instead of failing silently
 //     and claiming success, which is how OPEN used to die.
 //  3. The app's own URL schemes from its Library Info.plist.
@@ -174,11 +174,11 @@ enum AppOpener {
 			if verifiedPathRequired && installedIDs.isEmpty {
 				base = .localized("iOS says this app is not installed under %@, so there is no installed copy to open. Install it first, then Open will work.", arguments: triedIDs.joined(separator: ", "))
 			} else if verifiedPathRequired {
-				base = .localized("This app is installed (%@) but WasmSign could not verify its installed path, so it did not open anything rather than risk opening the wrong app. Reinstall it once, then Open will work.", arguments: installedIDs.joined(separator: ", "))
+				base = .localized("This app is installed (%@) but Wasmio could not verify its installed path, so it did not open anything rather than risk opening the wrong app. Reinstall it once, then Open will work.", arguments: installedIDs.joined(separator: ", "))
 			} else if installedIDs.isEmpty {
 				base = .localized("iOS says this app is not installed under %@. Install it again, then OPEN will work.", arguments: triedIDs.joined(separator: ", "))
 			} else if schemes.isEmpty {
-				base = .localized("This app is installed (%@) but was signed before WasmSign could guarantee OPEN. Re-sign and reinstall it once, then OPEN will work. Until then, open it from your Home Screen.", arguments: installedIDs.joined(separator: ", "))
+				base = .localized("This app is installed (%@) but was signed before Wasmio could guarantee OPEN. Re-sign and reinstall it once, then OPEN will work. Until then, open it from your Home Screen.", arguments: installedIDs.joined(separator: ", "))
 			} else {
 				base = .localized("This app is installed (%@) but iOS refused to open it. Re-sign and reinstall it once so OPEN is guaranteed, or open it from your Home Screen.", arguments: installedIDs.joined(separator: ", "))
 			}
@@ -791,7 +791,7 @@ enum AppOpener {
 
 	/// Every launch route, most exact first; a route only
 	/// counts when iOS confirms it (public open completion,
-	/// or WasmSign actually resigning active).
+	/// or Wasmio actually resigning active).
 	private static func _tryRoutes(openSchemes: [String], privateIDs: [String],
 								   ownSchemes: [String],
 								   completion: @escaping (Bool) -> Void) {
@@ -879,7 +879,7 @@ enum AppOpener {
 		return function(workspace, selector, url as NSURL, nil, nil)
 	}
 
-	/// True only if WasmSign actually leaves the foreground,
+	/// True only if Wasmio actually leaves the foreground,
 	/// i.e. another app really came forward. If we were not
 	/// active to begin with the signal cannot be observed,
 	/// so the caller's Bool is taken at face value.
