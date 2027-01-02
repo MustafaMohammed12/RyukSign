@@ -83,15 +83,21 @@ extension NBFetchService {
 		/// Called (with the response's validators) on a 304,
 		/// before completion fails with `.notModified`.
 		onNotModified: ((String?, String?) -> Void)? = nil,
+		/// Background refresh (a usable cached copy is
+		/// already on screen): utility QoS + background
+		/// network service + low task priority, so source
+		/// updates never compete with Home scrolling.
+		background: Bool = false,
 		completion: @escaping (Result<T, Error>) -> Void
 	) {
-		DispatchQueue.global(qos: .userInitiated).async {
+		DispatchQueue.global(qos: background ? .utility : .userInitiated).async {
 			// Create URLRequest with gzip support
 			var request = URLRequest(url: url)
 			request.setValue("gzip, deflate, br", forHTTPHeaderField: "Accept-Encoding")
 			request.setValue("application/json", forHTTPHeaderField: "Accept")
 			request.cachePolicy = .reloadIgnoringLocalCacheData
 			request.timeoutInterval = 15
+			if background { request.networkServiceType = .background }
 
 			// Apply custom headers
 			for (key, value) in headers {
@@ -111,7 +117,7 @@ extension NBFetchService {
 			  // multi-megabyte catalog JSON decoded one-by-one
 			  // there, so each finished download waited for
 			  // every catalog ahead of it to parse first.
-			  DispatchQueue.global(qos: .userInitiated).async {
+			  DispatchQueue.global(qos: background ? .utility : .userInitiated).async {
 				if let error = error {
 					Self.log.error("Request FAILED \(url.absoluteString, privacy: .public): \(error.localizedDescription, privacy: .public)")
 					completion(.failure(NBFetchServiceError.networkError(error)))
@@ -119,7 +125,10 @@ extension NBFetchService {
 				}
 
 				let httpResponse = response as? HTTPURLResponse
-				let statusCode = httpResponse?.statusCode ?? -1
+				// Non-HTTP responses (file:// catalogs) carry
+				// no status; their body is the success signal,
+				// not an HTTP -1 failure.
+				let statusCode = httpResponse?.statusCode ?? 200
 				let responseETag = httpResponse?.value(forHTTPHeaderField: "ETag")
 				let responseLastModified = httpResponse?.value(forHTTPHeaderField: "Last-Modified")
 
@@ -163,6 +172,7 @@ extension NBFetchService {
 			  }
 			}
 
+			if background { task.priority = URLSessionTask.lowPriority }
 			task.resume()
 		}
 	}
