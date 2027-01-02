@@ -830,10 +830,26 @@ private struct _PrimaryButton: View {
 			// Home's green signal tone; Continue is the dark
 			// glass tone with white text, harmonious in both
 			// modes. No parallel material invented here.
-			.background(Capsule(style: .continuous).fill(green ? _watusiGreen : Color.primary))
+			.modifier(_PrimaryFill(green: green))
 			.foregroundStyle(green ? Color.white : Color(.systemBackground))
 		}
 		.buttonStyle(PressableStyle(scale: 0.98))
+	}
+}
+
+/// Primary fill: Continue (green) is Apple's clear
+/// Liquid Glass over the strong green signal wash —
+/// vivid and readable, never the pale flat grey it
+/// shipped as; other primaries keep the flat
+/// black/white capsule.
+private struct _PrimaryFill: ViewModifier {
+	let green: Bool
+	func body(content: Content) -> some View {
+		if green {
+			content.wasmGlassButton(corner: 27, tone: .updateGreen)
+		} else {
+			content.background(Capsule(style: .continuous).fill(Color.primary))
+		}
 	}
 }
 
@@ -1366,32 +1382,15 @@ struct PostUpdateSheet: View {
 				.equatable()
 				.frame(maxHeight: .infinity)
 				.clipped()
-				// Same button set as the update card
-				// (owner order 2027-01-02): primary,
-				// Later, Install options — no Download.
+				// Post-update only (owner 2027-01-02): green
+				// clear-glass Continue + Later. No Install
+				// options — nothing is being installed here.
 				VStack(spacing: 10) {
-					_PrimaryButton(title: "Continue") {
+					_PrimaryButton(title: "Continue", green: true) {
 						dismissCard {}
 					}
-					HStack(spacing: 10) {
-						_SecondaryButton(title: "Later") {
-							dismissCard {}
-						}
-						Menu {
-							Button {
-								dismissCard {
-									AppNavigationManager.shared.openSettings(
-										SettingsRoute(page: .selfUpdates,
-										              focus: "All Versions"))
-								}
-							} label: {
-								Label { Text(verbatim: "Previous Versions") }
-									icon: { Image(systemName: "clock.arrow.circlepath") }
-							}
-						} label: {
-							_SecondaryLabel(title: "Install options", icon: "slider.horizontal.3")
-						}
-					.frame(maxWidth: .infinity)
+					_SecondaryButton(title: "Later") {
+						dismissCard {}
 					}
 				}
 				.fixedSize(horizontal: false, vertical: true)
