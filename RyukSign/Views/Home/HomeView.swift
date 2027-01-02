@@ -5,7 +5,7 @@
 //  Full-bleed swipeable hero (apps + games) over an Odysseus-style
 //  Discover Home (midnight theme, 3-row shelves; adapted from
 //  Odysseus, GPL-3.0 — see README credits),
-//  keeping WasmSign profile/bell/certificate/Telegram/GitHub/updates, fed only by real data already in the app: sources,
+//  keeping Wasmio profile/bell/certificate/Telegram/GitHub/updates, fed only by real data already in the app: sources,
 //  library updates, new versions, GitHub releases, downloads, the
 //  selected certificate and pinned Telegram channels. Sections can be
 //  reordered/hidden and apps/sources/channels hidden from Home via
@@ -3181,7 +3181,7 @@ struct HomeView: View {
 					.font(.wasm(.title2))
 					.foregroundStyle(_fieldInk)
 				VStack(alignment: .leading, spacing: 2) {
-					Text(verbatim: .localized("WasmSign Update Available"))
+					Text(verbatim: .localized("Wasmio Update Available"))
 						.font(.wasm(.subheadline).bold())
 						.foregroundStyle(_fieldInk)
 						.lineLimit(2).minimumScaleFactor(0.8)
@@ -5402,7 +5402,7 @@ struct HomeView: View {
 		.clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
 		.overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
 			.strokeBorder(.white.opacity(0.18), lineWidth: 0.7))
-		// Whole card opens the app page inside WasmSign —
+		// Whole card opens the app page inside Wasmio —
 		// never an external store/browser. Behind the card
 		// so the GET pill keeps its own tap.
 		.background {
@@ -5870,7 +5870,7 @@ struct HomeView: View {
 	/// Shared Today-card app resolution (memoized): exact
 	/// appID, then case-insensitive ID, then the news
 	/// title naming the app. Tapping always opens the
-	/// app page inside WasmSign, never a browser/store.
+	/// app page inside Wasmio, never a browser/store.
 	private func _todayLinked(source: ASRepository,
 							  item: ASRepository.News)
 		-> (app: ASRepository.App?, source: ASRepository, entry: Entry?) {
@@ -6150,7 +6150,7 @@ struct HomeView: View {
 			}
 		} else {
 			// No matching app in the source: open the news
-			// inside WasmSign instead of leaving to a
+			// inside Wasmio instead of leaving to a
 			// browser/external store link.
 			card.background {
 				NavigationLink {

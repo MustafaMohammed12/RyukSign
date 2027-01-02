@@ -136,7 +136,7 @@ enum HomeSectionsSnapshotStore {
 	// backup: everything here re-derives from the catalogs.
 	private static var directory: URL {
 		URL.applicationSupportDirectory
-			.appendingPathComponent("WasmSign", isDirectory: true)
+			.appendingPathComponent("Wasmio", isDirectory: true)
 			.appendingPathComponent("HomeSections", isDirectory: true)
 	}
 	private static var payloadURL: URL {

@@ -96,7 +96,7 @@ enum HomeHeroSnapshotStore {
 	// every byte here is re-downloadable artwork.
 	static var directory: URL {
 		URL.applicationSupportDirectory
-			.appendingPathComponent("WasmSign", isDirectory: true)
+			.appendingPathComponent("Wasmio", isDirectory: true)
 			.appendingPathComponent("HomeHero", isDirectory: true)
 	}
 
