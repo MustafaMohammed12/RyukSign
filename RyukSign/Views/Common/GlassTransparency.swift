@@ -259,6 +259,22 @@ struct GlassTransparencySlider: View {
 	/// tab bar, so a drag posts at most 50 times per sweep
 	/// instead of once per touch tick.
 	@State private var _lastPostedStep: Double?
+	/// True while a finger is on the slider. The settled-
+	/// draft auto-commit below must never fire mid-drag:
+	/// pausing the thumb for a beat used to commit under
+	/// the finger, writing AppStorage (whole-tree
+	/// invalidation) and clearing the draft mid-gesture.
+	@State private var _isEditing = false
+	/// The user's actual Home background photo, when one
+	/// is saved, so the preview glass sits over the real
+	/// background it will live on — not only a stock
+	/// gradient. Observed so changing/removing the
+	/// background repaints the preview immediately.
+	@AppStorage(WasmBackgroundStore.pathKey)
+	private var _bgPath = ""
+	@AppStorage(WasmBackgroundStore.revisionKey)
+	private var _bgRevision = ""
+	@State private var _bgImage: UIImage?
 
 	private var _clarity: Double { _draft ?? _stored }
 
@@ -267,6 +283,18 @@ struct GlassTransparencySlider: View {
 			get: { _clarity },
 			set: {
 				let value = GlassTransparency.clamp($0)
+				// Soft detent tick crossing the shipped
+				// default and at both ends, so the thumb
+				// can find home / fully clear / fully
+				// frosted without watching the %.
+				if let previous = _draft,
+				   (previous - GlassTransparency.defaultClarity)
+					* (value - GlassTransparency.defaultClarity) < 0
+					|| (value == 0 && previous > 0)
+					|| (value == 1 && previous < 1) {
+					UIImpactFeedbackGenerator(style: .light)
+						.impactOccurred(intensity: 0.5)
+				}
 				_draft = value
 				// Live environment + tab bar: a plain
 				// notification, quantized to 2% steps. No
@@ -313,6 +341,7 @@ struct GlassTransparencySlider: View {
 						// the stored value would re-invalidate the
 						// whole tree on every animation frame.
 						_draft = nil
+						_lastPostedStep = nil
 						_stored = GlassTransparency.defaultClarity
 						// Restyle the native bar now too: the
 						// draft path is what it listens to
@@ -339,6 +368,7 @@ struct GlassTransparencySlider: View {
 					.font(.wasm(.caption))
 					.foregroundStyle(.secondary)
 				Slider(value: _binding, in: 0...1, onEditingChanged: { editing in
+					_isEditing = editing
 					if !editing { _commit() }
 				})
 				.accessibilityLabel(String.localized("Glass Transparency"))
@@ -349,6 +379,18 @@ struct GlassTransparencySlider: View {
 			}
 		}
 		.padding(.vertical, 4)
+		.task(id: _bgPath + "|" + _bgRevision) {
+			guard !_bgPath.isEmpty,
+			      let image = WasmBackgroundStore.loadImage(path: _bgPath)
+			else {
+				_bgImage = nil
+				return
+			}
+			// Preview-sized decode only; the saved file
+			// can be 1600px and this row is ~84pt tall.
+			_bgImage = await image.preparingThumbnail(
+				of: CGSize(width: 720, height: 240)) ?? image
+		}
 		// Leaving the page mid-drag still lands the value
 		// the preview was showing.
 		.onDisappear { _commit() }
@@ -359,7 +401,7 @@ struct GlassTransparencySlider: View {
 		// finger at all) commits itself; a live drag
 		// keeps moving the draft and restarts the wait.
 		.task(id: _draft) {
-			guard _draft != nil else { return }
+			guard _draft != nil, !_isEditing else { return }
 			try? await Task.sleep(nanoseconds: 600_000_000)
 			guard !Task.isCancelled else { return }
 			_commit()
@@ -379,11 +421,27 @@ struct GlassTransparencySlider: View {
 	/// where the thumb is, every tick.
 	private func _preview(clarity: Double) -> some View {
 		return ZStack {
-			LinearGradient(
-				colors: [.teal, .blue, .purple, .pink],
-				startPoint: .topLeading,
-				endPoint: .bottomTrailing
-			)
+			if let _bgImage {
+				// The real saved background, muted the
+				// same way Home mutes it, so the glass
+				// is judged over what it actually sits
+				// on. Link-only backgrounds have no
+				// saved file and keep the gradient.
+				Color(red: 0.05, green: 0.08, blue: 0.16)
+				Image(uiImage: _bgImage)
+					.resizable()
+					.scaledToFill()
+					.saturation(0.55)
+					.opacity(0.8)
+					.frame(maxWidth: .infinity, maxHeight: .infinity)
+					.clipped()
+			} else {
+				LinearGradient(
+					colors: [.teal, .blue, .purple, .pink],
+					startPoint: .topLeading,
+					endPoint: .bottomTrailing
+				)
+			}
 			HStack(spacing: 10) {
 				HStack(spacing: 0) {
 					ForEach(["house.fill", "square.stack.3d.up", "square.grid.2x2", "folder"], id: \.self) { icon in
@@ -394,13 +452,8 @@ struct GlassTransparencySlider: View {
 				}
 				.padding(.horizontal, 8)
 				.frame(height: 52)
-				// No extra tint fill: the glass helpers
-				// already lay surfaceFrost under the
-				// glass, so painting it here too made
-				// the preview twice as frosted as the
-				// real bar at every slider position.
-				.background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.white.opacity(GlassTransparency.tabBarFrost(clarity))))
-				.overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Color.white.opacity(0.35), lineWidth: 1))
+				.foregroundStyle(.primary)
+				.modifier(GlassPreviewBarGlass(clarity: clarity))
 
 				Image(systemName: "magnifyingglass")
 					.font(.wasm(size: 17, weight: .semibold))
@@ -409,6 +462,8 @@ struct GlassTransparencySlider: View {
 
 				Text(verbatim: .localized("GET"))
 					.font(.wasm(.headline).bold())
+					.lineLimit(1)
+					.fixedSize(horizontal: true, vertical: false)
 					.padding(.horizontal, 14)
 					.frame(height: 38)
 					.wasmGlassButton(corner: 19)
@@ -424,5 +479,63 @@ struct GlassTransparencySlider: View {
 		.environment(\.glassClarity, clarity)
 		.animation(nil, value: clarity)
 		.accessibilityHidden(true)
+	}
+}
+
+/// The preview mini tab bar's glass, built exactly like
+/// the real floating bar: the capped `tabBarFrost` wash
+/// seated *behind* real Liquid Glass (regular tinted on
+/// the frosted half, clear on the clear half), rim
+/// strength following `edgeScale`. It used to be a flat
+/// white wash + fixed stroke with no glass at all, so
+/// the preview promised a different bar than the one
+/// behind Settings — flatter at Clear, milkier at
+/// Frosted. Pre-iOS 26 it carries the same material
+/// steps as every other glass surface.
+struct GlassPreviewBarGlass: ViewModifier {
+	let clarity: Double
+
+	private var _shape: RoundedRectangle {
+		RoundedRectangle(cornerRadius: 26, style: .continuous)
+	}
+
+	func body(content: Content) -> some View {
+		#if compiler(>=6.2)
+		if #available(iOS 26.0, *) {
+			let glass: Glass = clarity < 0.5
+				? .regular.tint(Color(.systemBackground)
+					.opacity((0.5 - clarity) * 0.9))
+				: .clear
+			content
+				.background {
+					_shape.fill(Color.white.opacity(
+						GlassTransparency.tabBarFrost(clarity)))
+				}
+				.glassEffect(glass, in: .rect(cornerRadius: 26))
+				.overlay(_shape.strokeBorder(
+					Color.white.opacity(
+						0.35 * GlassTransparency.edgeScale(clarity)),
+					lineWidth: 1))
+		} else { _material(content) }
+		#else
+		_material(content)
+		#endif
+	}
+
+	private func _material(_ content: Content) -> some View {
+		content
+			.background {
+				ZStack {
+					if let material = GlassTransparency.material(clarity) {
+						_shape.fill(material)
+					}
+					_shape.fill(Color.white.opacity(
+						GlassTransparency.tabBarFrost(clarity)))
+				}
+			}
+			.overlay(_shape.strokeBorder(
+				Color.white.opacity(
+					0.35 * GlassTransparency.edgeScale(clarity)),
+				lineWidth: 1))
 	}
 }
