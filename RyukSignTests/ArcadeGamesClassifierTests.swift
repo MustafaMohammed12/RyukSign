@@ -120,7 +120,7 @@ final class ArcadeGamesClassifierTests: XCTestCase {
 			"Feather", "Feather Pro", "FeatherSign", "ESign++",
 			"Scarlet+", "AltStore PAL", "SideStore", "TrollStore",
 			"LiveContainer2", "GBox", "Signulous", "Filza",
-			"TryBox", "WasmSign",
+			"TryBox", "Wasmio",
 		] {
 			XCTAssertFalse(
 				isGame(app(name, category: "Games")),
