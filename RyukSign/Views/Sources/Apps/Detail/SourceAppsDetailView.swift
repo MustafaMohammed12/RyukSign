@@ -999,7 +999,7 @@ extension SourceAppsDetailView {
 	private var _primaryLanguageName: String? {
 		let names = _languageNames
 		guard !names.isEmpty else { return nil }
-		let preferredCodes = [
+		let preferredCodes: [String?] = [
 			String.appLanguageCode,
 			Locale.current.language.languageCode?.identifier,
 			"en",
