@@ -1666,8 +1666,7 @@ struct HomeView: View {
 		}
 		return _sources.filter { source in
 			(source.identifier.map { picked.contains($0) } ?? false)
-				|| (source.sourceURL?.absoluteString
-					.map { pickedURLs.contains($0) } ?? false)
+				|| (source.sourceURL.map { pickedURLs.contains($0.absoluteString) } ?? false)
 		}
 	}
 
