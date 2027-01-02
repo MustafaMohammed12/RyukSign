@@ -76,7 +76,7 @@ struct AppearanceView: View {
 				GlassTransparencySlider()
 					.settingsAnchor(String.localized("Glass Transparency"))
 			} footer: {
-				Text(verbatim: .localized("How clear the glass is across Wasmio — the tab bar, glass buttons and glass cards. Slide to Clear for fully transparent Liquid Glass, or to Frosted for a tinted, frosted look. Applies as soon as you let go of the slider."))
+				Text(verbatim: .localized("How clear the glass is across Wasmio — the tab bar, glass buttons and glass cards. Slide to Clear for fully transparent Liquid Glass, or to Frosted for a tinted, frosted look. Applies live while you drag — the preview, the tab bar and the glass behind Settings all move together."))
 			}
 
 			NBSection(String.localized("Font")) {
