@@ -10,6 +10,19 @@ import OSLog
 import UIKit.UIImpactFeedbackGenerator
 
 extension SourcesAddView {
+	/// How many of these would actually be added:
+	/// Storage silently skips identifiers already
+	/// present, so reporting dict.count claimed
+	/// "added N" for sources the user already had.
+	func _newSourceCount(_ dict: [URL: ASRepository]) -> Int {
+		var identifiers = Set<String>()
+		return dict.filter { url, repo in
+			let identifier = repo.id ?? url.absoluteString
+			return identifiers.insert(identifier).inserted
+				&& !Storage.shared.sourceExists(identifier)
+		}.count
+	}
+
 	// MARK: - Fetch Ryuk Repos List
 	func _fetchRyukReposList() async {
 		// One fetch at a time: .task, the retry alert and
@@ -46,7 +59,20 @@ extension SourcesAddView {
 				return
 			}
 
-			let urls = strings.compactMap { URL(string: $0) }
+			// Only real http(s) source URLs, de-duplicated:
+			// a relative/junk string used to inflate the
+			// count and then fail silently at add time.
+			var seen = Set<String>()
+			let urls = strings.compactMap { raw -> URL? in
+				let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+				guard let url = URL(string: trimmed),
+					let scheme = url.scheme?.lowercased(),
+					scheme == "http" || scheme == "https",
+					url.host != nil,
+					seen.insert(url.absoluteString).inserted
+				else { return nil }
+				return url
+			}
 
 			await MainActor.run {
 				ryukRepos = urls
@@ -87,8 +113,17 @@ extension SourcesAddView {
 					_isAddingRyukRepos = false
 					Toast.error(String.localized("Failed to fetch repository data. Please check your connection and try again."), duration: .sticky)
 				} else {
+					let newCount = _newSourceCount(dict)
+					// addSources can call back more than
+					// once (per-repo error + final): the
+					// toast/dismiss must happen once.
+					var finished = false
 					Storage.shared.addSources(repos: dict) { _ in
-						Toast.success(String.localized("Successfully added %lld Wasmio repositories", arguments: dict.count))
+						guard !finished else { return }
+						finished = true
+						Toast.success(newCount == 0
+							? String.localized("Those repositories are already added")
+							: String.localized("Successfully added %lld Wasmio repositories", arguments: newCount))
 						_isAddingRyukRepos = false
 						_refreshFilteredRecommendedSourcesData()
 						dismiss()
@@ -136,10 +171,14 @@ extension SourcesAddView {
 				if dict.isEmpty {
 					competion(false, 0)
 				} else {
+					let newCount = _newSourceCount(dict)
+					var finished = false
 					Storage.shared.addSources(repos: dict) { _ in
+						guard !finished else { return }
+						finished = true
 						// Completion thread isn't Storage's
 						// contract; the caller touches UI state.
-						Task { @MainActor in competion(true, dict.count) }
+						Task { @MainActor in competion(true, newCount) }
 					}
 				}
 			}

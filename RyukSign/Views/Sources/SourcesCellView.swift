@@ -38,7 +38,13 @@ struct SourcesCellView: View {
 	// MARK: Body
 	var body: some View {
 		let cellContent = _content
-		.onAppear { _isExcluded = RyukSignAPI.isSourceExcluded(_sourceIdentifier) }
+		// Keyed by identifier, not just onAppear: a
+		// reused cell (or an identifier repaired in
+		// place) must not keep the old source's
+		// excluded badge / toggle direction.
+		.task(id: _sourceIdentifier) {
+			_isExcluded = RyukSignAPI.isSourceExcluded(_sourceIdentifier)
+		}
 		.sheet(isPresented: $_isEditingUserAgent) {
 			SourceUserAgentView(source: source)
 				.adaptiveSheetSizing()
@@ -181,7 +187,11 @@ extension SourcesCellView {
 
 	private func _copyAction() -> some View {
 		Button(String.localized("Copy"), systemImage: "doc.on.clipboard") {
-			UIPasteboard.general.string = source.sourceURL?.absoluteString
+			// Assigning nil would clear the user's
+			// clipboard for a source with no URL.
+			if let url = source.sourceURL {
+				UIPasteboard.general.string = url.absoluteString
+			}
 		}
 	}
 

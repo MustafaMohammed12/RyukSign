@@ -79,6 +79,7 @@ struct SourcesAddView: View {
 	@State var _isAddingRyukRepos = false
 	@State var _isFetchingRyukRepos = false
 	@State private var _isSavingSource = false
+	@State private var _addingFeaturedURLs: Set<URL> = []
 	@State private var _sourceURL = ""
 	@State private var _userAgent: String?
 	@State private var _showRyukErrorAlert = false
@@ -148,13 +149,16 @@ struct SourcesAddView: View {
 				_isImporting = true
 				_fetchImportedRepositories(UIPasteboard.general.string) { success, count in
 					_isImporting = false
-					if success {
+					if success, count == 0 {
+						Toast.success(String.localized("Those sources are already added"))
+					} else if success {
 						Toast.success(count == 1 ? String.localized("Successfully imported 1 source") : String.localized("Successfully imported %lld sources", arguments: count))
 					} else {
 						Toast.error(String.localized("No valid sources found in clipboard"), duration: .sticky)
 					}
 				}
 			}
+			.disabled(_isImporting || _isAddingRyukRepos || _isSavingSource)
 
 			Button(String.localized("Export"), systemImage: "doc.on.doc") {
 				// sourceURL is optional (everywhere else in
@@ -261,7 +265,10 @@ struct SourcesAddView: View {
 							iconUrl: source.currentIconURL
 						)
 						Button {
+							guard !_addingFeaturedURLs.contains(url) else { return }
+							_addingFeaturedURLs.insert(url)
 							Storage.shared.addSource(url, repository: source) { error in
+								_addingFeaturedURLs.remove(url)
 								_refreshFilteredRecommendedSourcesData()
 								if let error = error {
 									Toast.error(error.localizedDescription, duration: .sticky)
@@ -273,6 +280,7 @@ struct SourcesAddView: View {
 						} label: {
 							NBButton(String.localized("Add"), systemImage: "arrow.down", style: .text)
 						}
+						.disabled(_addingFeaturedURLs.contains(url))
 					}
 				}
 			} footer: {
@@ -292,13 +300,18 @@ struct SourcesAddView: View {
 				placement: .confirmationAction,
 				isDisabled: _userAgent.map { UserAgentSettings.validated($0) == nil } ?? false
 			) {
-				if _sourceURL.isEmpty {
+				// Pasted URLs routinely carry surrounding
+				// whitespace/newlines, which URL(string:)
+				// rejects as "Invalid URL".
+				let trimmedURL = _sourceURL
+					.trimmingCharacters(in: .whitespacesAndNewlines)
+				if trimmedURL.isEmpty {
 					dismiss()
 					return
 				}
 
 				_isSavingSource = true
-				FR.handleSource(_sourceURL, showAlerts: false, userAgent: _userAgent) { result in
+				FR.handleSource(trimmedURL, showAlerts: false, userAgent: _userAgent) { result in
 					_isSavingSource = false
 					switch result {
 					case .success(let sourceName):

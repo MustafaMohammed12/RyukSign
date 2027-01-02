@@ -44,9 +44,37 @@ final class SourcesViewModel: ObservableObject {
 	/// short window skip instead of re-running the whole
 	/// pass; after it, the stale filter decides per source.
 	private var lastLoadFinishedAt: Date?
+	/// Whether the last launch load actually refreshed, so a
+	/// refresh=true caller joining after a cache-only load
+	/// is not window-skipped out of its refresh.
+	private var _lastLaunchRefreshed = false
 	private var backgroundTaskManager: BackgroundTaskManager?
 	private var _launchTask: Task<Void, Never>?
+	private var _launchKey: Set<String>?
+	private var _launchRefresh = false
 	private var _preloadTask: Task<Void, Never>?
+	private var _preloadKey: Set<String>?
+	/// Nested loads (launch -> fetch) share one
+	/// isFinished/completedLoads edge: the inner fetch
+	/// finishing used to publish "finished" (and bump
+	/// completedLoads) while the launch load was still
+	/// running, then the outer load bumped it again.
+	private var _activeLoads = 0
+
+	@MainActor
+	private func _beginLoad() {
+		_activeLoads += 1
+		isFinished = false
+	}
+
+	@MainActor
+	private func _endLoad() {
+		_activeLoads = max(0, _activeLoads - 1)
+		if _activeLoads == 0 {
+			isFinished = true
+			completedLoads &+= 1
+		}
+	}
 
 	private func key(for sources: [AltSource]) -> Set<String> {
 		Set(sources.compactMap { $0.sourceURL?.absoluteString })
@@ -82,9 +110,25 @@ final class SourcesViewModel: ObservableObject {
 	@MainActor
 	func loadOnLaunch(_ sourcesArray: [AltSource], refresh: Bool = true) async {
 		guard !sourcesArray.isEmpty else { return }
-		if let running = _launchTask { await running.value; return }
+		if let running = _launchTask {
+			// Coalesce only an identical (or weaker) request:
+			// a different source set, or refresh=true joining
+			// a cache-only load, must not be silently dropped.
+			let covered = _launchKey == key(for: sourcesArray)
+				&& (_launchRefresh || !refresh)
+			await running.value
+			if covered { return }
+			await loadOnLaunch(sourcesArray, refresh: refresh)
+			return
+		}
+		_launchKey = key(for: sourcesArray)
+		_launchRefresh = refresh
 		let task = Task { @MainActor in
-			defer { self._launchTask = nil }
+			defer {
+				self._launchTask = nil
+				self._launchKey = nil
+				self._launchRefresh = false
+			}
 			await self._loadOnLaunch(sourcesArray, refresh: refresh)
 		}
 		_launchTask = task
@@ -100,6 +144,7 @@ final class SourcesViewModel: ObservableObject {
 		let window: TimeInterval = SourceCache.refresh == .always ? 15 : 90
 		if key(for: sourcesArray) == lastLoadedKey,
 		   _isComplete(sourcesArray),
+		   !refresh || _lastLaunchRefreshed,
 		   let finished = lastLoadFinishedAt,
 		   Date().timeIntervalSince(finished) < window {
 			return
@@ -109,12 +154,10 @@ final class SourcesViewModel: ObservableObject {
 		// still read true, so Home treated a partial preload
 		// rebuild as final and replaced its preserved
 		// sections with a shrunken partial set.
-		isFinished = false
-		defer {
-			isFinished = true
-			completedLoads &+= 1
-		}
+		_beginLoad()
+		defer { _endLoad() }
 		await preloadCachedSources(sourcesArray)
+		_lastLaunchRefreshed = refresh
 		if refresh {
 			await refreshStale(sourcesArray)
 			// Warm jailbreak sources behind the app-source
@@ -135,9 +178,19 @@ final class SourcesViewModel: ObservableObject {
 	/// after a partial load fills the gaps instead of no-oping.
 	@MainActor
 	func preloadCachedSources(_ sourcesArray: [AltSource]) async {
-		if let running = _preloadTask { await running.value; return }
+		if let running = _preloadTask {
+			let covered = _preloadKey == key(for: sourcesArray)
+			await running.value
+			if covered { return }
+			await preloadCachedSources(sourcesArray)
+			return
+		}
+		_preloadKey = key(for: sourcesArray)
 		let task = Task { @MainActor in
-			defer { self._preloadTask = nil }
+			defer {
+				self._preloadTask = nil
+				self._preloadKey = nil
+			}
 			await self._preloadCachedSources(sourcesArray)
 		}
 		_preloadTask = task
@@ -171,7 +224,11 @@ final class SourcesViewModel: ObservableObject {
 		// so a network refresh landing meanwhile is never
 		// overwritten by the cache. Indices cross task
 		// boundaries, never the NSManagedObject itself.
-		let width = 12
+		// First paint decodes wide/fast; a later preload
+		// behind already-painted Home is background work:
+		// narrower + utility so it never fights scrolling.
+		let background = !sources.isEmpty
+		let width = background ? 6 : 12
 		// Publish in small batches, not per catalog: every
 		// assignment re-renders every observer (Home, Sources,
 		// Search) and re-triggers Home's section rebuild, so
@@ -183,7 +240,7 @@ final class SourcesViewModel: ObservableObject {
 		func flushPending(force: Bool = false) {
 			guard !pending.isEmpty else { return }
 			let now = Date()
-			guard force || now.timeIntervalSince(lastPublish) > 0.08 else { return }
+			guard force || now.timeIntervalSince(lastPublish) > (background ? 0.35 : 0.08) else { return }
 			// One assignment for the batch: per-source assignment
 			// published (and bumped revision) once per catalog,
 			// defeating the batching above.
@@ -201,7 +258,7 @@ final class SourcesViewModel: ObservableObject {
 				let index = next
 				next += 1
 				let url = items[index].1
-				group.addTask(priority: .userInitiated) {
+				group.addTask(priority: background ? .utility : .userInitiated) {
 					Self._decodeCached(url).map { (index, $0.repo) }
 				}
 			}
@@ -210,7 +267,7 @@ final class SourcesViewModel: ObservableObject {
 					let index = next
 					next += 1
 					let url = items[index].1
-					group.addTask(priority: .userInitiated) {
+					group.addTask(priority: background ? .utility : .userInitiated) {
 						Self._decodeCached(url).map { (index, $0.repo) }
 					}
 				}
@@ -282,7 +339,7 @@ final class SourcesViewModel: ObservableObject {
 
 	@MainActor
 	private func _performFetch(_ sourcesArray: [AltSource], key: Set<String>, force: Bool, batchSize: Int, forceURLs: Set<String> = []) async {
-		isFinished = false
+		_beginLoad()
 
 		if backgroundTaskManager == nil, UIApplication.shared.applicationState != .background {
 			backgroundTaskManager = BackgroundTaskManager(
@@ -296,8 +353,7 @@ final class SourcesViewModel: ObservableObject {
 		defer {
 			lastLoadedKey = key
 			lastLoadFinishedAt = Date()
-			isFinished = true
-			completedLoads &+= 1
+			_endLoad()
 			backgroundTaskManager?.stop()
 			backgroundTaskManager = nil
 		}
@@ -354,7 +410,11 @@ final class SourcesViewModel: ObservableObject {
 		func publishIfNeeded(force: Bool = false) {
 			guard needsPublish else { return }
 			let now = Date()
-			guard force || now.timeIntervalSince(lastPublish) > 0.08 else { return }
+			// Behind painted Home, publishes coalesce at
+			// ~3/sec max (each one re-renders observers);
+			// first paint (nothing published yet) is fast.
+			let interval: TimeInterval = sources.isEmpty ? 0.08 : 0.35
+			guard force || now.timeIntervalSince(lastPublish) > interval else { return }
 			sources = working
 			needsPublish = false
 			lastPublish = now
@@ -398,14 +458,15 @@ final class SourcesViewModel: ObservableObject {
 					toDecode.append(index)
 				}
 			}
-			let width = 12
+			let backgroundDecode = !sources.isEmpty
+			let width = backgroundDecode ? 6 : 12
 			await withTaskGroup(of: (index: Int, date: Date, repo: ASRepository)?.self) { group in
 				var cursor = 0
 				while cursor < min(width, toDecode.count) {
 					let index = toDecode[cursor]
 					cursor += 1
 					let url = items[index].url
-					group.addTask(priority: .userInitiated) {
+					group.addTask(priority: backgroundDecode ? .utility : .userInitiated) {
 						Self._decodeCached(url).map { (index, $0.date, $0.repo) }
 					}
 				}
@@ -414,7 +475,7 @@ final class SourcesViewModel: ObservableObject {
 						let index = toDecode[cursor]
 						cursor += 1
 						let url = items[index].url
-						group.addTask(priority: .userInitiated) {
+						group.addTask(priority: backgroundDecode ? .utility : .userInitiated) {
 							Self._decodeCached(url).map { (index, $0.date, $0.repo) }
 						}
 					}
@@ -490,7 +551,12 @@ final class SourcesViewModel: ObservableObject {
 			if sourcesByURL[key] == nil { uniqueIndices.append(index) }
 			sourcesByURL[key, default: []].append(item.source)
 		}
-		let width = max(batchSize, 12)
+		// All catalogs already usable = pure background
+		// refresh: 6 in flight at utility (below), never
+		// flooding radio/CPU under Home. Any missing/empty
+		// catalog keeps the wide fast path.
+		let allUsable = items.allSatisfy { working[$0.source]?.apps.isEmpty == false }
+		let width = allUsable ? 6 : max(batchSize, 12)
 		await withTaskGroup(of: (Int, ASRepository?).self) { group in
 			var cursor = 0
 			while cursor < min(width, uniqueIndices.count) {
@@ -502,7 +568,7 @@ final class SourcesViewModel: ObservableObject {
 				let isPremium = item.isPremium
 				let hasUsableCache = working[item.source]?.apps.isEmpty == false
 				let forceProbe = force || forceURLs.contains(url.absoluteString)
-				group.addTask {
+				group.addTask(priority: allUsable ? .utility : .userInitiated) {
 					(index, await Self._fetchCatalog(
 						service: service, url: url, headers: headers,
 						isPremium: isPremium,
@@ -522,7 +588,7 @@ final class SourcesViewModel: ObservableObject {
 					let isPremium = item.isPremium
 					let hasUsableCache = working[item.source]?.apps.isEmpty == false
 					let forceProbe = force || forceURLs.contains(url.absoluteString)
-					group.addTask {
+					group.addTask(priority: allUsable ? .utility : .userInitiated) {
 						(index, await Self._fetchCatalog(
 							service: service, url: url, headers: headers,
 							isPremium: isPremium,
@@ -671,7 +737,8 @@ final class SourcesViewModel: ObservableObject {
 							SourceCache.touch(for: cacheURL, etag: etag, lastModified: lastModified)
 						}
 					}
-				}
+				},
+				background: hasUsableCache && !forceProbe
 			) { (result: RepositoryDataHandler) in
 				switch result {
 				case .success(let repo):
