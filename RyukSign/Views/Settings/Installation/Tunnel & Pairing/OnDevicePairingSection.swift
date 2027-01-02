@@ -54,7 +54,7 @@ struct OnDevicePairingSection: View {
 			case .pin:
 				Text(verbatim: .localized("Enter this PIN in Settings."))
 			case .waiting:
-				Text(verbatim: .localized("Open Settings › Privacy & Security › Developer Mode and tap Pair with WasmSign."))
+				Text(verbatim: .localized("Open Settings › Privacy & Security › Developer Mode and tap Pair with Wasmio."))
 			default:
 				if !hasPairingFile {
 					Text(verbatim: .localized("Needs Developer Mode. Pairs this device without a computer."))
