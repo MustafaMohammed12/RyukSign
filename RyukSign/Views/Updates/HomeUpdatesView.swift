@@ -95,7 +95,10 @@ final class GeneralUpdatesModel: ObservableObject {
 	}
 
 	private static let _seenKey = "RyukSign.generalUpdates.seen"
-	private static let _seededKey = "RyukSign.generalUpdates.seeded"
+	// v2: seen keys moved to stable app identity (below), so
+	// the baseline reseeds silently once instead of flooding
+	// the badge with every current release as unseen.
+	private static let _seededKey = "RyukSign.generalUpdates.seeded.v2"
 	/// How far back a release still counts as a new version.
 	private static let _window: TimeInterval = 14 * 24 * 3600
 	private static let _cap = 60
@@ -119,8 +122,11 @@ final class GeneralUpdatesModel: ObservableObject {
 
 	func markAllSeen() {
 		guard !unseenKeys.isEmpty else { return }
-		var seen = Set(UserDefaults.standard.stringArray(forKey: Self._seenKey) ?? [])
-		seen.formUnion(newVersions.map(\.key))
+		// Ordered ledger: suffixing a Set drops arbitrary
+		// entries, including ones just marked seen.
+		var seen = UserDefaults.standard.stringArray(forKey: Self._seenKey) ?? []
+		let known = Set(seen)
+		seen.append(contentsOf: newVersions.map(\.key).filter { !known.contains($0) })
 		UserDefaults.standard.set(Array(seen.suffix(500)), forKey: Self._seenKey)
 		UserDefaults.standard.set(true, forKey: Self._seededKey)
 		unseenKeys = []
@@ -189,7 +195,14 @@ final class GeneralUpdatesModel: ObservableObject {
 							sourceName: snapshot.sourceName,
 							isGitHub: snapshot.isGitHub,
 							date: date,
-							key: (snapshot.sourceID ?? snapshot.sourceName) + "|" + app.currentUniqueId + "|" + version
+							// Stable identity only: currentUniqueId
+							// embeds a per-decode UUID for versions[]
+							// catalogs, so seen-tracking never matched
+							// after a source reload and the badge
+							// re-counted the same releases as unseen.
+							key: (snapshot.sourceID ?? snapshot.sourceName) + "|"
+								+ (app.id?.lowercased() ?? "name:" + app.currentName.lowercased())
+								+ "|" + version
 						)
 						let bundleKey = (app.id ?? app.currentUniqueId).lowercased()
 						let nameKey = normalizedName(app.currentName)
