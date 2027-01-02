@@ -2128,7 +2128,7 @@ private enum _TweakSourceParser {
 /// Real in-app sign-in (Mustafa, 2026-12-30): discovers
 /// the repo's payment vendor, opens the vendor's own
 /// login page in a secure auth sheet (password goes to
-/// Chariz/Havoc, never to WasmSign), captures the
+/// Chariz/Havoc, never to Wasmio), captures the
 /// `sileo://authentication_success` callback, keeps the
 /// token + payment secret in the Keychain, verifies the
 /// session with /user_info, and signs out through the
@@ -2200,7 +2200,7 @@ private struct _TweakStoreLoginView: View {
 						.disabled(_busy)
 					} else {
 						Text(_banner.isEmpty
-							? "Sign in with your own \(source.name) account on the store's own page, inside WasmSign. Your password goes to \(source.name), never to WasmSign; the sign-in token is kept in the Keychain and only sent to \(source.name). Paid tweaks still need your purchase — nothing is bypassed."
+							? "Sign in with your own \(source.name) account on the store's own page, inside Wasmio. Your password goes to \(source.name), never to Wasmio; the sign-in token is kept in the Keychain and only sent to \(source.name). Paid tweaks still need your purchase — nothing is bypassed."
 							: _banner)
 							.font(.subheadline).foregroundStyle(.secondary)
 							.fixedSize(horizontal: false, vertical: true)
