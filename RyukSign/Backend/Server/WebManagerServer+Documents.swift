@@ -31,7 +31,7 @@ private struct DocumentMove: Content {
 private enum DocumentError: LocalizedError {
 	case protected
 
-	var errorDescription: String? { .localized("RyukSign needs this folder, so it can't be changed.") }
+	var errorDescription: String? { .localized("Wasmio needs this folder, so it can't be changed.") }
 }
 
 extension WebManagerServer {
