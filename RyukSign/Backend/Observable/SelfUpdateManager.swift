@@ -108,8 +108,22 @@ final class SelfUpdateManager: NSObject, ObservableObject {
 	}
 
 	private var _continuations: [Int: CheckedContinuation<URL, Error>] = [:]
-	private var _chunkBytes: [Int: Int64] = [:]
+	/// Bytes written per chunk, keyed by task description
+	/// ("tag|index", or "tag" for the single download) so a
+	/// retried chunk overwrites its own failed attempt instead
+	/// of double-counting progress. Guarded by _downloadLock.
+	private var _chunkBytes: [String: Int64] = [:]
 	private var _chunkTotal: Int64 = 0
+	/// Total bytes actually transferred by the current parallel
+	/// attempt, retries included. Decides whether falling back
+	/// to the single download is cheap or would re-download a
+	/// substantial part of the update. Guarded by _downloadLock.
+	private var _parallelBytesTransferred: Int64 = 0
+	/// Tag of the download() call in flight; delegate progress
+	/// from any other (stale/cancelled) task is ignored so it
+	/// cannot inflate this attempt's progress. Guarded by
+	/// _downloadLock.
+	private var _activeDownloadTag: String?
 	/// Last half-percent step reported to the main actor.
 	private var _reportedProgressStep = -1
 	private let _downloadLock = NSLock()
@@ -986,6 +1000,14 @@ content.body = "Update \(available.version) available"
 		}
 		hiddenRelease = nil
 		_activeReleaseTag = release.tag
+		// Leave .idle immediately, before the flow task runs:
+		// until prepareSignedUpdate set .downloading, a second
+		// tap passed the guard above and a check tick could
+		// start a competing pre-download, so the update could
+		// download twice. Starting at the pre-download progress
+		// keeps the card truthful when it is already partway.
+		// performUpdate's failure paths still set .failed.
+		phase = .downloading(preDownloadProgress)
 		purgeLibraryUpdateCopies()
 		UserDefaults.standard.set(release.version, forKey: Keys.pendingVersion)
 		UserDefaults.standard.set(release.notes, forKey: Keys.pendingNotes)
@@ -1488,55 +1510,179 @@ try? await Task.sleep(nanoseconds: 100_000_000)
 		_preDownloadDirectory.appendingPathComponent("\(tag).resume")
 	}
 
-	/// 4 parallel range chunks on the background session when
-	/// size is known (GitHub CDN single-stream is slow in EG);
-	/// any chunk failure falls back to one resumable task.
+	/// 4 range chunks on the background session when size is
+	/// known (GitHub CDN single-stream is slow in EG). The
+	/// first chunk runs alone as a probe (see
+	/// _parallelDownload). Falling back to the single resumable
+	/// task only happens when little was actually transferred:
+	/// after a substantial parallel attempt, a single download
+	/// would re-download the whole update in the same run —
+	/// the progress-restart the user saw as downloading twice.
+	/// That failure surfaces instead, and Try Again restarts
+	/// the parallel download (chunk resume data is never
+	/// saved, so chunks cannot resume).
 	private func download(from url: URL, tag: String, size: Int64) async throws -> URL {
+		_downloadLock.lock(); _activeDownloadTag = tag; _downloadLock.unlock()
+		defer {
+			_downloadLock.lock()
+			if _activeDownloadTag == tag { _activeDownloadTag = nil }
+			_downloadLock.unlock()
+		}
 		if size > 20_000_000 {
 			do { return try await _parallelDownload(from: url, tag: tag, size: size) }
 			catch is CancellationError { throw CancellationError() }
-			catch { FileLogger.log("Parallel update download fell back: \(Self.describe(error))", category: "update") }
+			catch {
+				if Task.isCancelled || (error as? URLError)?.code == .cancelled {
+					throw CancellationError()
+				}
+				_downloadLock.lock()
+				let transferred = _parallelBytesTransferred
+				_downloadLock.unlock()
+				// "Little": under an eighth of the asset (half
+				// a chunk), retries included — e.g. Range
+				// rejected up front. Anything more and the
+				// fallback costs a second full download.
+				guard transferred < size / 8 else {
+					FileLogger.log("Parallel update download failed after \(transferred) of \(size) bytes; not re-downloading as a single task: \(Self.describe(error))", category: "update")
+					throw error
+				}
+				FileLogger.log("Parallel update download fell back after \(transferred) of \(size) bytes: \(Self.describe(error))", category: "update")
+			}
 		}
+		try Task.checkCancellation()
 		return try await _singleDownload(from: url, tag: tag)
+	}
+
+	/// One range chunk, retried once before failing. A body
+	/// the exact size of the whole asset means Range was not
+	/// honoured and the server sent the complete IPA: that
+	/// file is returned as the finished download instead of
+	/// being thrown away for a second, single download. A
+	/// wrong size larger than the chunk (but not the whole
+	/// asset) is deterministic, so it is not retried — the
+	/// retry would only download the same wrong body again.
+	private func _downloadChunk(
+		from url: URL, tag: String, index: Int,
+		start: Int64, end: Int64, fullSize: Int64
+	) async throws -> (file: URL, isFullFile: Bool) {
+		let expected = end - start + 1
+		for attempt in 0..<2 {
+			try Task.checkCancellation()
+			let file: URL
+			do {
+				var req = URLRequest(url: url)
+				req.setValue("bytes=\(start)-\(end)", forHTTPHeaderField: "Range")
+				file = try await _taskDownload(request: req, description: "\(tag)|\(index)")
+			} catch {
+				if Task.isCancelled { throw CancellationError() }
+				if (error as? URLError)?.code == .cancelled || attempt == 1 {
+					throw error
+				}
+				FileLogger.log("Update chunk \(index) failed, retrying once: \(Self.describe(error))", category: "update")
+				continue
+			}
+			let got = ((try? FileManager.default.attributesOfItem(atPath: file.path))?[.size] as? NSNumber)?.int64Value ?? -1
+			if got == expected { return (file, false) }
+			if got == fullSize {
+				FileLogger.log("Update chunk \(index) returned the whole \(fullSize)-byte IPA (Range not honoured); using it as the complete download", category: "update")
+				return (file, true)
+			}
+			try? FileManager.default.removeItem(at: file)
+			let mismatch = NSError(domain: "SelfUpdate", code: -11, userInfo: [NSLocalizedDescriptionKey: "Range not honoured"])
+			if got > expected || attempt == 1 { throw mismatch }
+			FileLogger.log("Update chunk \(index) returned \(got) of \(expected) bytes, retrying once", category: "update")
+		}
+		throw CancellationError() // unreachable: both attempts return or throw
 	}
 
 	private func _parallelDownload(from url: URL, tag: String, size: Int64) async throws -> URL {
 		let chunks = 4
 		let partSize = (size + Int64(chunks) - 1) / Int64(chunks)
-		_downloadLock.lock(); _chunkBytes = [:]; _chunkTotal = size; _reportedProgressStep = -1; _downloadLock.unlock()
-		let parts = try await withThrowingTaskGroup(of: (Int, URL).self) { group in
-			for i in 0..<chunks {
-				let start = Int64(i) * partSize
-				let end = min(size - 1, start + partSize - 1)
-				group.addTask { [weak self] in
-					guard let self else { throw CancellationError() }
-					var req = URLRequest(url: url)
-					req.setValue("bytes=\(start)-\(end)", forHTTPHeaderField: "Range")
-					let file = try await self._taskDownload(request: req, description: "\(tag)|\(i)")
-					let got = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.size] as? NSNumber
-					guard got?.int64Value == end - start + 1 else {
-						try? FileManager.default.removeItem(at: file)
-						throw NSError(domain: "SelfUpdate", code: -11, userInfo: [NSLocalizedDescriptionKey: "Range not honoured"])
+		_downloadLock.lock(); _chunkBytes = [:]; _chunkTotal = size; _reportedProgressStep = -1; _parallelBytesTransferred = 0; _downloadLock.unlock()
+		// Probe with the first chunk alone. Launching all 4 at
+		// once meant a server ignoring Range sent the whole
+		// IPA 4 times, every chunk failed the size check, and
+		// the single-download fallback downloaded it a 5th
+		// time. Alone, a full-size first chunk IS the IPA; an
+		// exact part proves Range works and the rest launch
+		// in parallel.
+		let first = try await _downloadChunk(
+			from: url, tag: tag, index: 0,
+			start: 0, end: min(size - 1, partSize - 1), fullSize: size)
+		if first.isFullFile {
+			_reportProgress(1)
+			return first.file
+		}
+		do {
+			// A remaining chunk returning the whole IPA is
+			// likewise used as the complete download: cancel
+			// its siblings and drop the parts, never throw a
+			// finished IPA away. Sibling cancellation errors
+			// after that point are expected, not failures.
+			let rest: (full: URL?, parts: [URL]) = try await withThrowingTaskGroup(of: (Int, URL, Bool).self) { group in
+				for i in 1..<chunks {
+					let start = Int64(i) * partSize
+					let end = min(size - 1, start + partSize - 1)
+					group.addTask { [weak self] in
+						guard let self else { throw CancellationError() }
+						let chunk = try await self._downloadChunk(
+							from: url, tag: tag, index: i,
+							start: start, end: end, fullSize: size)
+						return (i, chunk.file, chunk.isFullFile)
 					}
-					return (i, file)
 				}
+				var out: [(Int, URL, Bool)] = []
+				do {
+					for try await part in group {
+						out.append(part)
+						if part.2 { group.cancelAll() }
+					}
+				} catch {
+					if let full = out.first(where: { $0.2 }) {
+						for part in out where part.1 != full.1 {
+							try? FileManager.default.removeItem(at: part.1)
+						}
+						return (full.1, [])
+					}
+					for part in out { try? FileManager.default.removeItem(at: part.1) }
+					throw error
+				}
+				if let full = out.first(where: { $0.2 }) {
+					for part in out where part.1 != full.1 {
+						try? FileManager.default.removeItem(at: part.1)
+					}
+					return (full.1, [])
+				}
+				return (nil, out.sorted { $0.0 < $1.0 }.map(\.1))
 			}
-			var out: [(Int, URL)] = []
-			for try await part in group { out.append(part) }
-			return out.sorted { $0.0 < $1.0 }.map(\.1)
+			if let full = rest.full {
+				try? FileManager.default.removeItem(at: first.file)
+				_reportProgress(1)
+				return full
+			}
+			let parts = [first.file] + rest.parts
+			let dest = FileManager.default.temporaryDirectory.appendingPathComponent("SelfUpdate-\(tag).ipa")
+			try? FileManager.default.removeItem(at: dest)
+			FileManager.default.createFile(atPath: dest.path, contents: nil)
+			do {
+				let handle = try FileHandle(forWritingTo: dest)
+				defer { try? handle.close() }
+				for part in parts {
+					let data = try Data(contentsOf: part, options: .mappedIfSafe)
+					try handle.write(contentsOf: data)
+					try? FileManager.default.removeItem(at: part)
+				}
+			} catch {
+				for part in parts { try? FileManager.default.removeItem(at: part) }
+				try? FileManager.default.removeItem(at: dest)
+				throw error
+			}
+			_reportProgress(1)
+			return dest
+		} catch {
+			try? FileManager.default.removeItem(at: first.file)
+			throw error
 		}
-		let dest = FileManager.default.temporaryDirectory.appendingPathComponent("SelfUpdate-\(tag).ipa")
-		try? FileManager.default.removeItem(at: dest)
-		FileManager.default.createFile(atPath: dest.path, contents: nil)
-		let handle = try FileHandle(forWritingTo: dest)
-		defer { try? handle.close() }
-		for part in parts {
-			let data = try Data(contentsOf: part, options: .mappedIfSafe)
-			try handle.write(contentsOf: data)
-			try? FileManager.default.removeItem(at: part)
-		}
-		_reportProgress(1)
-		return dest
 	}
 
 	private func _singleDownload(from url: URL, tag: String) async throws -> URL {
@@ -1596,6 +1742,10 @@ try? await Task.sleep(nanoseconds: 100_000_000)
 	}
 
 	private func _reportProgress(_ progress: Double) {
+		// A chunk returning the whole IPA can push the summed
+		// chunk bytes past the asset size; the card never
+		// shows more than 100%.
+		let progress = min(1, max(0, progress))
 		// didWriteData fires per chunk on the session queue;
 		// spawning a MainActor task and publishing
 		// preDownloadProgress for every chunk kept the main
@@ -1622,9 +1772,19 @@ extension SelfUpdateManager: URLSessionDownloadDelegate {
 	func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
 					didWriteData bytesWritten: Int64, totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
 		_downloadLock.lock()
-		_chunkBytes[downloadTask.taskIdentifier] = totalBytesWritten
+		// Only the download() call in flight reports progress:
+		// a stale or cancelled task (e.g. a superseded
+		// pre-download) must not inflate this attempt's bytes.
+		guard let activeTag = _activeDownloadTag,
+		      let description = downloadTask.taskDescription,
+		      description == activeTag || description.hasPrefix(activeTag + "|")
+		else { _downloadLock.unlock(); return }
+		_chunkBytes[description] = totalBytesWritten
+		_parallelBytesTransferred += bytesWritten
 		let total = _chunkTotal
-		let written = _chunkBytes.values.reduce(0, +)
+		let written = total > 0
+			? min(total, _chunkBytes.values.reduce(0, +))
+			: _chunkBytes.values.reduce(0, +)
 		_downloadLock.unlock()
 		if total > 0 {
 			_reportProgress(Double(written) / Double(total))
