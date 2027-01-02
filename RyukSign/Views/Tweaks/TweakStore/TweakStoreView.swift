@@ -140,7 +140,7 @@ struct TweakStoreView: View {
 		// hitch the main thread on every publish.
 		var queues: [[StorePackage]] = bySource.values.map { queue in
 			queue.map { package in
-				(rank: (package.iconURL != nil && !package.description.isEmpty) ? 0 : 1,
+				(rank: package.bannerURL != nil ? 0 : ((package.iconURL != nil && !package.description.isEmpty) ? 1 : 2),
 				 seed: seed(package), package: package)
 			}
 			.sorted { ($0.rank, $0.seed) < ($1.rank, $1.seed) }
@@ -262,6 +262,9 @@ struct TweakStoreView: View {
 			LazyVStack(alignment: .leading, spacing: 16) {
 				WasmPullMarker(model: _pullRefresh, space: "wasmTweakStoreScroll")
 				_header
+				// Tweak of the Day cards come before the
+				// sources row (Mustafa, 2027-01-02).
+				_tweakOfDayShelf(filtered: filtered)
 				// Filter rows: source avatars over category
 				// tiles, directly on the page — no box.
 				_filterCard
@@ -374,19 +377,27 @@ struct TweakStoreView: View {
 			.foregroundStyle(.secondary).padding(.vertical, 30)
 	}
 
+	/// Same visibility as when the shelf sat inside
+	/// the package list: only once packages loaded
+	/// cleanly, never while searching.
 	@ViewBuilder
-	private func _packageList(filtered: [StorePackage]) -> some View {
-		if _query.isEmpty, !_featuredPool.isEmpty {
+	private func _tweakOfDayShelf(filtered: [StorePackage]) -> some View {
+		if !_loading, _error == nil, !filtered.isEmpty,
+		   _query.isEmpty, !_featuredPool.isEmpty {
 			_TweakOfDayShelf(pool: _featuredPool) { _selected = $0 }
 				.equatable()
 		}
+	}
+
+	@ViewBuilder
+	private func _packageList(filtered: [StorePackage]) -> some View {
 		_listHeader(filteredCount: filtered.count)
 		_packageRows(filtered: filtered)
 	}
 
 	private func _listHeader(filteredCount: Int) -> some View {
 		HStack(alignment: .firstTextBaseline) {
-			Text("Essential Tweaks").font(.title3.bold())
+			Text("Essential Tweaks").font(.system(size: 22, weight: .bold))
 			Spacer()
 			Text(filteredCount == _uniqueTotal
 				? "\(_uniqueTotal) packages"
@@ -425,10 +436,12 @@ struct TweakStoreView: View {
 					.frame(maxWidth: .infinity)
 			}
 			if columns == 2, start + 1 >= visible.count {
-				Color.clear.frame(height: 76).frame(maxWidth: .infinity)
+				Color.clear.frame(height: 81).frame(maxWidth: .infinity)
 			}
 		}
-		.frame(height: 76)
+		.frame(height: 81)
+		.padding(.horizontal, -8)
+		.padding(.vertical, -8)
 		.onAppear {
 			_paginateIfNeeded(start: start, columns: columns,
 							  visibleCount: visible.count, filtered: filtered)
@@ -945,23 +958,28 @@ private struct _TweakOfDayShelf: View, Equatable {
 	let onTap: (StorePackage) -> Void
 
 	static func == (lhs: _TweakOfDayShelf, rhs: _TweakOfDayShelf) -> Bool {
-		lhs.pool.map { $0.id + ($0.isCommercial ? "|paid" : "") }
-			== rhs.pool.map { $0.id + ($0.isCommercial ? "|paid" : "") }
+		lhs.pool.map { $0.id + ($0.bannerURL?.absoluteString ?? "") }
+			== rhs.pool.map { $0.id + ($0.bannerURL?.absoluteString ?? "") }
 	}
 
 	var body: some View {
-		VStack(alignment: .leading, spacing: 10) {
-			Label("TWEAK OF THE DAY", systemImage: "sparkles")
-				.font(.caption.bold()).kerning(0.8)
-				.foregroundStyle(.secondary)
+		VStack(alignment: .leading, spacing: 0) {
+			// Sileo FeaturedHeaderView exact: 22pt bold,
+			// x=16, y=8, height 26 in a 42pt header.
+			Text("Tweak of the Day")
+				.font(.system(size: 22, weight: .bold))
+				.frame(height: 26, alignment: .leading)
+				.padding(.top, 8).padding(.bottom, 8)
 			ScrollView(.horizontal, showsIndicators: false) {
-				LazyHStack(spacing: 12) {
+				LazyHStack(spacing: 16) {
 					ForEach(Array(pool.enumerated()), id: \.element.id) { index, package in
 						_card(package, index: index)
 					}
 				}
-				.padding(.horizontal, 16).padding(.vertical, 2)
+				.padding(.horizontal, 16).padding(.vertical, 16)
+				.scrollTargetLayout()
 			}
+			.scrollTargetBehavior(.viewAligned)
 			// Bleed to the page edges like Home shelves.
 			.padding(.horizontal, -16)
 		}
@@ -973,46 +991,44 @@ private struct _TweakOfDayShelf: View, Equatable {
 			[.orange, .red], [.green, .teal], [.blue, .cyan],
 		]
 		return Button { onTap(package) } label: {
-			VStack(alignment: .leading, spacing: 8) {
-				HStack(spacing: 10) {
-					_PackageIconView(package: package, size: 48, cornerRadius: 14,
-									 glyphFont: .title3,
+			// Sileo FeaturedBannersView exact (developer
+			// docs + FeaturedBannerView): itemSize
+			// 263x148, itemCornerRadius 10, spacing 16,
+			// title 24pt semibold white at left/bottom
+			// 16 over a darkening gradient.
+			ZStack(alignment: .bottomLeading) {
+				// Sileo display method: the banner image
+				// itself fills the card edge-to-edge (real
+				// sileo-featured.json art; screenshot as
+				// fallback), title over it bottom-leading
+				// with shadow. No centred icon tile when
+				// real art exists.
+				if let art = package.bannerURL ?? package.screenshotURLs.first {
+					_ScreenshotView(url: art, contentMode: .fill)
+						.frame(width: 263, height: 148)
+						.clipped()
+				} else {
+					LinearGradient(colors: palettes[index % palettes.count],
+								   startPoint: .topLeading, endPoint: .bottomTrailing)
+					_PackageIconView(package: package, size: 72, cornerRadius: 18,
+									 glyphFont: .largeTitle,
 									 background: .white.opacity(0.18),
 									 foreground: .white)
-					VStack(alignment: .leading, spacing: 2) {
-						Text(package.name).font(.headline).lineLimit(2)
-							.multilineTextAlignment(.leading)
-						Text("\(package.section.isEmpty ? package.source.name : package.section) · v\(package.version)")
-							.font(.caption).foregroundStyle(.white.opacity(0.85))
-							.lineLimit(1).minimumScaleFactor(0.75)
-					}
-					Spacer(minLength: 0)
+						.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+						.offset(y: -14)
 				}
-				Text(package.description.isEmpty ? package.source.name : package.description)
-					.font(.subheadline).foregroundStyle(.white.opacity(0.9))
-					.lineLimit(2).multilineTextAlignment(.leading)
-					.frame(height: 42, alignment: .topLeading)
-				HStack(spacing: 8) {
-					Text(package.source.name)
-						.font(.caption.bold()).lineLimit(1).minimumScaleFactor(0.75)
-						.padding(.horizontal, 10).padding(.vertical, 5)
-						.background(.white.opacity(0.18), in: Capsule())
-					if package.isCommercial { _PaidBadge() }
-					Spacer()
-					Text("GET")
-						.font(.subheadline.bold()).lineLimit(1).fixedSize()
-						.padding(.horizontal, 20).padding(.vertical, 7)
-						.background(Color.blue, in: Capsule())
-						.foregroundStyle(.white)
-				}
+				LinearGradient(colors: [.clear, .black.opacity(0.55)],
+							   startPoint: .center, endPoint: .bottom)
+				Text(package.name)
+					.font(.system(size: 24, weight: .semibold))
+					.foregroundStyle(.white)
+					.lineLimit(1).minimumScaleFactor(0.75)
+					.shadow(color: .black.opacity(0.45), radius: 4, y: 1)
+					.padding(.leading, 16).padding(.trailing, 16)
+					.padding(.bottom, 16)
 			}
-			.foregroundStyle(.white)
-			.padding(16)
-			.frame(width: 264, height: 188, alignment: .topLeading)
-			.background(
-				LinearGradient(colors: palettes[index % palettes.count],
-							   startPoint: .topLeading, endPoint: .bottomTrailing),
-				in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+			.frame(width: 263, height: 148)
+			.clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 		}
 		.buttonStyle(.plain)
 	}
@@ -1050,43 +1066,67 @@ private struct _PackageRow: View, Equatable {
 	}
 
 	var body: some View {
+		// Sileo FeaturedPackageView exact metrics
+		// (Sileo source): height 81, xPadding 8,
+		// stack left/right 16, spacing 16, icon
+		// corner = size/4, title 17 semibold,
+		// author 13 medium #8F8E94, version 11
+		// #8F8E94, stack spacing 2 (+4 after author),
+		// separator hairline, card radius 4.
+		// PackageButton metrics: 16 bold, insets
+		// 6/12, min width 70 — but our glass pill,
+		// not Sileo's blue capsule (Mustafa).
 		Button(action: onTap) {
-			HStack(spacing: 12) {
-				_PackageIconView(package: package, size: 44, cornerRadius: 14,
+			HStack(alignment: .center, spacing: 16) {
+				_PackageIconView(package: package, size: 60, cornerRadius: 15,
 								 glyphFont: .title3,
 								 background: Color.blue.opacity(0.14),
 								 foreground: .blue)
 				VStack(alignment: .leading, spacing: 2) {
-					HStack(alignment: .top, spacing: 6) {
-						Text(package.name).font(.headline).lineLimit(2)
-							.minimumScaleFactor(0.8)
-							.multilineTextAlignment(.leading)
-						if package.isCommercial { _PaidBadge() }
-					}
-					.frame(height: 42, alignment: .topLeading)
-					Text("\(package.source.name) · v\(package.version)\(package.sizeText.isEmpty ? "" : " · \(package.sizeText)")\(package.section.isEmpty ? "" : " · \(package.section)")")
-						.font(.caption).foregroundStyle(.secondary).lineLimit(1)
-						.minimumScaleFactor(0.75)
+					Text(package.name)
+						.font(.system(size: 17, weight: .semibold))
+						.lineLimit(1).minimumScaleFactor(0.8)
+					Text(package.description.isEmpty
+						? (package.section.isEmpty ? package.source.name : package.section)
+						: package.description)
+						.font(.system(size: 13, weight: .medium))
+						.foregroundStyle(Color(red: 143/255, green: 142/255, blue: 148/255))
+						.lineLimit(1)
+					Text("\(package.version) \u{00B7} \(package.source.name)")
+						.font(.system(size: 11))
+						.foregroundStyle(Color(red: 143/255, green: 142/255, blue: 148/255))
+						.lineLimit(1)
+						.padding(.top, 2)
 				}
-				.frame(height: 58, alignment: .topLeading)
-				Spacer()
-				Text("GET")
-					.font(.caption.bold())
-					.lineLimit(1)
-					.fixedSize()
-					.padding(.horizontal, 14).padding(.vertical, 7)
-					.background(Color.blue.opacity(0.16), in: Capsule())
-					.foregroundStyle(.blue)
+				Spacer(minLength: 0)
+				// Mustafa (2027-01-02): GET buttons are
+				// OUR glass, not Sileo's blue capsule —
+				// same wasmGlassButton pill as Home GET
+				// (download glyph + GET, adaptive ink),
+				// flat because rows scroll by the dozen.
+				HStack(spacing: 6) {
+					if !package.isCommercial {
+						Image(systemName: "arrow.down.circle.fill")
+							.font(.system(size: 16, weight: .bold))
+					}
+					Text(package.isCommercial ? "PAID" : "GET")
+						.font(.system(size: 16, weight: .bold))
+				}
+					.lineLimit(1).fixedSize()
+					.padding(.horizontal, 12).padding(.vertical, 6)
+					.frame(minWidth: 70)
+					.wasmGlassButton(tone: .adaptive, flat: true)
 					.layoutPriority(1)
 			}
-			.padding(.horizontal, 12).padding(.vertical, 9)
-			.frame(height: 76)
-			// Flat fill + hairline, never material: a blur
-			// pass per row is what made this page hitch.
-			.background(Color.primary.opacity(0.06),
-						in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-			.overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-				.strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.7))
+			.padding(.horizontal, 16)
+			.frame(height: 81)
+			.background(Color(UIColor.secondarySystemGroupedBackground),
+						in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+			.overlay(alignment: .bottom) {
+				Rectangle()
+					.fill(Color.primary.opacity(0.12))
+					.frame(height: 0.5)
+			}
 		}
 		.buttonStyle(.plain)
 	}
@@ -1512,12 +1552,14 @@ private struct _TweakPackageDetailView: View {
 					withAnimation { _versionsExpanded = false }
 					Task { await _download(version) }
 				} label: {
-					Text("GET")
-						.font(.caption.bold())
+					HStack(spacing: 5) {
+						Image(systemName: "arrow.down.circle.fill")
+							.font(.caption.bold())
+						Text("GET").font(.caption.bold())
+					}
 						.lineLimit(1).fixedSize()
 						.padding(.horizontal, 14).padding(.vertical, 7)
-						.background(Color.blue.opacity(0.16), in: Capsule())
-						.foregroundStyle(.blue)
+						.wasmGlassButton(tone: .adaptive, flat: true)
 				}
 				.buttonStyle(.plain)
 				.disabled(_downloading)
@@ -1578,7 +1620,7 @@ private struct _TweakPackageDetailView: View {
 		if !_screenshots.isEmpty {
 			_section("Screenshots") {
 				ScrollView(.horizontal, showsIndicators: false) {
-					LazyHStack(spacing: 12) {
+					LazyHStack(spacing: 16) {
 						ForEach(Array(_screenshots.enumerated()), id: \.element) { index, url in
 							Button {
 								_viewerIndex = index
@@ -1597,7 +1639,7 @@ private struct _TweakPackageDetailView: View {
 						}
 					}
 					.padding(.horizontal, 2)
-					.padding(.horizontal, 16).padding(.vertical, 2)
+					.padding(.horizontal, 16).padding(.vertical, 16)
 				}
 			}
 		} else if package.sileoDepictionURL != nil, !_depictionLoaded {
@@ -1686,16 +1728,23 @@ private struct _TweakPackageDetailView: View {
 							ProgressView().controlSize(.small)
 								.padding(.horizontal, 22).padding(.vertical, 7)
 						} else {
-							Text(_saved ? "SAVED" : "GET")
-								.font(.subheadline.bold())
+							HStack(spacing: 6) {
+								if !_saved {
+									Image(systemName: "arrow.down.circle.fill")
+										.font(.subheadline.bold())
+								}
+								Text(_saved ? "SAVED" : "GET")
+									.font(.subheadline.bold())
+							}
 								.lineLimit(1)
 								.fixedSize()
 								.padding(.horizontal, 22).padding(.vertical, 7)
 						}
 					}
 					.buttonStyle(.plain)
-					.background(Color.blue.opacity(0.16), in: Capsule())
-					.foregroundStyle(.blue)
+					// Our real clear glass (single header
+					// button, not a scrolling row).
+					.wasmGlassButton(tone: .adaptive)
 					.disabled(_downloading || _saved)
 					if _isPaid(package) { _PaidBadge() }
 				}

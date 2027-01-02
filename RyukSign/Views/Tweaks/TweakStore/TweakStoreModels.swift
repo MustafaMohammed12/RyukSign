@@ -55,6 +55,10 @@ struct StorePackage: Identifiable, Equatable, Codable {
 	var depictionURL: URL? = nil
 	var sileoDepictionURL: URL? = nil
 	var screenshotURLs: [URL] = []
+	/// Real Sileo featured banner art from the source's
+	/// sileo-featured.json (FeaturedBannersView), matched
+	/// by package ID. Nil = source publishes no banner.
+	var bannerURL: URL? = nil
 	/// `Tag: cydia::commercial` — paid package behind
 	/// the store's payment provider (Chariz/Havoc).
 	var isCommercial: Bool = false
@@ -872,12 +876,22 @@ enum TweakStoreService {
 	private static func _fetchPackages(
 		source: TweakSource, forceRefresh: Bool
 	) async throws -> [StorePackage] {
-		let packages: [StorePackage]
+		var packages: [StorePackage]
 		switch source.kind {
 		case .github:
 			packages = try await fetchGitHub(source: source, forceRefresh: forceRefresh)
 		case .cydia, .sileo, .iconThemes:
 			packages = try await fetchAPT(source: source, forceRefresh: forceRefresh)
+			// Sileo display method: the source's own
+			// sileo-featured.json banners (real banner art
+			// per package), exactly what Sileo's Featured
+			// tab renders. Best-effort: no file = no banners.
+			let banners = await _featuredBanners(source: source, forceRefresh: forceRefresh)
+			if !banners.isEmpty {
+				for index in packages.indices {
+					packages[index].bannerURL = banners[packages[index].packageID.lowercased()]
+				}
+			}
 		}
 		// Refresh the instant-open snapshot beside the raw
 		// index. Name order + 300 cap matches what All
@@ -991,6 +1005,31 @@ enum TweakStoreService {
 			}
 		}
 		throw URLError(.badServerResponse)
+	}
+
+	/// sileo-featured.json at the repo root:
+	/// FeaturedBannersView { banners: [{url,title,package}] }.
+	/// Returns packageID(lowercased) -> banner image URL.
+	private static func _featuredBanners(
+		source: TweakSource, forceRefresh: Bool
+	) async -> [String: URL] {
+		let url = source.url.appendingPathComponent("sileo-featured.json")
+		guard let data = await cachedData(
+			url, source: source, namespace: "tweak-featured",
+			forceRefresh: forceRefresh),
+			let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+			let banners = root["banners"] as? [[String: Any]]
+		else { return [:] }
+		var map: [String: URL] = [:]
+		for banner in banners {
+			guard let package = banner["package"] as? String,
+				let raw = banner["url"] as? String,
+				let image = URL(string: raw, relativeTo: source.url)?.absoluteURL,
+				image.scheme == "https" || image.scheme == "http"
+			else { continue }
+			map[package.lowercased()] = image
+		}
+		return map
 	}
 
 	private struct GHRelease: Decodable {
