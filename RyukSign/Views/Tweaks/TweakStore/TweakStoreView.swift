@@ -21,6 +21,11 @@ struct TweakStoreView: View {
 	@State private var _sourcesExpanded = true
 	@State private var _categoriesExpanded = true
 	@State private var _packages: [StorePackage] = []
+	/// Which source set `_packages` belongs to. Without
+	/// it, switching to a source with no cached snapshot
+	/// kept showing (and, on error, silently kept) the
+	/// previous source's packages under the new name.
+	@State private var _packagesScope: String?
 	/// Paging (2026-12-30): All Sources merges thousands
 	/// of packages; rendering them all at once hung the
 	/// page. Only the first batch renders, the next batch
@@ -811,6 +816,15 @@ struct TweakStoreView: View {
 		_loadGeneration += 1
 		let generation = _loadGeneration
 		_error = nil
+		let scope = _source.map { "one:" + $0.id.uuidString }
+			?? ("all:" + _sources.map { $0.id.uuidString }.sorted().joined(separator: ","))
+		if _packagesScope != scope {
+			_packagesScope = scope
+			_packages = []
+			_filteredCache = []
+			_uniqueTotal = 0
+			_visibleCount = Self._pageSize
+		}
 		// Instant open (Mustafa, 2026-12-30): paint the
 		// cached snapshot first — no spinner wait when the
 		// unified cache has anything — then refresh behind
@@ -935,8 +949,15 @@ struct TweakStoreView: View {
 	private func _remove(_ source: TweakSource) {
 		_sources.removeAll { $0.id == source.id }
 		if _sources.isEmpty { _sources = TweakSource.defaults }
+		// The removed source must leave the shelf too,
+		// not just the avatar row.
+		_featuredPool.removeAll { $0.source.url == source.url }
 		if _source?.id == source.id {
 			_source = nil
+			Task { await _load() }
+		} else if _source == nil {
+			// All Sources still listed the removed
+			// repo's packages until a manual refresh.
 			Task { await _load() }
 		}
 		_persistSources()
@@ -1188,6 +1209,10 @@ private struct _PackageIconView: View {
 		.frame(width: size, height: size)
 		.clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
 		.task(id: package.iconURL) {
+			// Clear first: a reused tile whose new
+			// package has no (or a dead) icon must not
+			// keep showing the previous package's icon.
+			_image = nil
 			guard let iconURL = package.iconURL else { return }
 			_image = await _PackageIconCache.shared.image(for: iconURL, maxPixel: Int(size * 3))
 		}
@@ -1208,8 +1233,8 @@ private struct _PackageIconView: View {
 /// tile size (x3) once, then paint from memory.
 private final class _PackageIconCache: @unchecked Sendable {
 	static let shared = _PackageIconCache()
-	private let _cache = NSCache<NSURL, UIImage>()
-	private var _inFlight: [URL: Task<UIImage?, Never>] = [:]
+	private let _cache = NSCache<NSString, UIImage>()
+	private var _inFlight: [String: Task<UIImage?, Never>] = [:]
 	private let _lock = NSLock()
 
 	// Not an actor: awaiting inside an actor serialized
@@ -1217,10 +1242,16 @@ private final class _PackageIconCache: @unchecked Sendable {
 	// painted in bursts while scrolling. Lock only guards
 	// the dictionaries; loads run in parallel off-main.
 	func image(for url: URL, maxPixel: Int) async -> UIImage? {
-		if let hit = _cache.object(forKey: url as NSURL) { return hit }
+		// Key includes the decode size: a 60pt row thumb
+		// must not serve the 88pt detail header (blurry),
+		// nor the reverse pin a large bitmap per row.
+		let cacheKey = "\(url.absoluteString)|\(maxPixel)" as NSString
+		if let hit = _cache.object(forKey: cacheKey) { return hit }
+		// Check-and-insert under one lock hold: unlocking
+		// between them let two rows both miss and both
+		// download/decode the same icon.
 		_lock.lock()
-		if let task = _inFlight[url] { _lock.unlock(); return await task.value }
-		_lock.unlock()
+		if let task = _inFlight[cacheKey as String] { _lock.unlock(); return await task.value }
 		let task = Task<UIImage?, Never>.detached(priority: .utility) {
 			var request = URLRequest(url: url)
 			request.cachePolicy = .returnCacheDataElseLoad
@@ -1235,10 +1266,10 @@ private final class _PackageIconCache: @unchecked Sendable {
 			else { return nil }
 			return UIImage(cgImage: thumb)
 		}
-		_lock.lock(); _inFlight[url] = task; _lock.unlock()
+		_inFlight[cacheKey as String] = task; _lock.unlock()
 		let image = await task.value
-		_lock.lock(); _inFlight[url] = nil; _lock.unlock()
-		if let image { _cache.setObject(image, forKey: url as NSURL) }
+		_lock.lock(); _inFlight[cacheKey as String] = nil; _lock.unlock()
+		if let image { _cache.setObject(image, forKey: cacheKey) }
 		return image
 	}
 }
@@ -1251,6 +1282,7 @@ private struct _ScreenshotView: View {
 	var contentMode: ContentMode = .fit
 	var onFailure: (URL) -> Void = { _ in }
 	@State private var _image: UIImage?
+	@State private var _loadedURL: URL?
 
 	var body: some View {
 		ZStack {
@@ -1264,13 +1296,19 @@ private struct _ScreenshotView: View {
 			}
 		}
 		.task(id: url) {
-			guard _image == nil else { return }
+			// A reused view with a new URL (banner art
+			// landing, version switch) must load the new
+			// image, not keep the previous one forever.
+			guard _loadedURL != url else { return }
+			_image = nil
 			var request = URLRequest(url: url)
 			request.cachePolicy = .returnCacheDataElseLoad
 			if let (data, response) = try? await URLSession.shared.data(for: request),
 				(response as? HTTPURLResponse)?.statusCode == 200,
 				let loaded = UIImage(data: data) {
+				guard !Task.isCancelled else { return }
 				_image = loaded
+				_loadedURL = url
 			} else if !Task.isCancelled {
 				onFailure(url)
 			}
@@ -1302,7 +1340,6 @@ private struct _TweakPackageDetailView: View {
 	@State private var _savedIDs: Set<String> = []
 	private var _saved: Bool { _savedIDs.contains(package.versionRowID) }
 	@State private var _copied = false
-	@State private var _error: String?
 	/// Screenshot URLs: APT/GitHub ones immediately,
 	/// SileoDepiction ones merged in when the lazy
 	/// fetch lands. Failed images remove themselves.
@@ -1332,7 +1369,6 @@ private struct _TweakPackageDetailView: View {
 	private func _choose(_ version: StorePackage) {
 		guard version.versionRowID != package.versionRowID, !_downloading else { return }
 		_chosen = version
-		_error = nil
 		_storeInfo = nil
 		_screenshots = version.screenshotURLs
 		_depictionLoaded = false
@@ -1833,11 +1869,6 @@ private struct _TweakPackageDetailView: View {
 
 	private var _actionBar: some View {
 		VStack(spacing: 8) {
-			if let _error {
-				Text(_error)
-					.font(.subheadline).foregroundStyle(.red)
-					.multilineTextAlignment(.center)
-			}
 			Button {
 				Task { await _download() }
 			} label: {
@@ -1864,14 +1895,16 @@ private struct _TweakPackageDetailView: View {
 	}
 
 	private func _download(_ target: StorePackage? = nil) async {
+		// Two queued taps both passed the disabled
+		// state before either rendered: download once.
+		guard !_downloading else { return }
 		let target = target ?? package
 		_downloading = true
-		_error = nil
 		do {
 			_ = try await TweakStoreService.downloadAndSave(target)
 			_savedIDs.insert(target.versionRowID)
 		} catch {
-			_error = error.localizedDescription
+			Toast.error(error.localizedDescription)
 		}
 		_downloading = false
 	}
@@ -2113,11 +2146,14 @@ private enum _TweakSourceParser {
 			if repo.lowercased().hasSuffix(".git") { repo = String(repo.dropLast(4)) }
 			components.path = "/\(parts[0])/\(repo)"
 		} else {
-			var path = url.path
+			// Percent-encoded path: url.path is decoded,
+			// so a repo under "my%20repo" or "%2F" was
+			// silently rewritten to a different path.
+			var path = url.path(percentEncoded: true)
 			if path.isEmpty { path = "/" }
 			if !path.hasSuffix("/") { path += "/" }
-			components.path = path
-			components.query = url.query
+			components.percentEncodedPath = path
+			components.percentEncodedQuery = url.query(percentEncoded: true)
 		}
 		return components.url
 	}
@@ -2128,10 +2164,14 @@ private enum _TweakSourceParser {
 	static func dedupeKey(for url: URL) -> String {
 		let scheme = url.scheme?.lowercased() ?? ""
 		let host = url.host?.lowercased() ?? ""
-		var path = url.path.lowercased()
+		// Path case is significant on most servers and
+		// the query can select a different repo: neither
+		// may collapse two distinct sources into one.
+		var path = url.path(percentEncoded: true)
 		while path.hasSuffix("/") { path = String(path.dropLast()) }
 		let port = url.port.map { ":\($0)" } ?? ""
-		return "\(scheme)://\(host)\(port)\(path)"
+		let query = url.query(percentEncoded: true).map { "?\($0)" } ?? ""
+		return "\(scheme)://\(host)\(port)\(path)\(query)"
 	}
 
 	private static func isGitHub(host: String) -> Bool {
@@ -2220,7 +2260,7 @@ private struct _TweakStoreLoginView: View {
 							Text("Checking \(source.name) sign-in…")
 								.font(.subheadline).foregroundStyle(.secondary)
 						}
-					} else if _endpoint == nil {
+					} else if _endpoint == nil, !_signedIn {
 						Text("\(source.name) does not publish a store sign-in endpoint, so there is no account to sign in to here. Its packages download directly.")
 							.font(.subheadline).foregroundStyle(.secondary)
 					} else if _signedIn {
@@ -2288,8 +2328,8 @@ private struct _TweakStoreLoginView: View {
 								.trimmingCharacters(in: .whitespaces)
 							guard !token.isEmpty else { return }
 							if let _endpoint {
-								TweakStoreAccount.saveCredentials(
-									token: token, paymentSecret: nil,
+								TweakStoreAccount.save(
+									token: token,
 									endpoint: _endpoint, for: source)
 							} else {
 								TweakStoreAccount.save(token: token, for: source)
