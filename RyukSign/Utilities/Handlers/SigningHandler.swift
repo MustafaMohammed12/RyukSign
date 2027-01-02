@@ -91,17 +91,17 @@ final class SigningHandler: NSObject {
 
 		// Ground truth from the bundle itself, not database fields:
 		// every route (manual, batch, re-sign, self-update, auto)
-		// funnels through here, so WasmSign identity is enforced
+		// funnels through here, so Wasmio identity is enforced
 		// here even if a caller bypassed FR.signPackageFile or the
 		// remembered settings renamed it "Wasm" with a blank icon.
 		// iOS takes the notification name/icon from the installed
 		// copy, which is exactly what kept showing "Wasm" + grid.
 		let bundleIdentifier = infoDictionary["CFBundleIdentifier"] as? String ?? ""
 		let executable = infoDictionary["CFBundleExecutable"] as? String ?? ""
-		// io.wasmsign.ios is WasmSign's own identity from v6.30;
+		// io.wasmsign.ios is Wasmio's own identity from v6.30;
 		// ryuk2.anoxclan.com is the legacy identity, kept recognised
 		// forever so old copies in Library/sources are still treated
-		// as WasmSign itself. A known identity is preserved as-is:
+		// as Wasmio itself. A known identity is preserved as-is:
 		// forcing the running app's ID onto the other copy would
 		// silently undo the bundle-ID move (or overwrite the new
 		// app with an old build). Only an unknown ID on our own
@@ -120,14 +120,14 @@ final class SigningHandler: NSObject {
 			_options.signingOption = .default
 			_options.appEntitlementsFile = nil
 			// App settings and certificate are independent:
-			// WasmSign keeps its own bundle ID regardless of
+			// Wasmio keeps its own bundle ID regardless of
 			// which certificate signs it. No feature (icons
 			// included) may derive the app identity from a
 			// provisioning profile.
 			_options.appIdentifier = ownIdentifiers.contains(bundleIdentifier)
 				? bundleIdentifier
 				: Bundle.main.bundleIdentifier
-			_options.appName = "WasmSign"
+			_options.appName = "Wasmio"
 			_options.ppqProtection = .disabled
 			// Merge Entitlements too: it rewrites keychain
 			// groups from the Mach-O and writes a custom
@@ -156,7 +156,7 @@ final class SigningHandler: NSObject {
 			// alternate, both sections, whatever base names the
 			// incoming IPA declares (RyukSign/Feather/Wing/V0…
 			// and icons newer than this build included), plus
-			// the known alternates _forceWasmSignIdentity may
+			// the known alternates _forceWasmioIdentity may
 			// re-declare and the WasmTeal primary preview.
 			let protectedIcons = Set(_protectedIconFileNames(in: infoDictionary).map { $0.lowercased() })
 			_options.removeFiles = _options.removeFiles.filter {
@@ -206,7 +206,7 @@ final class SigningHandler: NSObject {
 		}
 
 		if isSelf {
-			_forceWasmSignIdentity(infoDictionary, in: movedAppPath)
+			_forceWasmioIdentity(infoDictionary, in: movedAppPath)
 			try infoDictionary.write(to: movedAppPath.appendingPathComponent("Info.plist"))
 		}
 
@@ -923,7 +923,7 @@ extension SigningHandler {
 		return names
 	}
 
-	/// Installed copy always reads WasmSign with the teal primary
+	/// Installed copy always reads Wasmio with the teal primary
 	/// icon. The icon declarations/renditions are kept complete
 	/// here, but they were not the POSIX 35 root cause: a literal
 	/// wildcard application-identifier in the signature was
@@ -935,9 +935,9 @@ extension SigningHandler {
 	/// rebuilding them here stripped file lists/keys a newer
 	/// build chose; only alternates missing from a section are
 	/// synthesized (asset name, plus loose files when present).
-	private func _forceWasmSignIdentity(_ infoDictionary: NSMutableDictionary, in app: URL) {
-		infoDictionary["CFBundleName"] = "WasmSign"
-		infoDictionary["CFBundleDisplayName"] = "WasmSign"
+	private func _forceWasmioIdentity(_ infoDictionary: NSMutableDictionary, in app: URL) {
+		infoDictionary["CFBundleName"] = "Wasmio"
+		infoDictionary["CFBundleDisplayName"] = "Wasmio"
 
 		let alternateNames = [
 			"WasmDark", "WasmPeach", "WasmPastel", "WasmMint",
@@ -1241,7 +1241,7 @@ extension SigningHandler {
 		try await handler.getInputFiles()
 	}
 
-	/// A WasmSign copy signed by an older build may arrive here with
+	/// A Wasmio copy signed by an older build may arrive here with
 	/// its bundled fixes already stripped from the root (the old
 	/// tweak pass deleted/relocated them). Put back any that the
 	/// running app still has, in both places the build embeds them,

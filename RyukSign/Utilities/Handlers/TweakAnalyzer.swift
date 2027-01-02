@@ -98,7 +98,7 @@ enum TweakAnalyzer {
 			if let app = appURL, _appHasSubstrate(app) {
 				notes.append(String.localized("Hooks via CydiaSubstrate — the app already includes it."))
 			} else {
-				notes.append(String.localized("Hooks via CydiaSubstrate. The app doesn't include it, so WasmSign adds ElleKit (a Substrate replacement) automatically when signing."))
+				notes.append(String.localized("Hooks via CydiaSubstrate. The app doesn't include it, so Wasmio adds ElleKit (a Substrate replacement) automatically when signing."))
 			}
 		}
 		if loads.isEmpty {
@@ -262,12 +262,12 @@ enum TweakAnalyzer {
 			? String.localized("Debian package (%@).", arguments: contents)
 			: String.localized("%@", arguments: packageDesc)
 
-		var notes: [String] = [.localized("WasmSign unpacks the .deb and injects each dylib/framework and copies bundles automatically.")]
+		var notes: [String] = [.localized("Wasmio unpacks the .deb and injects each dylib/framework and copies bundles automatically.")]
 		if needsSubstrate {
 			if let app = appURL, _appHasSubstrate(app) {
 				notes.append(String.localized("Needs CydiaSubstrate — the app already includes it."))
 			} else {
-				notes.append(String.localized("Needs CydiaSubstrate. The app doesn't include it, so WasmSign adds ElleKit automatically when signing."))
+				notes.append(String.localized("Needs CydiaSubstrate. The app doesn't include it, so Wasmio adds ElleKit automatically when signing."))
 			}
 		}
 

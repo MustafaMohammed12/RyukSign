@@ -149,7 +149,7 @@ enum TweakConverter {
 		Version: \(version)
 		Architecture: \(architecture)
 		Description: \(metadata?.description ?? "\(displayName) tweak")
-		Maintainer: \(metadata?.maintainer ?? "WasmSign")
+		Maintainer: \(metadata?.maintainer ?? "Wasmio")
 		Section: \(metadata?.section ?? "Tweaks")
 		Depends: \(metadata?.depends ?? "mobilesubstrate")
 		Installed-Size: \(installedSize)
