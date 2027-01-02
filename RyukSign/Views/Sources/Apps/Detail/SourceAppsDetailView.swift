@@ -6,7 +6,6 @@
 //
 
 import SwiftUI
-import Combine
 import AltSourceKit
 import NimbleViews
 import NimbleExtensions
@@ -20,18 +19,36 @@ struct SourceAppsDetailView: View {
 	@ObservedObject private var _watchlist = WatchlistManager.shared
     @Environment(\.dismiss) private var dismiss
 	@Environment(\.colorScheme) private var _colorScheme
+	@Environment(\.layoutDirection) private var _layoutDirection
 	@Environment(\.verticalSizeClass) private var _verticalSizeClass
 	private var _isLandscape: Bool { _verticalSizeClass == .compact }
-	@State private var _downloadProgress: Double = 0
-	@State var cancellable: AnyCancellable? // Combine
 	@State private var _isScreenshotPreviewPresented: Bool = false
 	@State private var _selectedScreenshotIndex: Int = 0
-	@State private var _appStoreScreenshots: [URL] = []
 	@State private var _appStoreBannerURL: URL?
 	@State private var _metadata = AppMetadataLookup.Metadata()
 	@State private var _reviews: [AppMetadataLookup.Review] = []
+	/// Derived from _metadata once when it lands, not
+	/// recomputed on every body pass (observed-object
+	/// publishes, palette animation, typing…): language
+	/// names localize + sort per access, device families
+	/// scan the listing's full model-code list per access.
+	@State private var _cachedLanguageNames: [String] = []
+	@State private var _cachedDeviceFamilies: [String] = []
+	@State private var _cachedAgeAdvisories: [String] = []
+	@State private var _cachedEvents: [ASRepository.News] = []
+	/// In-flight detail load identity + generation, so a
+	/// pull-refresh overlapping the initial .task joins it
+	/// instead of rescanning every catalog, and a load for
+	/// a previous app can never assign over the current.
+	@State private var _loadingDetailID: String?
+	@State private var _loadGeneration = 0
 	@State private var _moreFromSource: [ASRepository.App] = []
 	@State private var _moreFromDeveloper: [RelatedApp] = []
+	/// Information-section disclosures (App Store-style
+	/// chevron rows), collapsed until tapped.
+	@State private var _isCompatibilityExpanded = false
+	@State private var _isLanguagesExpanded = false
+	@State private var _isAgeRatingExpanded = false
 	@State private var _watchNotificationsDenied = false
 	@State private var _watchSettingsOff = false
 	@State private var _pullRefresh = HomePullRefreshModel()
@@ -44,7 +61,6 @@ struct SourceAppsDetailView: View {
 	private var _developerName: String? { app.developer ?? _metadata.developer }
 	private var _categoryName: String? { app.category ?? _metadata.genre }
 	private var _headerDescription: String { app.currentDescription ?? String.localized("An awesome application") }
-	private var _minimumOSRowValue: String { _minimumOSVersion.map { "iOS \($0)" } ?? String.localized("Not specified") }
 
 	/// An app from another (or the same) source, for "More by …" rows.
 	struct RelatedApp: Identifiable, Sendable {
@@ -70,10 +86,14 @@ struct SourceAppsDetailView: View {
 		return Array(_moreFromSource.filter { !shown.contains(Self._dedupeKey($0)) }.prefix(15))
 	}
 
-	/// Source screenshots, falling back to the App Store listing's.
+	/// Source screenshots, falling back to the App Store
+	/// listing's — from the metadata lookup already running
+	/// for this page, not a second iTunes lookup (plus its
+	/// own disk-cache decode) via AppStoreHelper.screenshots.
+	/// Same selection: iPhone shots, iPad only when none.
 	private var _displayScreenshotURLs: [URL] {
 		let own = app.currentScreenshotURLs
-		return own.isEmpty ? _appStoreScreenshots : own
+		return own.isEmpty ? (_metadata.screenshotURLs ?? []) : own
 	}
 
 	/// Top banner: the app's original App Store artwork, falling
@@ -245,8 +265,12 @@ struct SourceAppsDetailView: View {
 		let request = ImageRequest(url: url, processors: [.resize(width: 160)])
 		guard let image = try? await ImagePipeline.shared.image(for: request),
 			!Task.isCancelled else { return }
-		let palette = IconPaletteExtractor.palette(from: image)
-		guard !palette.isEmpty else { return }
+		// Pixel sampling + CGContext draw off the main actor;
+		// it ran on main inside the push animation.
+		let palette = await Task.detached(priority: .utility) {
+			IconPaletteExtractor.palette(from: image)
+		}.value
+		guard !palette.isEmpty, !Task.isCancelled else { return }
 		IconPaletteCache.shared[url] = palette
 		withAnimation(.easeInOut(duration: 0.45)) { _iconPalette = palette }
 	}
@@ -317,13 +341,13 @@ extension SourceAppsDetailView {
 		Color.clear.frame(height: 0)
 			.task(id: app.currentUniqueId) {
 			_appStoreBannerURL = nil
-			_appStoreScreenshots = []
 			guard let bundleId = app.id else { return }
-			async let banner = AppStoreHelper.bannerURL(for: bundleId)
-			if app.currentScreenshotURLs.isEmpty {
-				_appStoreScreenshots = await AppStoreHelper.screenshots(for: bundleId)
-			}
-			_appStoreBannerURL = await banner
+			// Banner only: it prefers the iPad screenshot,
+			// which the metadata lookup doesn't distinguish.
+			// Screenshots ride _metadata (see
+			// _displayScreenshotURLs) instead of a second
+			// lookup here.
+			_appStoreBannerURL = await AppStoreHelper.bannerURL(for: bundleId)
 		}
 	}
 
@@ -459,8 +483,15 @@ extension SourceAppsDetailView {
 					)
 					alert.addAction(UIAlertAction(title: .localized("OK"), style: .default))
 
+					// Present from the topmost controller:
+					// root may already be presenting (sheet,
+					// cover), which silently drops the alert.
 					if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-					let viewController = windowScene.windows.first?.rootViewController {
+					var viewController = windowScene.windows.first(where: { $0.isKeyWindow })?.rootViewController
+						?? windowScene.windows.first?.rootViewController {
+						while let presented = viewController.presentedViewController {
+							viewController = presented
+						}
 						viewController.present(alert, animated: true)
 					}
 				}
@@ -640,88 +671,106 @@ extension SourceAppsDetailView {
 		.accessibilityElement(children: .combine)
 	}
 
+	/// App Store "Information" section, row for row in the
+	/// App Store's order and style: label leading, value
+	/// trailing in secondary, hairline between rows, and a
+	/// chevron on the rows that expand (Compatibility,
+	/// Languages, Age Rating). Every value is real — from
+	/// the source entry or the App Store listing lookup —
+	/// and a row whose fact neither carries is omitted,
+	/// never invented. That is why there is no In-App
+	/// Purchases / privacy / accessibility row: neither
+	/// the source JSON nor the iTunes lookup payload
+	/// carries those facts. Source-only facts the App
+	/// Store has no row for (source, version, identifier)
+	/// follow in the same style instead of being dropped.
 	@ViewBuilder
 	private var _informationSection: some View {
 		NBSection(String.localized("Information")) {
-			VStack(spacing: 12) {
-				_informationRowsPrimary
-				_informationRowsSecondary
-				_viewOnAppStoreRow
+			VStack(spacing: 0) {
+				_informationRowsAppStore
+				_informationRowsSupplementary
 			}
 		}
 	}
 
 	@ViewBuilder
-	private var _informationRowsPrimary: some View {
-		if let sourceName = source.name {
-			_infoRow(title: .localized("Source"), value: sourceName)
-		}
-
-		if let developer = _developerName {
+	private var _informationRowsAppStore: some View {
+		if let seller = _sellerName {
+			_infoRow(title: .localized("Seller"), value: seller)
+		} else if let developer = _trimmed(_developerName) {
+			// No listing seller known: the developer the
+			// source/listing names, under its own label —
+			// never relabelled as the seller.
 			_infoRow(title: .localized("Developer"), value: developer)
 		}
 
-		if let seller = _metadata.sellerName, seller != _developerName {
-			_infoRow(title: .localized("Seller"), value: seller)
-		}
-
-		if let size = app.size {
+		if let size = _informationSizeBytes {
 			_infoRow(title: .localized("Size"), value: size.formattedByteCount)
-		} else if let bytes = _metadata.fileSizeBytes {
-			_infoRow(title: .localized("Size"), value: bytes.formattedByteCount)
 		}
 
-		if let category = _categoryName {
-			_infoRow(title: .localized("Category"), value: category.capitalized)
+		if let category = _informationCategory {
+			_infoRow(title: .localized("Category"), value: category)
 		}
+
+		_compatibilityRow
+		_languagesRow
+		_ageRatingRow
 	}
 
 	@ViewBuilder
-	private var _informationRowsSecondary: some View {
-		if let age = _metadata.ageRating {
-			_infoRow(title: .localized("Age Rating"), value: age)
+	private var _informationRowsSupplementary: some View {
+		if let sourceName = _trimmed(source.name) {
+			_infoRow(title: .localized("Source"), value: sourceName)
 		}
 
-		if let version = app.currentVersion {
+		if let seller = _sellerName,
+		   let developer = _trimmed(_developerName),
+		   developer.caseInsensitiveCompare(seller) != .orderedSame {
+			_infoRow(title: .localized("Developer"), value: developer)
+		}
+
+		if let version = _trimmed(_currentVer) {
 			_infoRow(title: .localized("Version"), value: version)
 		}
 
-		if let date = app.currentDate?.date {
+		if let date = app.currentDate?.date ?? _metadata.releaseDate {
 			_infoRow(title: .localized("Updated"), value: DateFormatter.localizedString(from: date, dateStyle: .medium, timeStyle: .none))
 		}
-
-		_infoRow(
-			title: .localized("Minimum iOS"),
-			value: _minimumOSRowValue
-		)
-
-		_compatibilityRow
 
 		if let bundleId = app.id {
 			_infoRow(title: .localized("Identifier"), value: bundleId)
 		}
 	}
 
-	@ViewBuilder
-	private var _viewOnAppStoreRow: some View {
-		if let bundleId = app.id {
-			Button {
-				_openAppStore(bundleId)
-			} label: {
-				HStack {
-					Image(systemName: "bag")
-						.foregroundColor(.accentColor)
-					Text(verbatim: .localized("View on App Store"))
-						.foregroundColor(.primary)
-					Spacer()
-					Image(systemName: "arrow.up.right")
-						.foregroundColor(.secondary)
-						.font(.wasm(.caption))
-				}
-			}
-				.buttonStyle(.plain)
-		}
+	/// Listing seller, trimmed; nil when the listing
+	/// doesn't name one (or the app isn't listed).
+	private var _sellerName: String? { _trimmed(_metadata.sellerName) }
+
+	/// Download size: the source entry's, else this
+	/// version's, else the listing's. A zero size is a
+	/// placeholder, not a fact, so it omits the row.
+	private var _informationSizeBytes: Int64? {
+		let bytes = app.size
+			?? app.currentAppVersion?.size.map { Int64($0) }
+			?? _metadata.fileSizeBytes
+		guard let bytes, bytes > 0 else { return nil }
+		return bytes
 	}
+
+	/// The listing's genre verbatim when listed (the App
+	/// Store's Category), else the source's category.
+	private var _informationCategory: String? {
+		if let genre = _trimmed(_metadata.genre) { return genre }
+		return _trimmed(app.category)?.capitalized
+	}
+
+	private func _trimmed(_ value: String?) -> String? {
+		guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines),
+		      !trimmed.isEmpty else { return nil }
+		return trimmed
+	}
+
 
 	@ViewBuilder
 	private var _moreByDeveloperSection: some View {
@@ -735,9 +784,11 @@ extension SourceAppsDetailView {
 
 	@ViewBuilder
 	private var _moreFromSourceSection: some View {
-		if !_moreFromSourceDeduped.isEmpty {
+		// Evaluate the dedupe once per pass, not twice.
+		let deduped = _moreFromSourceDeduped
+		if !deduped.isEmpty {
 			NBSection(String.localized("More from %@", arguments: source.name ?? String.localized("this source"))) {
-				_relatedRow(_moreFromSourceDeduped.map { RelatedApp(source: source, app: $0) })
+				_relatedRow(deduped.map { RelatedApp(source: source, app: $0) })
 			}
 			Divider()
 		}
@@ -835,37 +886,186 @@ extension SourceAppsDetailView {
 		return _metadata.minimumOSVersion
 	}
 
-	private var _languageNames: [String] {
-		AppMetadataLookup.languageNames(for: _metadata.languages)
+	private var _languageNames: [String] { _cachedLanguageNames }
+
+	/// Device families the listing declares support for,
+	/// derived from its supportedDevices model codes
+	/// ("iPhone12ProMax-…", "iPadAir-…") in
+	/// _cacheDerivedMetadata. Empty when the app isn't
+	/// listed or Apple sent none — then no family claim
+	/// is made at all.
+	private var _supportedDeviceFamilies: [String] { _cachedDeviceFamilies }
+
+	/// One-time derivation when _metadata lands (see the
+	/// _cached* state): everything body used to recompute
+	/// per pass from the listing facts.
+	private func _cacheDerivedMetadata() {
+		_cachedLanguageNames = AppMetadataLookup.languageNames(for: _metadata.languages)
+		let devices = _metadata.supportedDevices ?? []
+		if devices.isEmpty {
+			_cachedDeviceFamilies = []
+		} else {
+			let families: [(prefix: String, name: String)] = [
+				("iPhone", "iPhone"),
+				("iPad", "iPad"),
+				("iPod", "iPod touch"),
+				("AppleWatch", "Apple Watch"),
+				("AppleTV", "Apple TV"),
+				("Mac", "Mac"),
+			]
+			_cachedDeviceFamilies = families.compactMap { family in
+				devices.contains { $0.hasPrefix(family.prefix) } ? family.name : nil
+			}
+		}
+		var seen = Set<String>()
+		_cachedAgeAdvisories = (_metadata.advisories ?? []).compactMap { advisory in
+			guard let trimmed = _trimmed(advisory),
+			      seen.insert(trimmed).inserted else { return nil }
+			return trimmed
+		}
+	}
+
+	/// "Works on this iPhone" only when this device's iOS
+	/// meets the minimum and, where the listing declares
+	/// device families, this family is among them. Too-old
+	/// iOS and other-family listings say so instead.
+	private var _compatibilityValue: String? {
+		guard let minimum = _minimumOSVersion else { return nil }
+		guard Self._version(UIDevice.current.systemVersion, isAtLeast: minimum) else {
+			return String.localized("Requires iOS %@ or later", arguments: minimum)
+		}
+		let families = _supportedDeviceFamilies
+		let isPad = UIDevice.current.userInterfaceIdiom == .pad
+		if !families.isEmpty, !families.contains(isPad ? "iPad" : "iPhone") {
+			return String.localized("Works on %@", arguments: families.joined(separator: ", "))
+		}
+		return String.localized(isPad ? "Works on this iPad" : "Works on this iPhone")
 	}
 
 	@ViewBuilder
 	private var _compatibilityRow: some View {
-		let deviceVersion = UIDevice.current.systemVersion
-		HStack {
-			Text(verbatim: .localized("Compatibility"))
-				.foregroundStyle(.secondary)
-			Spacer()
-			if let minimum = _minimumOSVersion {
-				if Self._version(deviceVersion, isAtLeast: minimum) {
-					Label(String.localized("Works on this device (iOS %@)", arguments: deviceVersion),
-						systemImage: "checkmark.circle.fill")
-						.foregroundStyle(.green)
-				} else {
-					Label(String.localized("Needs iOS %@ — this device is on iOS %@", arguments: minimum, deviceVersion),
-						systemImage: "exclamationmark.triangle.fill")
-						.foregroundStyle(.orange)
-				}
+		if let minimum = _minimumOSVersion, let value = _compatibilityValue {
+			_expandableInfoRow(
+				title: .localized("Compatibility"),
+				value: value,
+				isExpanded: _isCompatibilityExpanded
+			) {
+				_isCompatibilityExpanded.toggle()
+			} detail: {
+				_compatibilityDetail(minimum: minimum)
+			}
+		}
+	}
+
+	/// Expanded Compatibility, App Store-style: each
+	/// declared family with the OS it requires. Only the
+	/// iOS/iPadOS requirement is known — the listing
+	/// carries no watchOS/tvOS/macOS version, so those
+	/// families are named without one rather than guessed.
+	@ViewBuilder
+	private func _compatibilityDetail(minimum: String) -> some View {
+		let families = _supportedDeviceFamilies
+		VStack(alignment: .leading, spacing: 8) {
+			if families.isEmpty {
+				Text(verbatim: String.localized("Requires iOS %@ or later", arguments: minimum))
+					.foregroundStyle(.secondary)
 			} else {
-				Label(String.localized("Unknown — the source doesn't say"),
-					systemImage: "questionmark.circle")
+				ForEach(families, id: \.self) { family in
+					VStack(alignment: .leading, spacing: 2) {
+						Text(verbatim: family)
+							.fontWeight(.semibold)
+						if family == "iPad" {
+							Text(verbatim: String.localized("Requires iPadOS %@ or later", arguments: minimum))
+								.foregroundStyle(.secondary)
+						} else if family == "iPhone" || family == "iPod touch" {
+							Text(verbatim: String.localized("Requires iOS %@ or later", arguments: minimum))
+								.foregroundStyle(.secondary)
+						}
+					}
+				}
+			}
+			if !Self._version(UIDevice.current.systemVersion, isAtLeast: minimum) {
+				Text(verbatim: String.localized("This device is on iOS %@", arguments: UIDevice.current.systemVersion))
 					.foregroundStyle(.secondary)
 			}
 		}
-			.font(.wasm(.subheadline))
-			.lineLimit(2)
-			.frame(maxWidth: .infinity, alignment: .leading)
-		Divider()
+		.font(.wasm(.subheadline))
+	}
+
+	/// The language the collapsed Languages row leads
+	/// with: the user's own when the listing supports it,
+	/// else English, else the first declared — the App
+	/// Store's "English and 23 more" shape.
+	private var _primaryLanguageName: String? {
+		let names = _languageNames
+		guard !names.isEmpty else { return nil }
+		let preferredCodes = [
+			String.appLanguageCode,
+			Locale.current.language.languageCode?.identifier,
+			"en",
+		]
+		for code in preferredCodes {
+			guard let code,
+			      let name = AppMetadataLookup.languageNames(for: [code]).first,
+			      names.contains(name) else { continue }
+			return name
+		}
+		return names.first
+	}
+
+	@ViewBuilder
+	private var _languagesRow: some View {
+		let names = _languageNames
+		if let primary = _primaryLanguageName {
+			if names.count > 1 {
+				_expandableInfoRow(
+					title: .localized("Languages"),
+					value: String.localized("%@ and %d more", arguments: primary, names.count - 1),
+					isExpanded: _isLanguagesExpanded
+				) {
+					_isLanguagesExpanded.toggle()
+				} detail: {
+					Text(verbatim: names.joined(separator: ", "))
+						.font(.wasm(.subheadline))
+						.foregroundStyle(.secondary)
+						.fixedSize(horizontal: false, vertical: true)
+				}
+			} else {
+				_infoRow(title: .localized("Languages"), value: primary)
+			}
+		}
+	}
+
+	/// Content advisories behind the age rating, verbatim
+	/// from the listing, de-duplicated in declared order
+	/// (derived once in _cacheDerivedMetadata).
+	private var _ageAdvisories: [String] { _cachedAgeAdvisories }
+
+	@ViewBuilder
+	private var _ageRatingRow: some View {
+		let advisories = _ageAdvisories
+		if let age = _trimmed(_metadata.ageRating) {
+			if advisories.isEmpty {
+				_infoRow(title: .localized("Age Rating"), value: age)
+			} else {
+				_expandableInfoRow(
+					title: .localized("Age Rating"),
+					value: age,
+					isExpanded: _isAgeRatingExpanded
+				) {
+					_isAgeRatingExpanded.toggle()
+				} detail: {
+					VStack(alignment: .leading, spacing: 4) {
+						ForEach(advisories, id: \.self) { advisory in
+							Text(verbatim: advisory)
+						}
+					}
+					.font(.wasm(.subheadline))
+					.foregroundStyle(.secondary)
+					.fixedSize(horizontal: false, vertical: true)
+				}
+			}
+		}
 	}
 
 	private static func _version(_ version: String, isAtLeast minimum: String) -> Bool {
@@ -928,14 +1128,46 @@ extension SourceAppsDetailView {
 	}
 
 	private func _loadRelatedAndMetadata() async {
+		let ownID = app.currentUniqueId
+		// Join an identical in-flight load (pull-refresh
+		// overlapping the initial .task used to rescan every
+		// catalog and re-ask for metadata in parallel).
+		guard _loadingDetailID != ownID else { return }
+		_loadingDetailID = ownID
+		_loadGeneration += 1
+		let generation = _loadGeneration
+		defer {
+			if generation == _loadGeneration { _loadingDetailID = nil }
+		}
+		// Events are local source data; filter once here
+		// instead of on every body pass.
+		_cachedEvents = app.id.map { id in
+			(source.news ?? []).filter { $0.appID == id }
+		} ?? []
+
+		// Metadata + reviews start now, in parallel with the
+		// catalog scans below — they used to wait behind both
+		// scans, so rating/screenshots/information landed
+		// late on huge catalogs. Reviews ride the same
+		// lookup (coalesced), so the cards land with the
+		// rating, not after it.
+		let bundleID = app.id
+		async let metadataTask: AppMetadataLookup.Metadata? = {
+			guard let bundleID else { return nil }
+			return await AppMetadataLookup.metadata(for: bundleID)
+		}()
+		async let reviewsTask: [AppMetadataLookup.Review] = {
+			guard let bundleID else { return [] }
+			return await AppMetadataLookup.reviews(for: bundleID)
+		}()
+
 	// More from this source: same category first, then newest.
 	// Off main with precomputed keys: sorting a huge catalog
 	// here allocated a currentUniqueId + lowercased category
 	// per comparison on the main thread and froze the push.
-		let ownID = app.currentUniqueId
 		let ownCategory = app.category?.lowercased()
 		let catalog = source.apps
-		_moreFromSource = await Task.detached(priority: .utility) {
+		let moreFromSource = await Task.detached(priority: .utility) {
 			let keyed = catalog.compactMap { candidate -> (app: ASRepository.App, same: Bool, date: Date)? in
 				guard candidate.currentUniqueId != ownID else { return nil }
 				return (candidate,
@@ -952,6 +1184,8 @@ extension SourceAppsDetailView {
 					.map { $0.app }
 			)
 		}.value
+		guard generation == _loadGeneration else { return }
+		_moreFromSource = moreFromSource
 
 	// More by this developer across every loaded source. Scanned once
 	// per app page off the main thread — catalogs can be huge.
@@ -959,7 +1193,7 @@ extension SourceAppsDetailView {
 			let repos = Array(SourcesViewModel.shared.sources.values)
 			let ownSourceID = source.id
 			let ownSourceName = source.name
-			_moreFromDeveloper = await Task.detached(priority: .utility) {
+			let moreFromDeveloper = await Task.detached(priority: .utility) {
 				var seen = Set<String>()
 				var out: [RelatedApp] = []
 				for repo in repos {
@@ -984,36 +1218,98 @@ extension SourceAppsDetailView {
 						.prefix(15)
 				)
 			}.value
+			guard generation == _loadGeneration else { return }
+			_moreFromDeveloper = moreFromDeveloper
 		}
 
-		if let bundleID = app.id {
-			// Reviews ride the same lookup (coalesced), so
-			// the cards land with the rating, not after it.
-			async let reviews = AppMetadataLookup.reviews(for: bundleID)
-			_metadata = await AppMetadataLookup.metadata(for: bundleID)
-			_reviews = await reviews
+		if let metadata = await metadataTask {
+			guard generation == _loadGeneration else { return }
+			_metadata = metadata
+			_cacheDerivedMetadata()
 		}
+		let reviews = await reviewsTask
+		guard generation == _loadGeneration else { return }
+		_reviews = reviews
 	}
 
+	/// One Information row in the App Store's style: label
+	/// leading in primary, value trailing in secondary on
+	/// the same baseline, hairline underneath. Long values
+	/// (seller, identifier) wrap trailing instead of
+	/// truncating; long-press still copies the value.
 	@ViewBuilder
 	private func _infoRow(title: String, value: String) -> some View {
 		HStack(alignment: .firstTextBaseline, spacing: 12) {
-			Text(title)
+			Text(verbatim: title)
 				.lineLimit(2)
 				.minimumScaleFactor(0.8)
 			Spacer(minLength: 12)
-			Text(value)
+			Text(verbatim: value)
 				.foregroundStyle(.secondary)
-				.lineLimit(2)
+				.lineLimit(3)
 				.minimumScaleFactor(0.7)
 				.multilineTextAlignment(.trailing)
 		}
-			.frame(maxWidth: .infinity, alignment: .leading)
-			.contextMenu {
+		.font(.wasm(.subheadline))
+		.padding(.vertical, 11)
+		.frame(maxWidth: .infinity, alignment: .leading)
+		.contextMenu {
 			Button {
 				UIPasteboard.general.string = value
 			} label: {
 				Label(String.localized("Copy"), systemImage: "doc.on.doc")
+			}
+		}
+		Divider()
+	}
+
+	/// An Information row with the App Store's chevron:
+	/// tapping expands the real detail underneath (the
+	/// chevron turns to point down), tapping again
+	/// collapses it. The chevron follows the layout
+	/// direction, so it points left in RTL like the
+	/// App Store's.
+	@ViewBuilder
+	private func _expandableInfoRow<Detail: View>(
+		title: String,
+		value: String,
+		isExpanded: Bool,
+		toggle: @escaping () -> Void,
+		@ViewBuilder detail: () -> Detail
+	) -> some View {
+		VStack(spacing: 0) {
+			Button {
+				withAnimation(.easeInOut(duration: 0.25)) { toggle() }
+			} label: {
+				HStack(alignment: .firstTextBaseline, spacing: 8) {
+					Text(verbatim: title)
+						.foregroundStyle(.primary)
+						.lineLimit(2)
+						.minimumScaleFactor(0.8)
+					Spacer(minLength: 12)
+					Text(verbatim: value)
+						.foregroundStyle(.secondary)
+						.lineLimit(2)
+						.minimumScaleFactor(0.7)
+						.multilineTextAlignment(.trailing)
+					Image(systemName: "chevron.forward")
+						.font(.wasm(.caption).weight(.semibold))
+						.foregroundStyle(.secondary)
+						.rotationEffect(.degrees(isExpanded
+							? (_layoutDirection == .rightToLeft ? -90 : 90)
+							: 0))
+				}
+				.font(.wasm(.subheadline))
+				.padding(.vertical, 11)
+				.contentShape(Rectangle())
+			}
+			.buttonStyle(.plain)
+			.accessibilityLabel(Text(verbatim: "\(title), \(value)"))
+
+			if isExpanded {
+				detail()
+					.frame(maxWidth: .infinity, alignment: .leading)
+					.padding(.bottom, 11)
 			}
 		}
 		Divider()
@@ -1109,11 +1405,11 @@ extension SourceAppsDetailView {
 	}
 
 	/// Source news pinned to this app = App Store "Events".
-	/// Real source data only; empty when the source has none.
-	private var _events: [ASRepository.News] {
-		guard let id = app.id else { return [] }
-		return (source.news ?? []).filter { $0.appID == id }
-	}
+	/// Real source data only; empty when the source has
+	/// none. Filtered once per load into _cachedEvents —
+	/// body used to rescan the source's whole news list
+	/// on every pass.
+	private var _events: [ASRepository.News] { _cachedEvents }
 
 	@ViewBuilder
 	private func _eventCard(_ event: ASRepository.News) -> some View {
@@ -1357,14 +1653,27 @@ extension ASRepository.App {
 // MARK: - Icon palette (app detail ambience)
 
 /// Tiny per-URL cache so revisiting an app page paints its
-/// icon colours on the first frame.
+/// icon colours on the first frame. FIFO-capped: it used
+/// to grow by one entry per app page visited, forever.
 @MainActor
 private final class IconPaletteCache {
 	static let shared = IconPaletteCache()
 	private var _store: [URL: [Color]] = [:]
+	private var _order: [URL] = []
 	subscript(url: URL) -> [Color]? {
 		get { _store[url] }
-		set { _store[url] = newValue }
+		set {
+			if let newValue {
+				if _store[url] == nil { _order.append(url) }
+				_store[url] = newValue
+				while _order.count > 128 {
+					_store.removeValue(forKey: _order.removeFirst())
+				}
+			} else {
+				_store.removeValue(forKey: url)
+				_order.removeAll { $0 == url }
+			}
+		}
 	}
 }
 
@@ -1424,7 +1733,8 @@ private enum IconPaletteExtractor {
 		}
 
 		// Dominant: most pixels, full stop.
-		let dominant = all.max { $0.count < $1.count }!.color
+		guard let dominant = all.max(by: { $0.count < $1.count })?.color
+		else { return [] }
 		// Accent: vibrant first (saturation squared), area
 		// as a gentle tiebreak, must differ from dominant.
 		let accent = all
