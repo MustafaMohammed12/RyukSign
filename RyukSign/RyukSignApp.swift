@@ -221,7 +221,7 @@ struct RyukSignApp: App {
                     DispatchQueue.main.async {
                         UIAlertController.showAlertWithOk(
                             title: .localized("Library Unavailable"),
-                            message: .localized("Your apps and certificates are safe, but the library couldn't be opened. Free up storage and restart WasmSign.\n\n%@", arguments: error.localizedDescription)
+                            message: .localized("Your apps and certificates are safe, but the library couldn't be opened. Free up storage and restart Wasmio.\n\n%@", arguments: error.localizedDescription)
                         )
                     }
                 }
@@ -456,9 +456,9 @@ struct RyukSignApp: App {
 					]
 				)
 			}
-		} else if (url.scheme == "wasmsign" || url.scheme == "ryuksign"), url.host == "import-shared" {
+		} else if (url.scheme == "wasmio" || url.scheme == "wasmsign" || url.scheme == "ryuksign"), url.host == "import-shared" {
 			SharedImportInbox.drain()
-		} else if let route = (url.scheme == "wasmsign" || url.scheme == "ryuksign") ? url.host.flatMap(AppRoute.init(rawValue:)) : nil {
+		} else if let route = (url.scheme == "wasmio" || url.scheme == "wasmsign" || url.scheme == "ryuksign") ? url.host.flatMap(AppRoute.init(rawValue:)) : nil {
 			route.open()
 		} else {
 			let ext = url.pathExtension.lowercased()
