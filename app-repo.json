@@ -10,8 +10,8 @@
    "developerName": "MustafaMohammed12",
    "downloadURL": "https://github.com/MustafaMohammed12/WasmSign/releases/download/v6.40/Wasmio.ipa",
    "iconURL": "https://raw.githubusercontent.com/MustafaMohammed12/WasmSign/main/repo-icon.png",
-   "localizedDescription": "WasmSign signs and installs apps entirely on-device with your own certificate, browses GitHub and AltStore sources, manages tweaks (.dylib/.deb), and updates itself from GitHub releases.",
-   "name": "WasmSign",
+   "localizedDescription": "Wasmio signs and installs apps entirely on-device with your own certificate, browses GitHub and AltStore sources, manages tweaks (.dylib/.deb), and updates itself from GitHub releases.",
+   "name": "Wasmio",
    "screenshotURLs": [],
    "screenshots": [],
    "size": 102928233,
@@ -20,70 +20,45 @@
    "version": "6.40",
    "versionDate": "2027-01-02T13:21:00Z",
    "versionDescription": "See the GitHub release notes.",
-   "versions": [{"date": "2027-01-02T13:21:00Z", "downloadURL": "https://github.com/MustafaMohammed12/WasmSign/releases/download/v6.40/Wasmio.ipa", "localizedDescription": "See the GitHub release notes.", "minOSVersion": "16.0", "size": 102928233, "version": "6.40"}, {"date": "2027-01-02T10:36:00Z", "downloadURL": "https://github.com/MustafaMohammed12/WasmSign/releases/download/v6.40/Wasmio.ipa", "localizedDescription": "See the GitHub release notes.", "minOSVersion": "16.0", "size": 102848875, "version": "6.39"},{"date": "2027-01-02T03:51:00Z", "downloadURL": "https://github.com/MustafaMohammed12/WasmSign/releases/download/v6.37/WasmSign.ipa", "localizedDescription": "See the GitHub release notes.", "minOSVersion": "16.0", "size": 102807352, "version": "6.37"}, {"date": "2027-01-02T02:18:00Z", "downloadURL": "https://github.com/MustafaMohammed12/WasmSign/releases/download/v6.36/WasmSign.ipa", "localizedDescription": "See the GitHub release notes.", "minOSVersion": "16.0", "size": 102793089, "version": "6.36"},
-{"date": "2027-01-02T10:36:00Z", "downloadURL": "https://github.com/MustafaMohammed12/WasmSign/releases/download/v6.39/Wasmio.ipa", "localizedDescription": "See the GitHub release notes.", "minOSVersion": "16.0", "size": 102848875, "version": "6.39"}, {"date": "2027-01-02T08:45:00Z", "downloadURL": "https://github.com/MustafaMohammed12/WasmSign/releases/download/v6.38/Wasmio.ipa", "localizedDescription": "See the GitHub release notes.", "minOSVersion": "16.0", "size": 102810609, "version": "6.38"}, {"date": "2027-01-01T23:49:00Z", "downloadURL": "https://github.com/MustafaMohammed12/WasmSign/releases/download/v6.35/Wasmio.ipa", "localizedDescription": "See the GitHub release notes.", "minOSVersion": "16.0", "size": 102737659, "version": "6.35"}, {"date": "2027-01-01T23:49:00Z", "downloadURL": "https://github.com/MustafaMohammed12/WasmSign/releases/download/v6.35/Wasmio.ipa", "localizedDescription": "See the GitHub release notes.", "minOSVersion": "16.0", "size": 102737659, "version": "6.35"}, {"date": "2027-01-01T23:49:00Z", "downloadURL": "https://github.com/MustafaMohammed12/WasmSign/releases/download/v6.35/Wasmio.ipa", "localizedDescription": "See the GitHub release notes.", "minOSVersion": "16.0", "size": 102737659, "version": "6.35"}, {"date": "2027-01-01T23:49:00Z", "downloadURL": "https://github.com/MustafaMohammed12/WasmSign/releases/download/v6.35/WasmSign.ipa", "localizedDescription": "See the GitHub release notes.", "minOSVersion": "16.0", "size": 102668338, "version": "6.35"}, {"date": "2027-01-01T22:53:00Z", "downloadURL": "https://github.com/MustafaMohammed12/WasmSign/releases/download/v6.34/WasmSign.ipa", "localizedDescription": "See the GitHub release notes.", "minOSVersion": "16.0", "size": 102669725, "version": "6.34"}, {"date": "2027-01-01T18:56:00Z", "downloadURL": "https://github.com/MustafaMohammed12/WasmSign/releases/download/v6.33/WasmSign.ipa", "localizedDescription": "See the GitHub release notes.", "minOSVersion": "16.0", "size": 102657097, "version": "6.33"}, {"date": "2027-01-01T17:33:00Z", "downloadURL": "https://github.com/MustafaMohammed12/WasmSign/releases/download/v6.32/WasmSign.ipa", "localizedDescription": "See the GitHub release notes.", "minOSVersion": "16.0", "size": 102648728, "version": "6.32"},     {      "date": "2027-01-01T16:44:00Z",      "downloadURL": "https://github.com/MustafaMohammed12/WasmSign/releases/download/v6.31/WasmSign.ipa",      "localizedDescription": "See the GitHub release notes.",      "minOSVersion": "16.0",      "size": 102647728,      "version": "6.31"     },
+   "versions": [
     {
-     "date": "2027-01-01T15:26:00Z",
-     "downloadURL": "https://github.com/MustafaMohammed12/WasmSign/releases/download/v6.30/WasmSign.ipa",
+     "date": "2027-01-02T13:21:00Z",
+     "downloadURL": "https://github.com/MustafaMohammed12/WasmSign/releases/download/v6.40/Wasmio.ipa",
      "localizedDescription": "See the GitHub release notes.",
      "minOSVersion": "16.0",
-     "size": 102644714,
-     "version": "6.30"
+     "size": 102928233,
+     "version": "6.40"
     },
     {
-     "date": "2027-01-01T10:27:00Z",
-     "downloadURL": "https://github.com/MustafaMohammed12/WasmSign/releases/download/v6.29/WasmSign-v6.29.ipa",
+     "date": "2027-01-02T10:36:00Z",
+     "downloadURL": "https://github.com/MustafaMohammed12/WasmSign/releases/download/v6.39/Wasmio.ipa",
      "localizedDescription": "See the GitHub release notes.",
      "minOSVersion": "16.0",
-     "size": 102538833,
-     "version": "6.29"
+     "size": 102848875,
+     "version": "6.39"
     },
     {
-     "date": "2027-01-01T04:46:00Z",
-     "downloadURL": "https://github.com/MustafaMohammed12/WasmSign/releases/download/v6.28/WasmSign.ipa",
+     "date": "2027-01-02T08:45:00Z",
+     "downloadURL": "https://github.com/MustafaMohammed12/WasmSign/releases/download/v6.38/Wasmio.ipa",
      "localizedDescription": "See the GitHub release notes.",
      "minOSVersion": "16.0",
-     "size": 102471122,
-     "version": "6.28"
-    },
-    {
-     "date": "2027-01-01T03:26:00Z",
-     "downloadURL": "https://github.com/MustafaMohammed12/WasmSign/releases/download/v6.27/WasmSign.ipa",
-     "localizedDescription": "See the GitHub release notes.",
-     "minOSVersion": "16.0",
-     "size": 102471864,
-     "version": "6.27"
-    },
-    {
-     "date": "2027-01-01T01:37:00Z",
-     "downloadURL": "https://github.com/MustafaMohammed12/WasmSign/releases/download/v6.26/WasmSign.ipa",
-     "localizedDescription": "See the GitHub release notes.",
-     "minOSVersion": "16.0",
-     "size": 119296615,
-     "version": "6.26"
-    },
-    {
-     "date": "2026-12-31T20:02:00Z",
-     "downloadURL": "https://github.com/MustafaMohammed12/WasmSign/releases/download/v6.25/WasmSign.ipa",
-     "localizedDescription": "See the GitHub release notes.",
-     "minOSVersion": "16.0",
-     "size": 118138336,
-     "version": "6.25"
+     "size": 102810609,
+     "version": "6.38"
     }
    ]
   }
  ],
- "description": "WasmSign is an on-device iOS app signer and installer with Liquid Glass design, GitHub and AltStore sources, a tweak store, and self-updates. New versions are added here as they are released; the newest version is always first.",
+ "description": "Wasmio is an on-device iOS app signer and installer with Liquid Glass design, GitHub and AltStore sources, a tweak store, and self-updates. New versions are added here as they are released; the newest version is always first.",
  "featuredApps": [
   "io.wasmsign.ios"
  ],
  "headerURL": "https://raw.githubusercontent.com/MustafaMohammed12/WasmSign/main/repo-icon.png",
  "iconURL": "https://raw.githubusercontent.com/MustafaMohammed12/WasmSign/main/repo-icon.png",
  "identifier": "com.mustafamohammed12.wasmsign.source",
- "name": "WasmSign",
+ "name": "Wasmio",
  "news": [],
  "sourceURL": "https://raw.githubusercontent.com/MustafaMohammed12/WasmSign/main/app-repo.json",
- "subtitle": "Official WasmSign releases",
+ "subtitle": "Official Wasmio releases",
  "tintColor": "35B5A6",
  "website": "https://github.com/MustafaMohammed12/WasmSign"
 }
