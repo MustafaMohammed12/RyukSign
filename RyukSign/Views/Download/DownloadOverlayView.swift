@@ -41,30 +41,21 @@ struct DownloadMenu: View {
 		return _isLandscape ? 24 : 52
 	}
 
-	/// Readability floor under the card glass. The shared
-	/// surface frost is only ~13% at the default clarity
-	/// (flat fill, no blur), so over a text-heavy page
-	/// the rows behind read straight through the card
-	/// and collided with its own title and rows. This
-	/// card is modal, so it keeps a floor: the slider
-	/// still moves it (frostier towards Frosted), but
-	/// even at Clear the page behind stays a faint
-	/// shape, never readable text. Plain fill, no blur
-	/// pass, so scrolling the list stays free.
-	private var _readabilityFloor: Double {
-		// Strong frost (reported unreadable 2026-12-31:
-		// page text showed straight through at the old
-		// 0.42 base / 0.80 cap, and 0.88 still let the
-		// saturated Home field tint the card and wash
-		// out the secondary row text). Floor is now
-		// 0.94 even at Clear, up to 0.99 towards
-		// Frosted: this is a modal card, so the page
-		// behind is at most a faint colour wash and
-		// never readable text, in light or dark. The
-		// glass rim + top sheen (under the text, see
-		// body) keep the glass look; plain fill, no
-		// blur pass, so scrolling stays free.
-		min(1.0, 0.985 + GlassTransparency.surfaceFrost(_clarity) * 0.30)
+	/// Mostly-opaque backing under Apple's clear glass
+	/// (owner order 2027-01-02: real Apple clear glass,
+	/// not too transparent, every word fully clear).
+	/// Same recipe as the update card and the backup
+	/// capsule — regularMaterial blur plus this
+	/// system-background fill — so the clear glass reads
+	/// as glass at the rim while the page behind never
+	/// competes with the card's text. The clarity
+	/// slider still moves it a little (frostier towards
+	/// Frosted), but the floor is 0.90 even at Clear:
+	/// this is a modal card, so the page behind stays
+	/// a faint colour wash, never readable text, in
+	/// light or dark.
+	private var _backingOpacity: Double {
+		min(0.97, 0.90 + GlassTransparency.surfaceFrost(_clarity) * 0.20)
 	}
 
 	private var _summary: DownloadProgressSummary { _model.summary }
@@ -106,23 +97,26 @@ struct DownloadMenu: View {
 		.background {
 			ZStack {
 				RoundedRectangle(cornerRadius: 32, style: .continuous)
-					.fill(Color(.systemBackground).opacity(_readabilityFloor))
-				// A whisper of light across the top of
-				// the glass — static gradient, no live
-				// blur of our own, so scrolling stays
-				// free. In the background, UNDER the
-				// text: as an overlay it sat on top of
-				// the title and first rows and washed
-				// them out, worst in light mode.
-				LinearGradient(
-					colors: [.white.opacity(0.05), .white.opacity(0.01), .clear],
-					startPoint: .top, endPoint: .center
-				)
-				.clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
+					.fill(.regularMaterial)
+				RoundedRectangle(cornerRadius: 32, style: .continuous)
+					.fill(Color(.systemBackground).opacity(_backingOpacity))
 			}
 		}
 		.clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
-		.wasmGlassSurface(corner: 32)
+		// Apple's own clear Liquid Glass for the card
+		// shell, over the mostly-opaque backing above:
+		// the rim/refraction reads as real clear glass,
+		// never so transparent that the page behind
+		// washes out the text. One glass pass for the
+		// whole card, non-interactive (it contains
+		// buttons and a scrolling list), so scrolling
+		// stays free. Before iOS 26 the material
+		// backing alone is the surface.
+		.modifier(_AppleClearGlassCard())
+		.overlay(
+			RoundedRectangle(cornerRadius: 32, style: .continuous)
+				.strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.8)
+		)
 		.overlay(alignment: .top) {
 			Capsule().fill(Color.primary.opacity(0.22)).frame(width: 38, height: 5).padding(.top, 8)
 		}
@@ -152,7 +146,7 @@ struct DownloadMenu: View {
 						}
 						Text(_status)
 							.font(.wasm(.subheadline).weight(.medium))
-							.foregroundStyle(Color.primary.opacity(0.85))
+							.foregroundStyle(Color.primary)
 							.monospacedDigit()
 					}
 					.lineLimit(1)
@@ -214,7 +208,7 @@ struct DownloadMenu: View {
 			if !_manager.recent.isEmpty {
 				Text(verbatim: .localized("Recent"))
 					.font(.wasm(.subheadline).weight(.semibold))
-					.foregroundStyle(Color.primary.opacity(0.85))
+					.foregroundStyle(Color.primary)
 					.frame(maxWidth: .infinity, alignment: .leading)
 					.modifier(MenuRow(height: _sectionHeight))
 				ForEach(_manager.recent) { record in
@@ -247,6 +241,25 @@ private struct MenuRow: ViewModifier {
 			.listRowBackground(Color.clear)
 			.listRowSeparator(.visible, edges: .bottom)
 			.listRowSeparatorTint(Color.primary.opacity(0.08))
+	}
+}
+
+/// Real Apple clear Liquid Glass (`.clear`, not
+/// interactive) for the downloads card shell on iOS 26.
+/// The mostly-opaque material backing in `DownloadMenu`
+/// sits under it, so the card is clear glass without
+/// being too transparent and its text stays fully
+/// clear over any page.
+private struct _AppleClearGlassCard: ViewModifier {
+	func body(content: Content) -> some View {
+		#if compiler(>=6.2)
+		if #available(iOS 26.0, *) {
+			content.glassEffect(.clear,
+			                    in: .rect(cornerRadius: 32))
+		} else { content }
+		#else
+		content
+		#endif
 	}
 }
 

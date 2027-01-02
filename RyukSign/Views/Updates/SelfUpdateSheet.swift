@@ -298,10 +298,37 @@ private enum _NotesParser {
 
 // MARK: - Floating glass presentation
 
-/// The card floats over the app: transparent all around, tap
-/// outside or swipe the card down to dismiss. Presentation
-/// and dismissal are a single spring on transform + opacity;
-/// Reduce Motion crossfades. Nothing here animates layout.
+/// Apple's own Liquid Glass for the card shell (owner order
+/// 2027-01-02, update AND post-update cards): real
+/// `.glassEffect(.regular)` on iOS 26 over a mostly-opaque
+/// backing — regularMaterial plus a 90% system-background
+/// fill, the same recipe as the backup capsule — so the
+/// glass reads as glass at the edges but never so
+/// transparent that the page behind competes with the
+/// card's text. Before iOS 26 the backing alone is the
+/// surface. One glass pass for the whole card, never per
+/// row/button, so paging and dragging stay free.
+private struct _AppleGlassCard: ViewModifier {
+	func body(content: Content) -> some View {
+		#if compiler(>=6.2)
+		if #available(iOS 26.0, *) {
+			content.glassEffect(.regular,
+			                    in: .rect(cornerRadius: 36))
+		} else { content }
+		#else
+		content
+		#endif
+	}
+}
+
+/// The card floats in the centre of the screen over the
+/// app: tap outside to dismiss, or drag it by its top
+/// (grabber/header) — it follows the finger with elastic
+/// rubber-band resistance past its on-screen bounds and
+/// springs back/settle on release; a long downward drag
+/// or flick dismisses. Presentation and dismissal are a
+/// single spring on transform + opacity; Reduce Motion
+/// crossfades. Nothing here animates layout.
 private struct _FloatingGlassCard<Content: View>: View {
 	var fixedHeight: Bool = true
 	let onDismiss: () -> Void
@@ -309,34 +336,20 @@ private struct _FloatingGlassCard<Content: View>: View {
 
 	@State private var _appeared = false
 	@State private var _leaving = false
-	@State private var _dragY: CGFloat = 0
-	/// Direction lock for the card-wide swipe-down, decided
-	/// once per touch from its first movement: vertical
-	/// drags move the card (anchored where the lock engaged,
-	/// so there is no jump), horizontal ones are ignored
-	/// for the rest of that touch.
-	private enum _DragLock {
-		case undecided
-		case vertical(origin: CGFloat, start: CGPoint)
-		case rejected(start: CGPoint)
-	}
-	@State private var _dragLock: _DragLock = .undecided
+	/// Free-drag offset from the centred seat. The card is
+	/// nearly screen-sized, so on-screen travel is small;
+	/// past the bounds the finger still moves it at reduced
+	/// rate (rubber band) and release springs it back to
+	/// the clamped seat — elastic, never stuck off-screen
+	/// and never covering its own buttons.
+	@State private var _dragOffset: CGSize = .zero
+	@State private var _dragStart: CGSize? = nil
+	@State private var _cardSize: CGSize = .zero
 	@State private var _containerHeight: CGFloat = 800
 	@Environment(\.accessibilityReduceMotion) private var _reduceMotion
-	@Environment(\.colorScheme) private var _scheme
 
-	/// Readability floor under the card glass, same pattern
-	/// as the Downloads card but stronger: this card is
-	/// text-heavy and floats over the saturated hero, so
-	/// even at Clear the page behind stays a faint shape,
-	/// never readable text colliding with the rows. The
-	/// slider still moves it towards Frosted. Plain fill,
-	/// no blur pass, so paging stays free.
-	/// Solid seamless surface: pure black in dark mode
-	/// (white in light), edges exactly the same colour,
-	/// no glass rim and no page bleeding through.
-	private var _surface: Color {
-		_scheme == .dark ? .black : .white
+	private var _shape: RoundedRectangle {
+		RoundedRectangle(cornerRadius: 36, style: .continuous)
 	}
 
 	var body: some View {
@@ -367,33 +380,42 @@ private struct _FloatingGlassCard<Content: View>: View {
 					: nil)
 				.frame(maxHeight: min(620, geometry.size.height
 					- (geometry.size.width > geometry.size.height ? 24 : 96)))
+				// Mostly-opaque backing under Apple's glass:
+				// material blur plus a 90% system fill, so
+				// every word stays clear over any page while
+				// the rim/refraction still reads as glass.
 				.background {
-					RoundedRectangle(cornerRadius: 36, style: .continuous)
-						.fill(_surface)
+					ZStack {
+						_shape.fill(.regularMaterial)
+						_shape.fill(Color(.systemBackground).opacity(0.90))
+					}
 				}
-				.clipShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
-				.overlay(
-					RoundedRectangle(cornerRadius: 36, style: .continuous)
-						.strokeBorder(_surface, lineWidth: 1)
-				)
-				// Swipe down anywhere on the card, not just
-				// the 28pt grabber strip — a swipe starting
-				// on the header or footer used to do nothing
-				// while the list rubber-banded, which read
-				// as the card sticking. Plain .gesture, never
-				// simultaneous/high-priority: touches that
-				// start in the feature list or the pager are
-				// won by their own scroll/pan gestures, so
-				// scrolling and paging keep their exact
-				// arbitration; buttons still tap, and a drag
-				// that moves cancels the press instead of
-				// firing it on release.
-				.contentShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
-				.gesture(_swipeDown)
+				.clipShape(_shape)
+				.modifier(_AppleGlassCard())
+				.overlay(_shape.strokeBorder(
+					Color.primary.opacity(0.14), lineWidth: 0.8))
+				.contentShape(_shape)
+				.onGeometryChange(for: CGSize.self) { $0.size }
+					action: { _cardSize = $0 }
+				// Drag zone: the grabber + header strip at
+				// the card's top. A card-wide drag would
+				// fight the feature list's scroll and the
+				// pager's swipe; the top strip carries no
+				// buttons, so dragging there moves the
+				// whole card while list, pager and footer
+				// keep their exact gestures.
+				.overlay(alignment: .top) {
+					Color.clear
+						.frame(height: 96)
+						.contentShape(Rectangle())
+						.gesture(_dragGesture(container: geometry.size))
+						.accessibilityHidden(true)
+				}
 				.compositingGroup()
 				.shadow(color: .black.opacity(0.18), radius: 12, y: 6)
 				.scaleEffect(_scale)
-				.offset(y: _offsetY)
+				.rotationEffect(.degrees(_tilt))
+				.offset(_offset)
 				.opacity(_cardOpacity)
 			}
 			.frame(width: geometry.size.width, height: geometry.size.height)
@@ -412,8 +434,21 @@ private struct _FloatingGlassCard<Content: View>: View {
 		}
 	}
 
+	/// Downward travel only counts towards fading while
+	/// the finger is actually pulling the card away (or it
+	/// is leaving) — a card settled a few points low keeps
+	/// its full backdrop and opacity.
 	private var _dragProgress: CGFloat {
-		min(max(_dragY, 0) / 320, 1)
+		guard _leaving || _dragStart != nil else { return 0 }
+		return min(max(_dragOffset.height, 0) / 320, 1)
+	}
+
+	/// A whisper of tilt while dragging sideways, back to
+	/// level on release — part of the elastic feel, capped
+	/// so text never reads crooked.
+	private var _tilt: Double {
+		guard _dragStart != nil, !_reduceMotion else { return 0 }
+		return Double(min(max(_dragOffset.width / 220, -1.2), 1.2))
 	}
 
 	private var _backdropOpacity: CGFloat {
@@ -431,25 +466,26 @@ private struct _FloatingGlassCard<Content: View>: View {
 	}
 
 	private var _scale: CGFloat {
-		// Entrance only. Scaling with the drag re-rastered
-		// the compositing group (and its shadow) on every
-		// frame; the swipe itself is offset + opacity only,
-		// which the compositor moves for free.
 		if _reduceMotion { return 1 }
-		return _appeared ? 1 : 0.94
+		// Entrance, plus a barely-there lift while the
+		// finger holds the card; both are transform-only.
+		let entrance: CGFloat = _appeared ? 1 : 0.94
+		return entrance * (_dragStart == nil ? 1 : 1.012)
 	}
 
-	private var _offsetY: CGFloat {
-		if !_appeared { return _reduceMotion ? 0 : 30 }
+	private var _offset: CGSize {
+		if !_appeared {
+			return CGSize(width: 0, height: _reduceMotion ? 0 : 30)
+		}
 		// Leaving continues from wherever the finger left
-		// the card: _dragY is animated to the exit point,
-		// never reset, so there is no jump on release.
-		return _reduceMotion && _leaving ? 0 : _dragY
+		// the card: _dragOffset is animated to the exit
+		// point, never reset, so no jump on release.
+		return _reduceMotion && _leaving ? .zero : _dragOffset
 	}
 
 	private var _grabber: some View {
-		// Visual only now: the swipe-down gesture covers
-		// the whole card (see _swipeDown).
+		// The drag affordance; the gesture itself lives
+		// on the top strip overlay (see _dragGesture).
 		Capsule()
 			.fill(Color.secondary.opacity(0.45))
 			.frame(width: 40, height: 5)
@@ -458,88 +494,80 @@ private struct _FloatingGlassCard<Content: View>: View {
 			.accessibilityHidden(true)
 	}
 
-	/// Inverse of the swipe resistance curve below, so a
-	/// drag can resume from any current card offset.
-	private static func _dragCurveInverse(_ dragY: CGFloat) -> CGFloat {
-		if dragY < 0 { return dragY / 0.22 }
-		if dragY <= 240 { return dragY }
-		return 240 + (dragY - 240) / 0.55
+	/// On-screen bounds for the centred seat: the whole
+	/// card (minus an 8pt margin) stays reachable.
+	private func _clamped(_ offset: CGSize,
+	                      container: CGSize) -> CGSize {
+		let card = _cardSize.width > 0 ? _cardSize : container
+		let maxX = max(0, (container.width - card.width) / 2 - 8)
+		let maxY = max(0, (container.height - card.height) / 2 - 8)
+		return CGSize(
+			width: min(max(offset.width, -maxX), maxX),
+			height: min(max(offset.height, -maxY), maxY))
 	}
 
-	private var _swipeDown: some Gesture {
+	/// Rubber band: inside the bounds the card tracks the
+	/// finger 1:1; past them it still follows at a reduced
+	/// rate, so the pull feels elastic instead of hitting
+	/// a wall, and release springs it back.
+	private func _rubberBanded(_ raw: CGSize,
+	                           container: CGSize) -> CGSize {
+		let clamped = _clamped(raw, container: container)
+		return CGSize(
+			width: clamped.width + (raw.width - clamped.width) * 0.32,
+			height: clamped.height + (raw.height - clamped.height) * 0.32)
+	}
+
+	private func _dragGesture(container: CGSize) -> some Gesture {
 		// Global coordinates: the card moves with the
 		// finger, so local translation would feed back
-		// into itself and judder. minimumDistance keeps
-		// stationary taps on the card's buttons exact.
-		DragGesture(minimumDistance: 6, coordinateSpace: .global)
+		// into itself and judder.
+		DragGesture(minimumDistance: 4, coordinateSpace: .global)
 			.onChanged { value in
 				guard !_leaving else { return }
-				let origin: CGFloat
-				switch _dragLock {
-				case .rejected(let start) where start == value.startLocation:
-					return
-				case .vertical(let locked, let start)
-					where start == value.startLocation:
-					origin = locked
-				default:
-					// First movement decides the touch:
-					// vertical-dominant drags take the
-					// card, horizontal ones never do. A
-					// lock left by a cancelled touch (new
-					// start location) decides afresh.
-					guard abs(value.translation.height)
-						>= abs(value.translation.width) else {
-						_dragLock = .rejected(start: value.startLocation)
-						return
-					}
-					// Origin through the resistance curve's
-					// inverse: the card starts from rest
-					// under the finger (no jump by the
-					// threshold), and re-grabbing
-					// mid-spring-back continues from
-					// wherever the card currently sits.
-					origin = value.translation.height
-						- Self._dragCurveInverse(_dragY)
-					_dragLock = .vertical(origin: origin,
-					                      start: value.startLocation)
-				}
-				let y = value.translation.height - origin
-				// 1:1 downwards with gentle resistance
-				// deep into the drag; rubber-band up.
-				let target = y >= 0
-					? (y <= 240 ? y : 240 + (y - 240) * 0.55)
-					: y * 0.22
-				guard abs(target - _dragY) > 0.01 else { return }
+				if _dragStart == nil { _dragStart = _dragOffset }
+				let base = _dragStart ?? .zero
+				let raw = CGSize(
+					width: base.width + value.translation.width,
+					height: base.height + value.translation.height)
 				// No implicit animation may trail the
-				// finger: grabbing mid-entrance snaps the
-				// entrance done, then _dragY tracks 1:1.
+				// finger: grabbing mid-entrance/spring
+				// snaps that done, then the card tracks
+				// the finger exactly.
 				var transaction = Transaction()
 				transaction.animation = nil
 				withTransaction(transaction) {
 					_appeared = true
-					_dragY = target
+					_dragOffset = _rubberBanded(raw, container: container)
 				}
 			}
 			.onEnded { value in
-				let wasVertical: Bool
-				if case .vertical = _dragLock { wasVertical = true }
-				else { wasVertical = false }
-				_dragLock = .undecided
-				guard wasVertical, !_leaving else { return }
-				// Projected travel past release is the
-				// flick velocity signal: a short fast
-				// swipe closes, a slow short drag
-				// springs back with its own momentum.
-				let projected = value.predictedEndTranslation.height
+				let base = _dragStart ?? .zero
+				_dragStart = nil
+				guard !_leaving else { return }
+				let raw = CGSize(
+					width: base.width + value.translation.width,
+					height: base.height + value.translation.height)
+				// A long pull down, or a shorter fast
+				// flick down, dismisses; anything else
+				// springs elastically to its seat.
+				let flick = value.predictedEndTranslation.height
 					- value.translation.height
-				let velocity = projected * 4
-				if _dragY > 90 || (_dragY > 24 && projected > 70) {
-					_dismiss(velocity: velocity)
-				} else if _dragY != 0 {
+				if raw.height > 190 || (raw.height > 90 && flick > 140) {
+					_dismiss(velocity: flick * 4)
+					return
+				}
+				var target = _clamped(raw, container: container)
+				// Near the centre it snaps home exactly.
+				if hypot(target.width, target.height) < 18 {
+					target = .zero
+				}
+				if _reduceMotion {
+					_dragOffset = target
+				} else {
 					withAnimation(.interpolatingSpring(
-						stiffness: 300, damping: 30,
-						initialVelocity: Double(velocity / -_dragY))) {
-						_dragY = 0
+						stiffness: 190, damping: 17)) {
+						_dragOffset = target
 					}
 				}
 			}
@@ -557,18 +585,20 @@ private struct _FloatingGlassCard<Content: View>: View {
 			then?()
 		}
 		if _reduceMotion {
-			withAnimation(.easeOut(duration: 0.18)) { _dragY = 0 }
+			withAnimation(.easeOut(duration: 0.18)) { _dragOffset = .zero }
 			DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { finish() }
 		} else {
 			// Exit downwards from the current position,
 			// carrying the finger's velocity into the
 			// spring; backdrop and card fade with travel.
-			let exitY = max(_containerHeight * 0.72, _dragY + 320)
-			let remaining = max(exitY - _dragY, 1)
+			let exitY = max(_containerHeight * 0.72,
+			                _dragOffset.height + 320)
+			let remaining = max(exitY - _dragOffset.height, 1)
 			withAnimation(.interpolatingSpring(
 				stiffness: 210, damping: 28,
 				initialVelocity: Double(max(velocity, 0) / remaining))) {
-				_dragY = exitY
+				_dragOffset = CGSize(width: _dragOffset.width,
+				                     height: exitY)
 			}
 			let travel = velocity > 900 ? 0.26 : 0.36
 			DispatchQueue.main.asyncAfter(deadline: .now() + travel) { finish() }
@@ -589,6 +619,7 @@ private struct _WhatsNewPager: View, Equatable {
 			&& lhs.subtitle == rhs.subtitle
 			&& lhs.notes == rhs.notes
 			&& lhs.landscape == rhs.landscape
+			&& lhs.showIcon == rhs.showIcon
 	}
 
 	let version: String
@@ -597,18 +628,24 @@ private struct _WhatsNewPager: View, Equatable {
 	/// Explicit (not environment) so rotation changes the
 	/// pager's equality and its layout actually rebuilds.
 	let landscape: Bool
+	/// The update card carries the Freeside-style header
+	/// (icon + title + version) above the pager, so the
+	/// pager's own icon would duplicate it there. The
+	/// post-update card keeps it.
+	var showIcon: Bool = true
 	let onTryIt: (_Feature) -> Void
 	/// Parsed once when the card is built — paging and
 	/// re-renders never re-parse the notes.
 	private let _pages: [_Page]
 
 	init(version: String, subtitle: String, notes: String,
-	     landscape: Bool = false,
+	     landscape: Bool = false, showIcon: Bool = true,
 	     onTryIt: @escaping (_Feature) -> Void) {
 		self.version = version
 		self.subtitle = subtitle
 		self.notes = notes
 		self.landscape = landscape
+		self.showIcon = showIcon
 		self.onTryIt = onTryIt
 		_pages = _NotesParser.pages(from: notes)
 	}
@@ -652,7 +689,9 @@ private struct _WhatsNewPager: View, Equatable {
 	private func _header(pages: [_Page]) -> some View {
 		let kind = pages.indices.contains(_page) ? pages[_page].kind : .whatsNew
 		return VStack(spacing: _isLandscape ? 2 : 6) {
-			Image.currentAppIcon.appIconStyle(size: _isLandscape ? 34 : 56)
+			if showIcon {
+				Image.currentAppIcon.appIconStyle(size: _isLandscape ? 34 : 56)
+			}
 			HStack(spacing: 8) {
 				Image(systemName: kind.icon)
 					.font(.wasm(size: _isLandscape ? 17 : 22, weight: .semibold))
@@ -791,28 +830,53 @@ private struct _PrimaryButton: View {
 			// Home's green signal tone; Continue is the dark
 			// glass tone with white text, harmonious in both
 			// modes. No parallel material invented here.
-			.background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(green ? _watusiGreen : Color.primary))
+			.background(Capsule(style: .continuous).fill(green ? _watusiGreen : Color.primary))
 			.foregroundStyle(green ? Color.white : Color(.systemBackground))
 		}
 		.buttonStyle(PressableStyle(scale: 0.98))
 	}
 }
 
-private struct _PreviousVersionsButton: View {
+/// Secondary card action (Later / Install options):
+/// flat glass capsule, same height family as the primary.
+/// Flat, not live glass — it sits inside the card's one
+/// glass surface, and glass-on-glass per button was a
+/// backdrop pass per frame while dragging/paging.
+private struct _SecondaryButton: View {
+	let title: String
+	var icon: String? = nil
 	let action: () -> Void
 
 	var body: some View {
 		Button(action: action) {
-			Text(verbatim: "Previous Versions")
-				.font(.wasm(.subheadline).weight(.semibold))
-				.lineLimit(1)
-				.minimumScaleFactor(0.7)
-				.frame(maxWidth: .infinity)
-				.frame(minHeight: 44)
-				.padding(.vertical, 6)
-				.wasmGlassButton(corner: 16, flat: true)
+			_SecondaryLabel(title: title, icon: icon)
 		}
-		.buttonStyle(.plain)
+			.buttonStyle(PressableStyle(scale: 0.98))
+	}
+
+}
+
+/// Capsule split out so a Menu can use it as its label
+/// without nesting a Button inside the Menu.
+private struct _SecondaryLabel: View {
+	let title: String
+	var icon: String? = nil
+
+	var body: some View {
+		HStack(spacing: 7) {
+			if let icon {
+				Image(systemName: icon)
+					.font(.wasm(.subheadline).weight(.semibold))
+			}
+			Text(verbatim: title)
+				.font(.wasm(.headline))
+				.lineLimit(1)
+				.minimumScaleFactor(0.75)
+		}
+		.frame(maxWidth: .infinity)
+		.frame(minHeight: 50)
+		.padding(.vertical, 6)
+		.wasmGlassButton(corner: 25, flat: true)
 	}
 }
 
@@ -841,6 +905,7 @@ struct SelfUpdateSheet: View {
 	@State private var _subtitle: String
 	@State private var _hasDownloadedIPA: Bool
 	@State private var _certLabel: String?
+	@State private var _certHealthy: Bool
 	@State private var _showVPNButton: Bool
 
 	init(release: SelfUpdateRelease, offersReminders: Bool = true,
@@ -852,14 +917,34 @@ struct SelfUpdateSheet: View {
 		__hasDownloadedIPA = State(initialValue:
 			SelfUpdateManager.shared.hasDownloadedIPA(for: release))
 		__certLabel = State(initialValue: Self._makeCertLabel())
+		__certHealthy = State(initialValue: Self._makeCertHealthy())
 		__showVPNButton = State(initialValue: Self._makeShowVPNButton())
 	}
 
+	/// Freeside-style status line under the header:
+	/// "Certificate healthy • 65 days left", honest when
+	/// the certificate is revoked, expired or missing.
 	private static func _makeCertLabel() -> String? {
-		SelfUpdateManager.shared.resolvedCertificate().map {
-			String(format: "Signing certificate: %@",
-			       $0.nickname ?? "Selected certificate")
+		guard let cert = SelfUpdateManager.shared.resolvedCertificate() else {
+			return "No signing certificate selected"
 		}
+		if cert.revoked { return "Certificate revoked" }
+		guard let expiration = cert.expiration else {
+			return String(format: "Signing certificate: %@",
+			              cert.nickname ?? "Selected certificate")
+		}
+		let days = Calendar.current.dateComponents(
+			[.day], from: .now, to: expiration).day ?? 0
+		if days < 0 { return "Certificate expired" }
+		return String(format: "Certificate healthy • %d days left", days)
+	}
+
+	private static func _makeCertHealthy() -> Bool {
+		guard let cert = SelfUpdateManager.shared.resolvedCertificate(),
+		      !cert.revoked, let expiration = cert.expiration else {
+			return false
+		}
+		return expiration > .now
 	}
 
 	private static func _makeShowVPNButton() -> Bool {
@@ -871,6 +956,7 @@ struct SelfUpdateSheet: View {
 		_subtitle = Self._makeSubtitle(release)
 		_hasDownloadedIPA = _manager.hasDownloadedIPA(for: release)
 		_certLabel = Self._makeCertLabel()
+		_certHealthy = Self._makeCertHealthy()
 		_showVPNButton = Self._makeShowVPNButton()
 	}
 
@@ -976,11 +1062,13 @@ struct SelfUpdateSheet: View {
 		dismissCard: @escaping (@escaping () -> Void) -> Void
 	) -> some View {
 		VStack(spacing: 0) {
+			_freesideHeader
 			_WhatsNewPager(
 				version: release.version,
 				subtitle: _subtitle,
 				notes: release.notes,
-				landscape: _isLandscape
+				landscape: _isLandscape,
+				showIcon: false
 			) { feature in
 				dismissCard { feature.destination?.open() }
 			}
@@ -992,6 +1080,60 @@ struct SelfUpdateSheet: View {
 				.padding(.horizontal, 20)
 				.padding(.bottom, 14)
 		}
+	}
+
+	/// Freeside install-card header, WasmSign identity
+	/// (owner-approved mockup 2027-01-02): app icon,
+	/// "WasmSign X is available", version • size, bundle
+	/// ID, then the centred certificate status line.
+	/// The What's New pager and every action stay below.
+	private var _freesideTitle: String {
+		switch release.change {
+		case .update: String(format: "WasmSign %@ is available", release.version)
+		case .reinstall: String(format: "Reinstall WasmSign %@", release.version)
+		case .downgrade: String(format: "Downgrade to WasmSign %@", release.version)
+		}
+	}
+
+	private var _freesideHeader: some View {
+		VStack(spacing: _isLandscape ? 4 : 10) {
+			HStack(alignment: .center, spacing: 14) {
+				Image.currentAppIcon
+					.appIconStyle(size: _isLandscape ? 44 : 62)
+				VStack(alignment: .leading, spacing: 2) {
+					Text(verbatim: _freesideTitle)
+						.font(.wasm(size: _isLandscape ? 19 : 23,
+						            weight: .bold))
+						.lineLimit(2)
+						.minimumScaleFactor(0.75)
+						.fixedSize(horizontal: false, vertical: true)
+					Text(verbatim: _subtitle)
+						.font(.wasm(.subheadline))
+						.foregroundStyle(.secondary)
+						.lineLimit(1)
+						.minimumScaleFactor(0.8)
+					if !_isLandscape {
+						Text(verbatim: Bundle.main.bundleIdentifier
+						     ?? "io.wasmsign.ios")
+							.font(.wasm(.footnote))
+							.foregroundStyle(.secondary)
+							.lineLimit(1)
+					}
+				}
+				.frame(maxWidth: .infinity, alignment: .leading)
+			}
+			if let _certLabel {
+				Text(verbatim: _certLabel)
+					.font(.wasm(.subheadline).weight(.semibold))
+					.foregroundStyle(_certHealthy ? _watusiGreen : .orange)
+					.multilineTextAlignment(.center)
+					.lineLimit(1)
+					.minimumScaleFactor(0.8)
+			}
+		}
+		.padding(.horizontal, 24)
+		.padding(.top, _isLandscape ? 2 : 10)
+		.padding(.bottom, _isLandscape ? 2 : 6)
 	}
 
 	private func _workingContent(
@@ -1030,7 +1172,7 @@ struct SelfUpdateSheet: View {
 							.frame(minHeight: 32)
 					}
 					.font(.wasm(.subheadline).weight(.semibold))
-					.foregroundStyle(_watusiGreen)
+					.foregroundStyle(.secondary)
 				}
 			}
 			.fixedSize(horizontal: false, vertical: true)
@@ -1130,112 +1272,71 @@ private struct _OfferFooter: View, Equatable {
 						.font(.wasm(.subheadline).weight(.semibold))
 						.foregroundStyle(_watusiGreen)
 				}
-			} else if let certLabel {
-				Text(verbatim: certLabel)
-					.font(.wasm(.footnote))
-					.foregroundStyle(.secondary)
-					.multilineTextAlignment(.center)
-					.lineLimit(1)
-					.minimumScaleFactor(0.8)
+			}
+			// Certificate status lives in the Freeside
+			// header now; certLabel stays an Equatable
+			// input so the footer refreshes with it.
+
+			// Owner's button set (2027-01-02): Update,
+			// Later, Install options — and NO Download
+			// button. Everything else the card used to
+			// spread across three rows (Previous Versions,
+			// Hide, Ignore This Version, Open Release)
+			// lives inside Install options, so nothing is
+			// lost and nothing overlaps or clips.
+			_PrimaryButton(
+				title: failure == nil ? _actionTitle : "Try Again",
+				trailing: failure != nil && hasDownloadedIPA
+					? "Downloaded"
+					: release.assetSize > 0
+						? SelfUpdateSheet.englishSize(release.assetSize)
+						: nil,
+				green: false
+			) {
+				_manager.beginUpdate(to: release)
 			}
 
-			// Landscape: Update + Previous Versions share one
-			// row so the pager keeps the height. AnyLayout
-			// swaps the container without rebuilding the
-			// buttons, so rotation loses no state.
-			let actions = landscape
-				? AnyLayout(HStackLayout(spacing: 10))
-				: AnyLayout(VStackLayout(spacing: 10))
-			actions {
-				_PrimaryButton(
-					title: failure == nil ? _actionTitle : "Try Again",
-					trailing: failure != nil && hasDownloadedIPA
-						? "Downloaded"
-						: release.assetSize > 0
-							? SelfUpdateSheet.englishSize(release.assetSize)
-							: nil,
-					green: true
-				) {
-					_manager.beginUpdate(to: release)
+			HStack(spacing: 10) {
+				_SecondaryButton(title: "Later") {
+					dismissCard {}
 				}
-
-				_PreviousVersionsButton {
-					dismissCard {
-						AppNavigationManager.shared.openSettings(
-							SettingsRoute(page: .selfUpdates,
-							              focus: "All Versions"))
+				Menu {
+					Button {
+						dismissCard {
+							AppNavigationManager.shared.openSettings(
+								SettingsRoute(page: .selfUpdates,
+								              focus: "All Versions"))
+						}
+					} label: {
+						Label { Text(verbatim: "Previous Versions") }
+							icon: { Image(systemName: "clock.arrow.circlepath") }
 					}
-				}
-			}
-
-			// Hide + Remind + Ignore are wider than the
-			// card at phone width: the row clipped its
-			// end buttons. Same row when it fits, the
-			// same buttons stacked when it does not —
-			// nothing resized, nothing clipped.
-			ViewThatFits(in: .horizontal) {
-				HStack(spacing: 14) {
 					Button {
 						dismissCard { _manager.hideCard(release) }
 					} label: {
-						Label { Text(verbatim: "Hide") } icon: { Image(systemName: "eye.slash") }
-							.padding(.horizontal, 14)
-							.padding(.vertical, 8)
-							.wasmGlassButton(corner: 16, flat: true)
+						Label { Text(verbatim: "Hide") }
+							icon: { Image(systemName: "eye.slash") }
 					}
 					if offersReminders, failure == nil {
-						Button { dismissCard {} } label: { Text(verbatim: "Remind Me Later") }
 						Button(role: .destructive) {
 							dismissCard { _manager.ignore(release.tag) }
-						} label: { Text(verbatim: "Ignore This Version") }
-					}
-				}
-				.font(.wasm(.subheadline).weight(.semibold))
-				.foregroundStyle(_watusiGreen)
-				.lineLimit(1)
-				.minimumScaleFactor(0.7)
-				VStack(spacing: 8) {
-					Button {
-						dismissCard { _manager.hideCard(release) }
-					} label: {
-						Label { Text(verbatim: "Hide") } icon: { Image(systemName: "eye.slash") }
-							.padding(.horizontal, 14)
-							.padding(.vertical, 8)
-							.wasmGlassButton(corner: 16, flat: true)
-					}
-					if offersReminders, failure == nil {
-						Button { dismissCard {} } label: { Text(verbatim: "Remind Me Later") }
-						Button(role: .destructive) {
-							dismissCard { _manager.ignore(release.tag) }
-						} label: { Text(verbatim: "Ignore This Version") }
-					}
-				}
-				.font(.wasm(.subheadline).weight(.semibold))
-				.foregroundStyle(_watusiGreen)
-				.lineLimit(1)
-				.minimumScaleFactor(0.7)
-			}
-			.fixedSize(horizontal: false, vertical: true)
-
-			if release.downloadURL != nil || release.releaseURL != nil {
-				ViewThatFits(in: .horizontal) { HStack(spacing: 22) {
-					if let url = release.downloadURL {
-						Link(destination: url) {
-							Label { Text(verbatim: "Download IPA") } icon: { Image(systemName: "arrow.down.circle") }
+						} label: {
+							Label { Text(verbatim: "Ignore This Version") }
+								icon: { Image(systemName: "bell.slash") }
 						}
 					}
 					if let url = release.releaseURL {
 						Link(destination: url) {
-							Label { Text(verbatim: "Open Release") } icon: { Image(systemName: "safari") }
+							Label { Text(verbatim: "Open Release") }
+								icon: { Image(systemName: "safari") }
 						}
 					}
+				} label: {
+					_SecondaryLabel(title: "Install options", icon: "slider.horizontal.3")
 				}
-				.font(.wasm(.footnote).weight(.semibold))
-				.foregroundStyle(_watusiGreen)
-				.lineLimit(1)
-				.minimumScaleFactor(0.75)
+				.frame(maxWidth: .infinity)
 			}
-			}
+			.fixedSize(horizontal: false, vertical: true)
 		}
 	}
 }
@@ -1265,21 +1366,32 @@ struct PostUpdateSheet: View {
 				.equatable()
 				.frame(maxHeight: .infinity)
 				.clipped()
-				// Landscape: Continue + Previous Versions in
-				// one row, pager keeps the height.
-				let actions = _verticalSizeClass == .compact
-					? AnyLayout(HStackLayout(spacing: 10))
-					: AnyLayout(VStackLayout(spacing: 6))
-				actions {
+				// Same button set as the update card
+				// (owner order 2027-01-02): primary,
+				// Later, Install options — no Download.
+				VStack(spacing: 10) {
 					_PrimaryButton(title: "Continue") {
 						dismissCard {}
 					}
-					_PreviousVersionsButton {
-						dismissCard {
-							AppNavigationManager.shared.openSettings(
-								SettingsRoute(page: .selfUpdates,
-								              focus: "All Versions"))
+					HStack(spacing: 10) {
+						_SecondaryButton(title: "Later") {
+							dismissCard {}
 						}
+						Menu {
+							Button {
+								dismissCard {
+									AppNavigationManager.shared.openSettings(
+										SettingsRoute(page: .selfUpdates,
+										              focus: "All Versions"))
+								}
+							} label: {
+								Label { Text(verbatim: "Previous Versions") }
+									icon: { Image(systemName: "clock.arrow.circlepath") }
+							}
+						} label: {
+							_SecondaryLabel(title: "Install options", icon: "slider.horizontal.3")
+						}
+					.frame(maxWidth: .infinity)
 					}
 				}
 				.fixedSize(horizontal: false, vertical: true)
@@ -1308,10 +1420,11 @@ struct PostUpdateSheet: View {
 
 /// Floating glass pill left behind when the update card is
 /// hidden: live status while the update runs in the background,
-/// one tap reopens the card exactly as it was.
+/// one tap reopens the card exactly as it was. Lives in the
+/// StatusPills bottom stack, which owns the bottom padding, so
+/// it stacks with the other pills instead of covering them.
 struct SelfUpdateHiddenPill: View {
 	@ObservedObject private var _manager = SelfUpdateManager.shared
-	@ObservedObject private var _bottomBar = BottomBarMetrics.shared
 
 	private var _fraction: Double? {
 		switch _manager.phase {
@@ -1383,8 +1496,6 @@ struct SelfUpdateHiddenPill: View {
 			}
 			.buttonStyle(PressableStyle(scale: 0.97))
 			.accessibilityLabel("Show update card")
-			.padding(.leading, 16)
-			.padding(.bottom, 60 + _bottomBar.height)
 			.transition(.move(edge: .bottom).combined(with: .opacity))
 		}
 	}

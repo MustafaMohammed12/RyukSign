@@ -9193,20 +9193,88 @@ private struct _Top10Poster: View {
 	/// the colour + icon fallback.
 	@State private var _artwork: URL?
 
+	/// Settled-poster cache: the FINAL poster each key's
+	/// load walk settled on, shared by every recreation
+	/// of the card. Without it, LazyHStack recycling
+	/// dropped @State and the re-walk repainted the
+	/// banner -> screenshot -> App Store swaps the user
+	/// saw as posters glitching / changing by themselves.
+	/// Bounded FIFO (Top 10 + Games need 20; 24 covers
+	/// ranking rotation without retaining every poster ever
+	/// shown), lock-guarded: init/_load of one card may
+	/// run while another instance publishes.
+	private final class _SettledPosterCache {
+		private let _lock = NSLock()
+		private var _images: [String: UIImage] = [:]
+		private var _order: [String] = []
+		private let _limit = 24
+
+		func image(for key: String) -> UIImage? {
+			_lock.lock()
+			defer { _lock.unlock() }
+			return _images[key]
+		}
+
+		func store(_ image: UIImage, for key: String) {
+			_lock.lock()
+			defer { _lock.unlock() }
+			// Pure FIFO: re-storing a present key updates
+			// the image but keeps its eviction position.
+			if _images[key] == nil {
+				_order.append(key)
+			}
+			_images[key] = image
+			while _order.count > _limit {
+				_images.removeValue(forKey: _order.removeFirst())
+			}
+		}
+	}
+	private static let _settledCache = _SettledPosterCache()
+
+	/// How a candidate walk ended: a sharp close-aspect
+	/// poster settled it early, every candidate was
+	/// tried, or the card went away mid-walk (discard:
+	/// a partial walk must never publish or cache).
+	private enum _WalkOutcome {
+		case settled, finished, cancelled
+	}
+
+	init(entry: HomeView.Entry) {
+		self.entry = entry
+		// Seed synchronously from the settled cache so a
+		// recreated card paints its final poster on the
+		// first frame: no fallback flash, no re-walk, no
+		// swapping. (Identity reused for a different
+		// entry ignores initial values; _load adopts the
+		// cached poster for that case instead.)
+		let key = Self._key(for: entry)
+		let settled = Self._settledCache.image(for: key)
+		__image = State(initialValue: settled)
+		__imageKey = State(initialValue: settled == nil ? nil : key)
+	}
+
 	/// Original poster candidates, best first: the game's
 	/// own banner, then its source screenshots. The App
 	/// Store listing screenshot joins in _load when these
 	/// are absent/fail/icon-like. The icon URL itself is
 	/// never a poster.
-	private var _candidates: [URL] {
+	private static func _candidates(for entry: HomeView.Entry) -> [URL] {
 		var seen = Set<String>()
 		return ([entry.app.bannerURL].compactMap { $0 }
 			+ Array(entry.app.currentScreenshotURLs.prefix(3)))
 			.filter { $0 != entry.app.iconURL
 				&& seen.insert($0.absoluteString).inserted }
 	}
+	private var _candidates: [URL] {
+		Self._candidates(for: entry)
+	}
+	private static func _key(for entry: HomeView.Entry) -> String {
+		entry.id + "#"
+			+ _candidates(for: entry).map(\.absoluteString)
+				.joined(separator: "|")
+	}
 	private var _key: String {
-		entry.id + "#" + _candidates.map(\.absoluteString).joined(separator: "|")
+		Self._key(for: entry)
 	}
 
 	/// The app's own colour as a rich two-stop gradient.
@@ -9366,8 +9434,10 @@ private struct _Top10Poster: View {
 	/// as the hero walk: visible fraction discounted
 	/// when filling would upscale. Higher wins; a
 	/// sharp picture keeping most of itself ends the
-	/// walk, anything else is only a placeholder while
-	/// sharper / closer-aspect candidates compete.
+	/// walk and publishes, anything else stays an
+	/// unpublished candidate while sharper /
+	/// closer-aspect candidates compete (see _load:
+	/// the card only ever shows the settled poster).
 	private func _fillScore(_ image: UIImage) -> CGFloat {
 		let fill = _fillScale(image)
 		guard fill > 0 else { return 0 }
@@ -9380,19 +9450,49 @@ private struct _Top10Poster: View {
 	}
 
 	private func _load() async {
+		// Settled posters never re-walk. A recreated card
+		// (LazyHStack recycling) is seeded from the cache
+		// in init and paints the final poster on its
+		// first frame; an identity reused for another
+		// entry ignores that seed, so adopt the cached
+		// poster here in one assignment instead. Either
+		// way the walk below runs at most once per key
+		// until the cache evicts it.
+		let key = _key
+		if let settled = Self._settledCache.image(for: key) {
+			if _imageKey != key || _image !== settled {
+				_image = settled
+				_imageKey = key
+			}
+			return
+		}
+		if let current = _image, _imageKey == key {
+			// Settled on screen but evicted from the
+			// cache while visible: keep showing it (never
+			// re-walk and swap under the user) and
+			// re-store it for the next recreation.
+			Self._settledCache.store(current, for: key)
+			return
+		}
 		// Display-bounded decode (see _HomeDecode):
 		// aspect-fill the exact 140x252 card box at
 		// display scale — sharp, never upscaled, and
 		// a portrait screenshot no longer decodes at
 		// full 1290x2796 behind a 140pt card. Smaller
 		// originals pass through and score lower.
+		//
+		// Publish ONCE: the walk collects its best
+		// candidate locally and _image is untouched
+		// until the walk settles (sharp close-aspect
+		// candidate) or finishes (source + App Store
+		// candidates all tried). The fallback gradient /
+		// icon shows meanwhile, then the final poster
+		// replaces it in a single assignment: no banner
+		// -> screenshot -> App Store swapping on screen.
+		var bestImage: UIImage?
 		var bestScore: CGFloat = 0
 		var bestSharp = false
-		if let current = _image, _imageKey == _key {
-			bestScore = _fillScore(current)
-			bestSharp = _isSharpEnough(current)
-			if bestSharp, _visibleFraction(current) >= 0.62 { return }
-		}
+		var pendingArtwork: URL?
 		func consider(_ image: UIImage) -> Bool {
 			// Returns true when the walk can stop.
 			// Hard gate: never replace sharp with unsharp.
@@ -9400,38 +9500,87 @@ private struct _Top10Poster: View {
 			guard !bestSharp || sharp else { return false }
 			let score = _fillScore(image)
 			guard score > bestScore + 0.02 else { return false }
-			_image = image
-			_imageKey = _key
+			bestImage = image
 			bestScore = score
 			bestSharp = sharp
 			return bestSharp && _visibleFraction(image) >= 0.62
 		}
+		/// The single publish point: store the settled
+		/// poster in the cache, then assign it to the
+		/// card once. Never called for a cancelled walk.
+		func publish() {
+			// Another instance may have settled this key
+			// while this walk ran: adopt its poster so
+			// every copy of the card shows the same image.
+			if let settled = Self._settledCache.image(for: key) {
+				if _key == key,
+					(_imageKey != key || _image !== settled) {
+					_image = settled
+					_imageKey = key
+				}
+				return
+			}
+			guard let bestImage else {
+				// No poster at all: the fallback stays,
+				// only now advancing to the App Store
+				// artwork icon. Not cached, so a later
+				// recreation may retry (transient failure,
+				// metadata arriving late).
+				if _key == key, let pendingArtwork {
+					_artwork = pendingArtwork
+				}
+				return
+			}
+			Self._settledCache.store(bestImage, for: key)
+			// Identity may have been reused for another
+			// entry while walking: the cache entry above
+			// is still correct for this key, but never
+			// paint over the new entry's card.
+			guard _key == key else { return }
+			_image = bestImage
+			_imageKey = key
+			if let pendingArtwork {
+				_artwork = pendingArtwork
+			}
+		}
 		var tried = Set<String>()
-		func walk(_ urls: [URL]) async -> Bool {
-			// Returns true when a sharp, close-aspect
-			// poster ended the walk. App Store thumbnail
-			// URLs are upgraded to original resolution
-			// first (original kept as fallback).
+		func walk(_ urls: [URL]) async -> _WalkOutcome {
+			// App Store thumbnail URLs are upgraded to
+			// original resolution first (original kept
+			// as fallback).
 			for url in urls {
 				for variant in AppStoreHelper.highResolutionVariants(url)
 				where tried.insert(variant.absoluteString).inserted {
-					guard !Task.isCancelled else { return true }
+					guard !Task.isCancelled else { return .cancelled }
 					guard let image = await _HeroArtworkImage._loadImage(
 						variant,
 						processor: _HomeDecode.fill(width: 140, height: 252),
 						lowPriority: true)
 					else { continue }
-					guard !Task.isCancelled else { return true }
+					guard !Task.isCancelled else { return .cancelled }
 					// Square decode = the icon listed as a
 					// "screenshot": not a poster, keep walking.
 					if _HeroArtworkImage.isIconLike(image) { continue }
-					if consider(image) { return true }
+					if consider(image) { return .settled }
 				}
 			}
-			return false
+			return .finished
 		}
-		if await walk(_candidates) { return }
-		guard !Task.isCancelled else { return }
+		switch await walk(_candidates) {
+		case .settled:
+			publish()
+			return
+		case .cancelled:
+			// Discard the unpublished best: it is not
+			// settled, and publishing/caching a partial
+			// walk could lock in a poster a later
+			// candidate would have beaten. The next
+			// appearance re-walks (pipeline-cached) and
+			// publishes once.
+			return
+		case .finished:
+			break
+		}
 		// No sharp close-aspect source poster (only a
 		// landscape banner, small artwork, or none): the
 		// game's original App Store screenshots compete
@@ -9439,15 +9588,25 @@ private struct _Top10Poster: View {
 		// fills this tall card sharp with far less crop
 		// than a banner. Metadata screenshots first
 		// (Top 10 Games ranking already batch-caches
-		// them), then the helper's cached lookup.
-		guard let bundleID = entry.app.id, !bundleID.isEmpty else { return }
+		// them), then the helper's cached lookup. The
+		// _key guards keep a reused identity's new entry
+		// from contaminating this key's walk.
+		guard !Task.isCancelled, _key == key else { return }
+		guard let bundleID = entry.app.id, !bundleID.isEmpty else {
+			publish()
+			return
+		}
 		let meta = await AppMetadataLookup.metadata(for: bundleID)
-		_artwork = meta.artworkURL
+		guard !Task.isCancelled, _key == key else { return }
+		pendingArtwork = meta.artworkURL
 		var shots = meta.screenshotURLs ?? []
 		if shots.isEmpty {
 			shots = await AppStoreHelper.screenshots(for: bundleID)
+			guard !Task.isCancelled, _key == key else { return }
 		}
-		_ = await walk(Array(shots.prefix(3)))
+		if await walk(Array(shots.prefix(3))) != .cancelled {
+			publish()
+		}
 	}
 
 	/// No decent poster image: the app's colour gradient
