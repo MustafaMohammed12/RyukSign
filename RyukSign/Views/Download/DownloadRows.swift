@@ -57,8 +57,11 @@ struct ActiveDownloadRow: View {
 					.lineLimit(1)
 					.truncationMode(.tail)
 				Text(_status)
-					.font(.wasm(.subheadline))
-					.foregroundStyle(_model.phase == .paused ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+					.font(.wasm(.subheadline).weight(.medium))
+					// Near-primary, not secondary: on the
+					// clear-glass card every word must stay
+					// fully clear over any page.
+					.foregroundStyle(_model.phase == .paused ? AnyShapeStyle(.orange) : AnyShapeStyle(Color.primary.opacity(0.82)))
 					.monospacedDigit()
 					.lineLimit(1)
 					.minimumScaleFactor(0.85)
@@ -153,8 +156,8 @@ struct DownloadHistoryRow: View {
 			VStack(alignment: .leading, spacing: 3) {
 				Text(record.fileName).font(.wasm(.headline)).lineLimit(1)
 				Text(_subtitle)
-					.font(.wasm(.subheadline))
-					.foregroundStyle(record.failed ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
+					.font(.wasm(.subheadline).weight(.medium))
+					.foregroundStyle(record.failed ? AnyShapeStyle(.red) : AnyShapeStyle(Color.primary.opacity(0.82)))
 					.lineLimit(_showsFullError ? nil : record.failed ? 2 : 1)
 			}
 			Spacer(minLength: 0)

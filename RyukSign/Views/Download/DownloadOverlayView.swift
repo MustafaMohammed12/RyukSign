@@ -50,13 +50,16 @@ struct DownloadMenu: View {
 	/// as glass at the rim while the page behind never
 	/// competes with the card's text. The clarity
 	/// slider still moves it a little (frostier towards
-	/// Frosted), but the floor is 0.90 even at Clear:
+	/// Frosted), but the floor is 0.92 even at Clear:
 	/// this is a modal card, so the page behind stays
 	/// a faint colour wash, never readable text, in
 	/// light or dark.
 	private var _backingOpacity: Double {
-		min(0.97, 0.90 + GlassTransparency.surfaceFrost(_clarity) * 0.20)
+		min(0.97, 0.92 + GlassTransparency.surfaceFrost(_clarity) * 0.12)
 	}
+
+	/// Mockup footer strip: the drag-anywhere hint.
+	private let _footerHeight: CGFloat = 36
 
 	private var _summary: DownloadProgressSummary { _model.summary }
 	private var _isPaused: Bool { _summary.phase == .paused }
@@ -70,7 +73,7 @@ struct DownloadMenu: View {
 		let cap = _isLandscape ? max(220, screen - _tabBarClearance - 58) : screen * 0.68
 		guard _fitsContent else { return cap }
 		let recent = _manager.recent.isEmpty ? 0 : _sectionHeight + _rowHeight * CGFloat(_manager.recent.count)
-		let fitted = _headerHeight + _rowHeight * CGFloat(_manager.downloads.count) + recent
+		let fitted = _headerHeight + _rowHeight * CGFloat(_manager.downloads.count) + recent + _footerHeight
 		// Never shorter than header + one row, never taller
 		// than the screen leaves above the safe area; the
 		// list scrolls for anything beyond that.
@@ -78,7 +81,7 @@ struct DownloadMenu: View {
 		// tab-bar clearance always fit the presented frame;
 		// a taller report was clipped by the frame and the
 		// fixed-height card overflowed over the tab bar.
-		return min(max(fitted, _headerHeight + _rowHeight), cap)
+		return min(max(fitted, _headerHeight + _rowHeight + _footerHeight), cap)
 	}
 
 	private var _status: String {
@@ -92,6 +95,7 @@ struct DownloadMenu: View {
 		VStack(spacing: 0) {
 			_header.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { _headerHeight = $0 }
 			_list
+			_footer
 		}
 		.frame(height: _height)
 		.background {
@@ -115,12 +119,12 @@ struct DownloadMenu: View {
 		.modifier(_AppleClearGlassCard())
 		.overlay(
 			RoundedRectangle(cornerRadius: 32, style: .continuous)
-				.strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.8)
+				.strokeBorder(Color.primary.opacity(0.20), lineWidth: 0.8)
 		)
 		.overlay(alignment: .top) {
-			Capsule().fill(Color.primary.opacity(0.22)).frame(width: 38, height: 5).padding(.top, 8)
+			Capsule().fill(Color.primary.opacity(0.38)).frame(width: 44, height: 5).padding(.top, 8)
 		}
-		.shadow(color: .black.opacity(0.22), radius: 24, y: 10)
+		.shadow(color: .black.opacity(0.28), radius: 26, y: 12)
 		.padding(.horizontal, 12)
 		.padding(.top, 10)
 		.padding(.bottom, _tabBarClearance)
@@ -139,15 +143,25 @@ struct DownloadMenu: View {
 		VStack(spacing: 14) {
 			HStack(spacing: 8) {
 				Button(action: _openPage) {
-					VStack(alignment: .leading, spacing: 2) {
+					VStack(alignment: .leading, spacing: 6) {
 						HStack(spacing: 5) {
-							Text(verbatim: .localized("Downloads")).font(.wasm(.title3).bold())
-							Image(systemName: "chevron.forward").font(.wasm(.footnote).bold()).foregroundStyle(.secondary)
+							Text(verbatim: .localized("Downloads")).font(.wasm(.title2).bold())
+							Image(systemName: "chevron.forward").font(.wasm(.footnote).bold()).foregroundStyle(Color.primary.opacity(0.65))
 						}
-						Text(_status)
-							.font(.wasm(.subheadline).weight(.medium))
-							.foregroundStyle(Color.primary)
-							.monospacedDigit()
+						// Mockup status pill: solid teal capsule,
+						// white semibold text — readable at a
+						// glance over any page, light or dark.
+						HStack(spacing: 6) {
+							Circle().fill(Color.white).frame(width: 7, height: 7)
+							Text(_status)
+								.font(.wasm(.subheadline).weight(.semibold))
+								.foregroundStyle(Color.white)
+								.monospacedDigit()
+						}
+						.padding(.horizontal, 11)
+						.padding(.vertical, 5)
+						.background(Color.teal.opacity(0.88), in: Capsule())
+						.overlay(Capsule().strokeBorder(Color.white.opacity(0.28), lineWidth: 0.8))
 					}
 					.lineLimit(1)
 					.minimumScaleFactor(0.8)
@@ -173,13 +187,35 @@ struct DownloadMenu: View {
 				RoundButton(title: .localized("Close"), systemImage: "xmark", tint: .wasmAction) { isPresented = false }
 			}
 
-			if _manager.downloads.count > 1 {
-				DownloadPhaseBar(phase: _summary.phase, progress: _summary.progress, height: 5)
+			// Mockup progress bar under the header, for
+			// one download too, not only many.
+			if !_manager.downloads.isEmpty {
+				DownloadPhaseBar(phase: _summary.phase, progress: _summary.progress, height: 6)
 			}
 		}
 		.padding(.horizontal, 16)
 		.padding(.top, 20)
 		.padding(.bottom, 6)
+	}
+
+	/// Mockup footer: says the card can be dragged
+	/// anywhere, with the move glyph. The drag itself
+	/// lives in the presenter (`BottomCardController`),
+	/// which moves the whole card by finger and leaves
+	/// it where it is dropped, clamped on screen.
+	private var _footer: some View {
+		HStack(spacing: 8) {
+			Text(verbatim: .localized("Drag anywhere to move"))
+				.font(.wasm(.footnote).weight(.semibold))
+				.foregroundStyle(Color.primary.opacity(0.82))
+			Spacer(minLength: 0)
+			Image(systemName: "arrow.up.and.down.and.arrow.left.and.right")
+				.font(.wasm(.footnote).weight(.bold))
+				.foregroundStyle(Color.teal)
+		}
+		.padding(.horizontal, 16)
+		.frame(height: _footerHeight)
+		.accessibilityHidden(true)
 	}
 
 	@ViewBuilder
