@@ -339,7 +339,12 @@ enum HomeHeroSnapshotStore {
 						}
 					}
 					if saved[index].palette == nil {
-						saved[index].palette = old.palette
+						// Only the same icon's palette may be
+						// reused; a changed icon under the same
+						// app id kept the old colours forever.
+						saved[index].palette =
+							(old.iconURL == saved[index].iconURL
+								? old.palette : nil)
 							?? saved[index].iconURL.flatMap(HeroPaletteDiskCache.components(for:))
 					}
 				}
@@ -512,11 +517,19 @@ enum HomeHeroSnapshotStore {
 			try? data.write(to: payloadURL, options: .atomic)
 		}
 		_stateLock.lock()
-		if var current = _loaded ?? nil {
-			current.items = items
-			current.page = clamped
-			_loaded = current
-		}
+		// Always move the in-memory copy: when load() had
+		// cached nil (first install), saves never reached
+		// _loaded and a recreated Home saw no hero at all.
+		// Decoded images carry over only for the same item
+		// ids in the same slots — keyed by index, they
+		// otherwise paint the previous batch's artwork.
+		let previous = _loaded ?? nil
+		let sameItems = previous.map {
+			$0.items.map(\.id) == items.map(\.id)
+		} ?? false
+		_loaded = HomeHeroSnapshot(
+			items: items, page: clamped,
+			images: sameItems ? (previous?.images ?? [:]) : [:])
 		_stateLock.unlock()
 	}
 
@@ -528,6 +541,7 @@ enum HomeHeroSnapshotStore {
 		_stateLock.lock()
 		_pageGeneration += 1
 		let generation = _pageGeneration
+		let saveGeneration = _saveGeneration
 		if var current = _loaded ?? nil, !current.items.isEmpty {
 			current.page = min(max(page, 0), current.items.count - 1)
 			_loaded = current
@@ -541,7 +555,16 @@ enum HomeHeroSnapshotStore {
 			_stateLock.unlock()
 			guard current else { return }
 			_prepareDirectory()
-			if let snapshot, !snapshot.items.isEmpty {
+			// A save() since this page change owns the items:
+			// writing the captured snapshot would resurrect
+			// the previous hero. Its payload already carries
+			// a page; only the in-memory page above moved.
+			_stateLock.lock()
+			let saveMoved = saveGeneration != _saveGeneration
+			_stateLock.unlock()
+			if saveMoved {
+				return
+			} else if let snapshot, !snapshot.items.isEmpty {
 				_writePayload(snapshot.items, page: page)
 			} else if var payload = _diskPayload(), !payload.items.isEmpty {
 				payload.version = 2

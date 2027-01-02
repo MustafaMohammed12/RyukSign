@@ -1612,7 +1612,7 @@ struct HomeView: View {
 		// The Top 10 selection rides along so changing it in
 		// Settings rebuilds the shelf from the chosen
 		// sources right away, with no catalog change needed.
-		_catalogRevision &* 31 &+ SourceCollections.shared.hiddenApps.count
+		_catalogRevision &* 31 &+ SourceCollections.shared.hiddenApps.hashValue
 			&+ _top10SourcesRaw.hashValue
 			&+ _top10GamesSourcesRaw.hashValue
 			&+ _heroSourcesRaw.hashValue
@@ -1641,7 +1641,34 @@ struct HomeView: View {
 	/// catalogs answer 304 via ETag revalidation and
 	/// publish nothing, keeping the tick light.
 	private func _heroTop10RefreshSources() -> [AltSource] {
-		Array(_sources)
+		// Any row fed by "every source" needs every catalog;
+		// with all three picks chosen, force-refreshing the
+		// whole source list every 5 minutes was pure radio/
+		// CPU. reload() still stale-filters the rest.
+		let hero = _heroPicked, top = _top10Picked, games = _top10GamesPicked
+		guard !hero.isEmpty, !top.isEmpty, !games.isEmpty else {
+			return Array(_sources)
+		}
+		let picked = hero.union(top).union(games)
+		// Match by identifier / URL, never object identity:
+		// FetchRequest and Storage hand out different
+		// AltSource instances for the same source.
+		var pickedURLs = Set<String>()
+		for (alt, repo) in _sourcesVM.sources {
+			let key = [repo.id, repo.name]
+				.compactMap { $0?.trimmingCharacters(in: .whitespaces) }
+				.first { !$0.isEmpty }
+			if (alt.identifier.map { picked.contains($0) } ?? false)
+				|| (key.map { picked.contains($0) } ?? false),
+			   let url = alt.sourceURL?.absoluteString {
+				pickedURLs.insert(url)
+			}
+		}
+		return _sources.filter { source in
+			(source.identifier.map { picked.contains($0) } ?? false)
+				|| (source.sourceURL?.absoluteString
+					.map { pickedURLs.contains($0) } ?? false)
+		}
 	}
 
 	/// Every 5 minutes while the app is active, re-fetch
@@ -1731,10 +1758,10 @@ struct HomeView: View {
 		_touch.catalogBumpWaiterRunning = true
 		let touch = _touch
 		Task { @MainActor in
-			var waited: TimeInterval = 0
-			while touch.catalogBumpPending, touch.touching, waited < 4 {
+			// No cap: a source update must NEVER land
+			// under the finger, however long the scroll.
+			while touch.catalogBumpPending, touch.touching {
 				try? await Task.sleep(nanoseconds: 200_000_000)
-				waited += 0.2
 			}
 			touch.catalogBumpWaiterRunning = false
 			if touch.catalogBumpPending {
@@ -1746,7 +1773,7 @@ struct HomeView: View {
 
 	private func _rebuildSections() async {
 		let revision = _sourcesVM.revision &* 31
-			&+ SourceCollections.shared.hiddenApps.count
+			&+ SourceCollections.shared.hiddenApps.hashValue
 			&+ _top10SourcesRaw.hashValue
 			&+ _top10GamesSourcesRaw.hashValue
 			&+ _heroSourcesRaw.hashValue
@@ -1767,6 +1794,17 @@ struct HomeView: View {
 		// starve while sources keep trickling in), and the
 		// generation gate makes a superseded detached rebuild
 		// bail out instead of piling up behind the new one.
+		// Background rule: while Home is scrolling with
+		// content on screen, do not even START the rebuild
+		// CPU work — catalogs keep loading behind, the
+		// rebuild runs once at scroll idle. First paint
+		// (empty Home) never waits.
+		if _touch.touching, !_sections.entries.isEmpty {
+			while _touch.touching {
+				try? await Task.sleep(nanoseconds: 200_000_000)
+				guard !Task.isCancelled else { return }
+			}
+		}
 		let gate = _rebuildGate
 		let generation = gate.next()
 		let wait = gate.delay(immediate: _sections.entries.isEmpty)
@@ -2162,7 +2200,8 @@ struct HomeView: View {
 			for dated in gamesDated {
 				let entry = dated.entry
 				guard gamesSeen.insert(heroKey(entry)).inserted,
-					  gamesSeen.insert("n:" + entry.normalizedName).inserted
+					  entry.normalizedName.isEmpty
+						|| gamesSeen.insert("n:" + entry.normalizedName).inserted
 				else { continue }
 				out.top10Games.append(entry)
 				if out.top10Games.count >= 60 { break }
@@ -2212,8 +2251,14 @@ struct HomeView: View {
 				// bundle: the same game re-uploaded under
 				// another bundle/name variant is one game.
 				guard HomeView._isRealGame(e) else { continue }
-				let key = gameNameKeys[e.normalizedName] ?? heroKey(e)
-				gameNameKeys[e.normalizedName] = key
+				// Empty normalized names (symbol-only titles)
+				// must not merge every such game into one.
+				let key = e.normalizedName.isEmpty
+					? heroKey(e)
+					: (gameNameKeys[e.normalizedName] ?? heroKey(e))
+				if !e.normalizedName.isEmpty {
+					gameNameKeys[e.normalizedName] = key
+				}
 				let downloads = e.downloads ?? 0
 				guard var group = gameGroups[key] else {
 					gameGroups[key] = (e, heroCategory(cat, game: true),
@@ -2322,7 +2367,8 @@ struct HomeView: View {
 			}
 			var bestByKey: [String: Entry] = [:]
 			for e in topEntries {
-				for key in [(e.app.id ?? e.appKey).lowercased(), "n:" + e.normalizedName] {
+				for key in [(e.app.id ?? e.appKey).lowercased()]
+					+ (e.normalizedName.isEmpty ? [] : ["n:" + e.normalizedName]) {
 					if let existing = bestByKey[key] {
 						if (e.downloads ?? -1) > (existing.downloads ?? -1)
 							|| ((e.downloads ?? -1) == (existing.downloads ?? -1) && e.date > existing.date) {
@@ -2355,7 +2401,10 @@ struct HomeView: View {
 			var topPoolSeenB = Set<String>(); var topPoolSeenN = Set<String>()
 			for (i, e) in (counted + topByDate).enumerated() {
 				let b = (e.app.id ?? e.appKey).lowercased()
-				guard topPoolSeenB.insert(b).inserted, topPoolSeenN.insert(e.normalizedName).inserted else { continue }
+				guard topPoolSeenB.insert(b).inserted,
+					  e.normalizedName.isEmpty
+						|| topPoolSeenN.insert(e.normalizedName).inserted
+				else { continue }
 				// Counted apps keep a strong lead (most-downloaded
 				// logic); newest fillers follow by recency rank.
 				let base = i < counted.count ? 1000.0 - Double(i) * 10 : 500.0 - Double(i - counted.count)
@@ -2375,16 +2424,32 @@ struct HomeView: View {
 			}
 			var bySource: [String: [Entry]] = [:]
 			var counts: [String: Int] = [:]
+			// "Games" / "games" / "GAMES" from different
+			// sources are one category: case-sensitive keys
+			// split the chip, the counts and the shelf, and
+			// Browse tiles got near-duplicate identities.
+			// First-seen (newest) casing is the display name.
+			var categoryDisplay: [String: String] = [:]
 			for e in byDate {
 				bySource[e.sourceKey, default: []].append(e)
-				if let c = e.app.category?.trimmingCharacters(in: .whitespaces), !c.isEmpty {
+				if let raw = e.app.category?
+					.trimmingCharacters(in: .whitespacesAndNewlines),
+				   !raw.isEmpty {
+					let c = categoryDisplay[raw.lowercased()] ?? raw
+					categoryDisplay[raw.lowercased()] = c
 					counts[c, default: 0] += 1
 					if out.topByCategory[c, default: []].count < 30 {
 						out.topByCategory[c, default: []].append(e)
 					}
 				}
 			}
-			out.categories = counts.sorted { $0.value > $1.value }.prefix(12).map { ($0.key, $0.value) }
+			out.categories = counts
+				.sorted {
+					$0.value != $1.value
+						? $0.value > $1.value
+						: $0.key.lowercased() < $1.key.lowercased()
+				}
+				.prefix(12).map { ($0.key, $0.value) }
 			if !gate.isCurrent(generation) { return Sections() }
 			out.browseCategories = HomeView._makeBrowseCategories(
 				byDate: byDate, categories: out.categories,
@@ -2484,10 +2549,10 @@ struct HomeView: View {
 		// rebuild superseded this one while waiting. Empty
 		// Home never waits (first paint).
 		if _touch.touching, !_sections.entries.isEmpty {
-			var waited: TimeInterval = 0
-			while _touch.touching, waited < 4 {
+			// No cap (was 4s): applying sections mid-scroll
+			// is the hitch; wait for true idle however long.
+			while _touch.touching {
 				try? await Task.sleep(nanoseconds: 200_000_000)
-				waited += 0.2
 				guard !Task.isCancelled, gate.isCurrent(generation)
 				else { return }
 			}
@@ -2597,8 +2662,15 @@ struct HomeView: View {
 		// the scroll reaches them.
 		HomeIconCache.prefetch(
 			(nextBuilt.hero + nextBuilt.top10 + nextBuilt.top10Games
-				+ nextBuilt.suggested + nextBuilt.entries)
+				+ nextBuilt.suggested + nextBuilt.recent
+				+ nextBuilt.gamesToTry + nextBuilt.gitHub)
 				.compactMap { $0.app.iconURL })
+		// Posters warm in the background too (low priority,
+		// bounded): Top 10 / Games / Suggested artwork is
+		// in the image cache before the scroll reaches it,
+		// so shelves paint settled instead of loading live.
+		_Top10Poster.prefetch(
+			nextBuilt.top10 + nextBuilt.top10Games + nextBuilt.suggested)
 		_persistSectionsSnapshot()
 		_persistHeroSnapshot()
 		if deferSwap { _startHeroTop10WaiterIfNeeded() }
@@ -2714,7 +2786,8 @@ struct HomeView: View {
 							}
 						} else { byBundle[id] = e }
 					}
-					if byName[e.normalizedName] == nil { byName[e.normalizedName] = e }
+					if !e.normalizedName.isEmpty,
+					   byName[e.normalizedName] == nil { byName[e.normalizedName] = e }
 				}
 				return (byBundle, byName)
 			}
@@ -2754,7 +2827,9 @@ struct HomeView: View {
 				var seen = Set<String>()
 				var seenNames = Set<String>()
 				func push(_ e: Entry) {
-					guard seenNames.insert(e.normalizedName).inserted else { return }
+					guard e.normalizedName.isEmpty
+						|| seenNames.insert(e.normalizedName).inserted
+					else { return }
 					if seen.insert(key(e)).inserted { result.append(e) }
 				}
 				var chartGames: [Entry] = []
@@ -2801,6 +2876,13 @@ struct HomeView: View {
 			return (top, games)
 		}.value
 		guard !Task.isCancelled, _rebuildGate.isCurrent(generation) else { return }
+		// Chart results apply at scroll idle too, never
+		// reordering shelves under the finger.
+		while _touch.touching {
+			try? await Task.sleep(nanoseconds: 200_000_000)
+			guard !Task.isCancelled, _rebuildGate.isCurrent(generation)
+			else { return }
+		}
 		var appliedTopToSections = false
 		if let top = out.top {
 			if var pending = Self._heroTop10Gate.pending {
@@ -3096,7 +3178,10 @@ struct HomeView: View {
 			// and never again — Home stayed empty until the user
 			// pulled to refresh.
 			.task(id: _sourceSetKey) {
-				await _sourcesVM.loadOnLaunch(Array(_sources))
+				await _sourcesVM.loadOnLaunch(
+					Array(_sources),
+					refresh: UserDefaults.standard.object(
+						forKey: AppUpdateChecker.launchCheckKey) as? Bool ?? true)
 			}
 			.task(id: _sourcesKey) { await _rebuildSections() }
 			// Hero + Top 10 apps refresh from their sources
@@ -3119,6 +3204,11 @@ struct HomeView: View {
 			.onReceive(SourcesViewModel.shared.$completedLoads.dropFirst()) { _ in
 				_bumpCatalogRevision()
 			}
+			// Globally hiding/unhiding an app elsewhere must
+			// rebuild Home too; nothing else invalidated it.
+			.onReceive(SourceCollections.shared.$hiddenApps.dropFirst()) { _ in
+				_bumpCatalogRevision()
+			}
 			.onReceive(SelfUpdateManager.shared.$available) { _availableUpdate = $0 }
 			.onReceive(SelfUpdateManager.shared.$prompted) { _ in
 				_selfUpdatePromptKey = "\(SelfUpdateManager.shared.prompted?.id ?? 0)-\(SelfUpdateManager.shared.postUpdate?.id ?? "")"
@@ -3134,6 +3224,13 @@ struct HomeView: View {
 			.onChange(of: _viewportHeight) { _ in _loadCustomBg() }
 			.onChange(of: _heroPage) { _ in
 				if !_hero.isEmpty { HomeHeroSnapshotStore.savePage(_heroPage) }
+			}
+			// A selected category that vanishes in a rebuild
+			// left Top Apps empty with no chip row to undo it.
+			.onChange(of: _categories.map(\.name)) { names in
+				if let category = _category, !names.contains(category) {
+					_category = nil
+				}
 			}
 			}
 		}
@@ -6237,7 +6334,7 @@ struct HomeView: View {
 				// repainted the fallback and reloaded the
 				// poster. All 10 stay alive; sideways
 				// scrolling never reloads a poster.
-				HStack(alignment: .top, spacing: 30) {
+				HStack(alignment: .top, spacing: 36) {
 					ForEach(Array(_top10.enumerated()), id: \.element.id) { index, entry in
 						_top10Card(entry, rank: index + 1)
 					}
@@ -6271,7 +6368,7 @@ struct HomeView: View {
 				// repainted the fallback and reloaded the
 				// poster. All 10 stay alive; sideways
 				// scrolling never reloads a poster.
-				HStack(alignment: .top, spacing: 30) {
+				HStack(alignment: .top, spacing: 36) {
 					ForEach(Array(_top10Games.enumerated()), id: \.element.id) { index, entry in
 						_top10Card(entry, rank: index + 1)
 					}
@@ -6287,18 +6384,20 @@ struct HomeView: View {
 		let colors = _Top10Poster.gradientColors(for: entry)
 		// Approved style: huge outlined rank behind the
 		// poster's bottom-leading edge, partly occluded by
-		// the poster; the 42pt leading reserve is the gap
-		// the number lives in, so posters never touch.
+		// the poster; the 54pt leading reserve is the gap
+		// the bigger number lives in, and the 36pt row
+		// spacing keeps it clear of the previous card, so
+		// numbers and posters never stick to each other.
 		return ZStack(alignment: .bottomLeading) {
 			_OutlinedRank(rank: rank)
-				.frame(width: 104, height: 104, alignment: .bottomLeading)
-				.offset(x: rank >= 10 ? -34 : -6, y: 6)
+				.frame(width: 122, height: 122, alignment: .bottomLeading)
+				.offset(x: rank >= 10 ? -32 : -4, y: 6)
 				.allowsHitTesting(false)
 				.accessibilityHidden(true)
 			_top10PosterCard(entry, colors: colors)
-				.offset(x: 42)
+				.offset(x: 54)
 		}
-		.frame(width: 182, height: 252, alignment: .bottomLeading)
+		.frame(width: 194, height: 252, alignment: .bottomLeading)
 		.contextMenu { _rowMenu(entry) }
 		.accessibilityElement(children: .contain)
 		.accessibilityLabel("\(rank). \(entry.name)")
@@ -6383,7 +6482,7 @@ struct HomeView: View {
 					.contentShape(Rectangle())
 				}
 				.buttonStyle(.plain)
-				_getButton(entry, style: .onImage)
+				_getButton(entry, style: .onImage, compact: true)
 					.frame(maxWidth: .infinity, alignment: .center)
 			}
 			.padding(.horizontal, 10)
@@ -6880,11 +6979,12 @@ struct HomeView: View {
 		.environment(\.layoutDirection, .leftToRight)
 	}
 
-	private func _getButton(_ entry: Entry, style: HomeGetButton.Style? = nil) -> some View {
+	private func _getButton(_ entry: Entry, style: HomeGetButton.Style? = nil,
+							compact: Bool = false) -> some View {
 		HomeGetButton(
 			app: entry.app, source: entry.source, sourceID: entry.sourceID,
 			style: style ?? (_showsHero ? .onField : .standard),
-			compact: _isLandscape && style == .onImage,
+			compact: compact || (_isLandscape && style == .onImage),
 			onHideFromHome: { _prefs.hideApp(appKey: entry.appKey, name: entry.name) },
 			onHideSourceFromHome: {
 				_prefs.hideSource(sourceKey: entry.sourceKey, name: entry.source.name ?? "")
@@ -9258,8 +9358,8 @@ private struct _OutlinedRank: View {
 		Canvas { context, size in
 			let text = "\(rank)" as NSString
 			let font = CTFontCreateWithFontDescriptor(
-				UIFont.systemFont(ofSize: 104, weight: .black)
-					.fontDescriptor as CTFontDescriptor, 104, nil)
+				UIFont.systemFont(ofSize: 122, weight: .black)
+					.fontDescriptor as CTFontDescriptor, 122, nil)
 			var x: CGFloat = 0
 			for i in 0..<text.length {
 				var glyph = CGGlyph()
@@ -9274,13 +9374,13 @@ private struct _OutlinedRank: View {
 						CGAffineTransform(translationX: x,
 										  y: size.height - 8)
 							.scaledBy(x: 1, y: -1))
-					// Clearer rank: faint fill + thick primary
-					// outline, readable light and dark alike.
-					context.fill(path, with: .color(.primary.opacity(0.14)))
+					// Old rank style back: thin white outline
+					// only, centre transparent so the Home
+					// field shows through, glyph bigger.
 					context.stroke(
 						path,
-						with: .color(.primary.opacity(0.95)),
-						lineWidth: 3.4)
+						with: .color(.white.opacity(0.92)),
+						lineWidth: 2.2)
 				}
 				x += advance.width
 			}
@@ -9302,10 +9402,16 @@ private struct _Top10Poster: View {
 	/// Owner of the stored image: identity reuse must never
 	/// show the previous app's poster.
 	@State private var _imageKey: String?
-	@State private var _iconFailed = false
+	/// Fallback state is keyed to its app: identity reuse
+	/// for another entry must not inherit a failed icon or
+	/// the previous app's App Store artwork.
+	@State private var _iconFailedKey: String?
 	/// App Store icon, only when the source ships no icon for
 	/// the colour + icon fallback.
-	@State private var _artwork: URL?
+	@State private var _artwork: (key: String, url: URL)?
+	private var _fallbackArtwork: URL? {
+		_artwork?.key == _key ? _artwork?.url : nil
+	}
 
 	/// Settled-poster cache: the FINAL poster each key's
 	/// load walk settled on, shared by every recreation
@@ -9507,6 +9613,58 @@ private struct _Top10Poster: View {
 		}
 	}
 	private static let _settledCache = _SettledPosterCache()
+	private static let _prefetchLock = NSLock()
+	private static var _prefetching: Set<String> = []
+
+	/// Background poster warming: fetch+decode each
+	/// entry's first poster candidates at low priority
+	/// into the shared image cache (the exact request
+	/// the card walk makes), bounded 4-wide on utility,
+	/// deduplicated, settled posters skipped. The card
+	/// then settles from cache with no live load, and
+	/// warming never competes with visible scrolling.
+	static func prefetch(_ entries: [HomeView.Entry]) {
+		var jobs: [(key: String, urls: [URL])] = []
+		_prefetchLock.lock()
+		for entry in entries.prefix(40) {
+			let key = _key(for: entry)
+			guard _settledCache.settledImage(for: key) == nil,
+			      !_prefetching.contains(key) else { continue }
+			let urls = Array(_candidates(for: entry).prefix(2))
+			guard !urls.isEmpty else { continue }
+			_prefetching.insert(key)
+			jobs.append((key, urls))
+		}
+		_prefetchLock.unlock()
+		guard !jobs.isEmpty else { return }
+		Task.detached(priority: .utility) {
+			await withTaskGroup(of: Void.self) { group in
+				var next = 0
+				while next < min(4, jobs.count) {
+					let job = jobs[next]; next += 1
+					group.addTask { await _warm(job) }
+				}
+				for await _ in group {
+					guard next < jobs.count else { continue }
+					let job = jobs[next]; next += 1
+					group.addTask { await _warm(job) }
+				}
+			}
+		}
+	}
+	private static func _warm(_ job: (key: String, urls: [URL])) async {
+		for url in job.urls {
+			for variant in AppStoreHelper.highResolutionVariants(url) {
+				_ = await _HeroArtworkImage._loadImage(
+					variant,
+					processor: _HomeDecode.fill(width: 140, height: 252),
+					lowPriority: true)
+			}
+		}
+		_prefetchLock.lock()
+		_prefetching.remove(job.key)
+		_prefetchLock.unlock()
+	}
 
 	/// How a candidate walk ended: a sharp close-aspect
 	/// poster settled it early, every candidate was
@@ -9810,7 +9968,7 @@ private struct _Top10Poster: View {
 				// recreation may retry (transient failure,
 				// metadata arriving late).
 				if _key == key, let pendingArtwork {
-					_artwork = pendingArtwork
+					_artwork = (key, pendingArtwork)
 				}
 				return
 			}
@@ -9823,7 +9981,7 @@ private struct _Top10Poster: View {
 			_image = bestImage
 			_imageKey = key
 			if let pendingArtwork {
-				_artwork = pendingArtwork
+				_artwork = (key, pendingArtwork)
 			}
 		}
 		/// Cancelled walk: keep the best poster already
@@ -9911,7 +10069,7 @@ private struct _Top10Poster: View {
 	/// letter is only for an app with no icon either.
 	private var _fallback: some View {
 		Group {
-			if let iconURL = (!_iconFailed ? entry.app.iconURL : nil) ?? _artwork {
+			if let iconURL = (_iconFailedKey != _key ? entry.app.iconURL : nil) ?? _fallbackArtwork {
 				LazyImage(url: iconURL) { state in
 					if let image = state.image {
 						image.resizable().scaledToFill()
@@ -9933,7 +10091,7 @@ private struct _Top10Poster: View {
 						// advance to the App Store artwork;
 						// if that fails too, the letter shows.
 						if iconURL == entry.app.iconURL {
-							_iconFailed = true
+							_iconFailedKey = _key
 						} else {
 							_artwork = nil
 						}
@@ -9975,10 +10133,16 @@ private struct _ShelfPoster: View {
 	/// Owner of the stored image: identity reuse must never
 	/// show the previous app's poster.
 	@State private var _imageKey: String?
-	@State private var _iconFailed = false
+	/// Fallback state is keyed to its app: identity reuse
+	/// for another entry must not inherit a failed icon or
+	/// the previous app's App Store artwork.
+	@State private var _iconFailedKey: String?
 	/// App Store icon, only when the source ships no icon
 	/// for the colour + icon fallback.
-	@State private var _artwork: URL?
+	@State private var _artwork: (key: String, url: URL)?
+	private var _fallbackArtwork: URL? {
+		_artwork?.key == _key ? _artwork?.url : nil
+	}
 
 	private var _candidates: [URL] {
 		var seen = Set<String>()
@@ -10129,7 +10293,7 @@ private struct _ShelfPoster: View {
 		guard _image == nil || _imageKey != _key else { return }
 		guard let bundleID = app.id, !bundleID.isEmpty else { return }
 		let meta = await AppMetadataLookup.metadata(for: bundleID)
-		_artwork = meta.artworkURL
+		_artwork = meta.artworkURL.map { (_key, $0) }
 		var shots = meta.screenshotURLs ?? []
 		if shots.isEmpty {
 			shots = await AppStoreHelper.screenshots(for: bundleID)
@@ -10142,7 +10306,7 @@ private struct _ShelfPoster: View {
 	/// only for an app with no icon either.
 	private var _fallback: some View {
 		Group {
-			if let iconURL = (!_iconFailed ? app.iconURL : nil) ?? _artwork {
+			if let iconURL = (_iconFailedKey != _key ? app.iconURL : nil) ?? _fallbackArtwork {
 				LazyImage(url: iconURL) { state in
 					if let image = state.image {
 						image.resizable().scaledToFill()
@@ -10161,7 +10325,7 @@ private struct _ShelfPoster: View {
 				.background {
 					_PosterFailureProbe(url: iconURL, width: 84) { _ in
 						if iconURL == app.iconURL {
-							_iconFailed = true
+							_iconFailedKey = _key
 						} else {
 							_artwork = nil
 						}

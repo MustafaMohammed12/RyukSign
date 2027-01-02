@@ -198,6 +198,15 @@ struct HomeGetButton: View {
 	/// EVERY pill on EVERY render — dozens of pills, re-rendered
 	/// on every download-progress tick, was Home's scroll hitch.
 	@State private var _isInstalled = false
+	/// Which app _isInstalled belongs to: an async answer
+	/// for a previous app must never paint this pill OPEN
+	/// (the closure captures the old app value, so comparing
+	/// against it always matched). Identity reuse and
+	/// late answers are both fenced by this key.
+	@State private var _installedKey = ""
+	private var _installedNow: Bool {
+		_isInstalled && _installedKey == app.currentUniqueId
+	}
 
 	private var _update: AppUpdate? {
 		// Cheap gate: an update can only exist for a Library
@@ -214,9 +223,17 @@ struct HomeGetButton: View {
 
 	/// Cheap gate first: apps with no Library copy (almost
 	/// every pill) never touch Core Data at all.
+	private func _installedIDs() -> [String] {
+		guard let bundleID = app.id,
+			  _checker.libraryKeys.contains(bundleID) else { return [] }
+		return _checker.libraryMatches(bundleID: bundleID, name: app.currentName)
+			.flatMap { [$0.entry.identifier, $0.entry.originalIdentifier].compactMap { $0 } } + [bundleID]
+	}
+
 	private func _refreshInstalled() {
 		guard let bundleID = app.id, _checker.libraryKeys.contains(bundleID) else {
 			_isInstalled = false
+			_installedKey = app.currentUniqueId
 			return
 		}
 		// OPEN only when actually installed; a signed copy sitting
@@ -225,14 +242,17 @@ struct HomeGetButton: View {
 		// every signed/imported app per pill: on foreground
 		// return every visible pill ran getAllApps() in the
 		// same frame, which was a large part of the hang.
-		let ids = _checker.libraryMatches(bundleID: bundleID, name: app.currentName)
-			.flatMap { [$0.entry.identifier, $0.entry.originalIdentifier].compactMap { $0 } } + [bundleID]
+		let ids = _installedIDs()
 		// Off-main/coalesced (see AppOpener.refreshInstalled):
 		// synchronous LS asks from every pill on foreground
 		// return froze the first frames back.
 		let key = app.currentUniqueId
 		AppOpener.refreshInstalled(anyOf: ids) { installed in
-			if app.currentUniqueId == key { _isInstalled = installed }
+			// Tagged, not compared against the captured app:
+			// if this state now serves another app, the key
+			// mismatch keeps this answer off its pill.
+			_isInstalled = installed
+			_installedKey = key
 		}
 	}
 
@@ -289,7 +309,7 @@ struct HomeGetButton: View {
 		let download = _downloads.download(for: app)
 			?? update.flatMap { _downloads.download(for: $0) }
 		let title = update != nil ? String.localized("UPDATE")
-			: _isInstalled ? String.localized("OPEN") : String.localized("GET")
+			: _installedNow ? String.localized("OPEN") : String.localized("GET")
 		return Group {
 			if let download {
 				// Clear interactive glass (not flat): only the
@@ -329,6 +349,7 @@ struct HomeGetButton: View {
 		.wasmAnimated(title)
 		.wasmAnimated(download != nil)
 		.onAppear { _syncSignature() }
+		.onChange(of: app.currentUniqueId) { _ in _syncSignature() }
 		.onReceive(DownloadManager.shared.$downloads.dropFirst()) { _syncDownloadOnly(in: $0) }
 		.onReceive(AppUpdateChecker.shared.$updates.dropFirst()) { _ in _syncSignature() }
 		.onReceive(AppUpdateChecker.shared.$libraryKeys.dropFirst()) { _ in _syncSignature() }
@@ -344,7 +365,7 @@ struct HomeGetButton: View {
 
 	private var _title: String {
 		if _update != nil { return .localized("UPDATE") }
-		if _isInstalled { return .localized("OPEN") }
+		if _installedNow { return .localized("OPEN") }
 		return .localized("GET")
 	}
 
@@ -355,7 +376,7 @@ struct HomeGetButton: View {
 		// column until rows overflowed the screen edge. Hero
 		// (onImage) keeps a slightly larger target.
 		HStack(spacing: 6) {
-			if !hasUpdate && !_isInstalled {
+			if !hasUpdate && !_installedNow {
 				Image(systemName: "arrow.down.circle.fill")
 					.font(.wasm(size: HomeGetPillMetrics.fontSize(
 						onImage: style == .onImage, compact: compact), weight: .bold))
@@ -381,10 +402,19 @@ struct HomeGetButton: View {
 
 	private func _primaryAction() {
 		AppOpener.invalidateInstalledCache()
-		_refreshInstalled()
+		// Act on a fresh answer, not the cached pill face:
+		// the async refresh lands after this tap, so a stale
+		// GET downloaded an already-installed app (and a
+		// stale OPEN failed on an uninstalled one). One
+		// synchronous check on a deliberate tap is cheap;
+		// apps outside the Library skip it entirely.
+		let ids = _installedIDs()
+		let installed = !ids.isEmpty && AppOpener.isInstalled(anyOf: ids)
+		_isInstalled = installed
+		_installedKey = app.currentUniqueId
 		if let update = _update {
 			DownloadManager.shared.startDownload(for: update.best.app, from: update.best.sourceID)
-		} else if _isInstalled {
+		} else if installed {
 			_openInstalled()
 		} else {
 			DownloadManager.shared.startDownload(for: app, from: sourceID)
@@ -420,7 +450,7 @@ struct HomeGetButton: View {
 		}
 		if _download == nil {
 			Button(_title, systemImage: _update != nil ? "arrow.triangle.2.circlepath"
-				   : _isInstalled ? "app.badge.checkmark" : "arrow.down.circle") {
+				   : _installedNow ? "app.badge.checkmark" : "arrow.down.circle") {
 				_primaryAction()
 			}
 			Divider()
@@ -744,7 +774,10 @@ enum HomeIconCache {
 	static func prefetch(_ urls: [URL]) {
 		var jobs: [(URL, String)] = []
 		_diskLock.lock()
-		for url in urls.prefix(240) {
+		// Collect up to 240 uncached jobs from the whole
+		// list: prefixing first meant a warm head starved
+		// every uncached icon behind it, forever.
+		for url in urls where jobs.count < 240 {
 			let key = key(for: url)
 			guard _decoded.object(forKey: key as NSString) == nil,
 			      !_prefetching.contains(key) else { continue }
@@ -756,7 +789,7 @@ enum HomeIconCache {
 		Task.detached(priority: .utility) {
 			await withTaskGroup(of: Void.self) { group in
 				var next = 0
-				while next < min(12, jobs.count) {
+				while next < min(6, jobs.count) {
 					let job = jobs[next]; next += 1
 					group.addTask { await _prefetchOne(job) }
 				}
@@ -878,6 +911,10 @@ struct HomeAppIcon: View {
 			let load = Task { try? await ImagePipeline.shared.image(for: request) }
 			guard let loaded = await load.value else { return }
 			HomeIconCache.store(loaded, forKey: key)
+			// A recycled view may already show another icon;
+			// the cache above still got this one, but state
+			// must not be overwritten under the new app.
+			guard !Task.isCancelled else { return }
 			_loaded = (key, loaded)
 		}
 	}

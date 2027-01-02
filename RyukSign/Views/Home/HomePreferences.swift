@@ -102,8 +102,12 @@ final class HomePreferences: ObservableObject {
 	private let _defaults = UserDefaults.standard
 
 	private init() {
+		// Dedupe: a duplicated saved id would render the
+		// same section twice with one ForEach identity.
+		var seenSections = Set<HomeSectionID>()
 		let savedOrder = (_defaults.stringArray(forKey: Key.order) ?? [])
 			.compactMap(HomeSectionID.init(rawValue:))
+			.filter { seenSections.insert($0).inserted }
 		// Stale ids dropped, sections added later slot in at their
 		// default position instead of vanishing or jumping to the end.
 		var merged = savedOrder
