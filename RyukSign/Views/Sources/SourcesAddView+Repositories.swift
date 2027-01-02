@@ -12,8 +12,17 @@ import UIKit.UIImpactFeedbackGenerator
 extension SourcesAddView {
 	// MARK: - Fetch Ryuk Repos List
 	func _fetchRyukReposList() async {
-		await MainActor.run {
+		// One fetch at a time: .task, the retry alert and
+		// the section button could all race the same list.
+		let shouldFetch = await MainActor.run { () -> Bool in
+			guard !_isFetchingRyukRepos else { return false }
+			_isFetchingRyukRepos = true
 			ryukReposFetchError = nil
+			return true
+		}
+		guard shouldFetch else { return }
+		defer {
+			Task { @MainActor in _isFetchingRyukRepos = false }
 		}
 
 		do {
@@ -65,7 +74,7 @@ extension SourcesAddView {
 	func _addRyukRepos() {
 		guard !ryukRepos.isEmpty else {
 			_isAddingRyukRepos = false
-			Toast.error(String.localized("No Ryuk repositories available"), duration: .sticky)
+			Toast.error(String.localized("No WasmSign repositories available"), duration: .sticky)
 			return
 		}
 
@@ -79,7 +88,7 @@ extension SourcesAddView {
 					Toast.error(String.localized("Failed to fetch repository data. Please check your connection and try again."), duration: .sticky)
 				} else {
 					Storage.shared.addSources(repos: dict) { _ in
-						Toast.success(String.localized("Successfully added %lld Ryuk repositories", arguments: dict.count))
+						Toast.success(String.localized("Successfully added %lld WasmSign repositories", arguments: dict.count))
 						_isAddingRyukRepos = false
 						_refreshFilteredRecommendedSourcesData()
 						dismiss()
@@ -90,7 +99,7 @@ extension SourcesAddView {
 	}
 
 	func _fetchRecommendedRepositories() async {
-		let fetched = await FR.fetchRepositories(from: recommendedSources)
+		let fetched = await FR.fetchRepositories(from: Self.recommendedSources)
 		await MainActor.run {
 			recommendedSourcesData = fetched
 			_refreshFilteredRecommendedSourcesData()
@@ -106,14 +115,19 @@ extension SourcesAddView {
 			return
 		}
 
-		let handler = ASDeobfuscator(with: code)
-		let repoUrls = handler.decode().compactMap { URL(string: $0) }
-		guard !repoUrls.isEmpty else {
-			competion(false, 0)
-			return
-		}
-
 		Task {
+			// Clipboard decode (base64/decrypt/split of an
+			// arbitrarily large paste) off the main thread;
+			// it ran in the button action before.
+			let repoUrls = await Task.detached(priority: .userInitiated) {
+				ASDeobfuscator(with: code).decode()
+					.compactMap { URL(string: $0) }
+			}.value
+			guard !repoUrls.isEmpty else {
+				await MainActor.run { competion(false, 0) }
+				return
+			}
+
 			let fetched = await FR.fetchRepositories(from: repoUrls)
 
 			let dict = Dictionary(fetched, uniquingKeysWith: { first, _ in first })
@@ -123,7 +137,9 @@ extension SourcesAddView {
 					competion(false, 0)
 				} else {
 					Storage.shared.addSources(repos: dict) { _ in
-						competion(true, dict.count)
+						// Completion thread isn't Storage's
+						// contract; the caller touches UI state.
+						Task { @MainActor in competion(true, dict.count) }
 					}
 				}
 			}
