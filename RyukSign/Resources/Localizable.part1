@@ -9514,91 +9514,91 @@
         }
       }
     },
-    "Open WasmSign to finish pairing.": {
+    "Open Wasmio to finish pairing.": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "افتح WasmSign عشان تكمّل الاقتران."
+            "value": "افتح Wasmio عشان تكمّل الاقتران."
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Otevřete WasmSign a dokončete párování."
+            "value": "Otevřete Wasmio a dokončete párování."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Öffne WasmSign, um die Kopplung abzuschließen."
+            "value": "Öffne Wasmio, um die Kopplung abzuschließen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open WasmSign to finish pairing."
+            "value": "Open Wasmio to finish pairing."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abre WasmSign para terminar el emparejamiento."
+            "value": "Abre Wasmio para terminar el emparejamiento."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ouvrez WasmSign pour terminer le jumelage."
+            "value": "Ouvrez Wasmio pour terminer le jumelage."
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Buka WasmSign untuk menyelesaikan pemasangan."
+            "value": "Buka Wasmio untuk menyelesaikan pemasangan."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apri WasmSign per completare l'abbinamento."
+            "value": "Apri Wasmio per completare l'abbinamento."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "WasmSignを開いてペアリングを完了してください。"
+            "value": "Wasmioを開いてペアリングを完了してください。"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Otwórz WasmSign, aby dokończyć parowanie."
+            "value": "Otwórz Wasmio, aby dokończyć parowanie."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Откройте WasmSign, чтобы завершить сопряжение."
+            "value": "Откройте Wasmio, чтобы завершить сопряжение."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eşleştirmeyi bitirmek için WasmSign'ı açın."
+            "value": "Eşleştirmeyi bitirmek için Wasmio'ı açın."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mở WasmSign để hoàn tất ghép nối."
+            "value": "Mở Wasmio để hoàn tất ghép nối."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开 WasmSign 以完成配对。"
+            "value": "打开 Wasmio 以完成配对。"
           }
         }
       }
@@ -14558,91 +14558,91 @@
         }
       }
     },
-    "Open WasmSign again to finish installing the certificate.": {
+    "Open Wasmio again to finish installing the certificate.": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "افتح WasmSign تاني عشان تكمّل تثبيت الشهادة."
+            "value": "افتح Wasmio تاني عشان تكمّل تثبيت الشهادة."
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Otevřete znovu WasmSign a dokončete instalaci certifikátu."
+            "value": "Otevřete znovu Wasmio a dokončete instalaci certifikátu."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Öffne WasmSign erneut, um die Installation des Zertifikats abzuschließen."
+            "value": "Öffne Wasmio erneut, um die Installation des Zertifikats abzuschließen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open WasmSign again to finish installing the certificate."
+            "value": "Open Wasmio again to finish installing the certificate."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vuelve a abrir WasmSign para terminar de instalar el certificado."
+            "value": "Vuelve a abrir Wasmio para terminar de instalar el certificado."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rouvre WasmSign pour terminer l'installation du certificat."
+            "value": "Rouvre Wasmio pour terminer l'installation du certificat."
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Buka WasmSign lagi untuk menyelesaikan pemasangan sertifikat."
+            "value": "Buka Wasmio lagi untuk menyelesaikan pemasangan sertifikat."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Riapri WasmSign per completare l'installazione del certificato."
+            "value": "Riapri Wasmio per completare l'installazione del certificato."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "証明書のインストールを完了するには、WasmSignをもう一度開いてください。"
+            "value": "証明書のインストールを完了するには、Wasmioをもう一度開いてください。"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Otwórz ponownie WasmSign, aby dokończyć instalację certyfikatu."
+            "value": "Otwórz ponownie Wasmio, aby dokończyć instalację certyfikatu."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Снова откройте WasmSign, чтобы завершить установку сертификата."
+            "value": "Снова откройте Wasmio, чтобы завершить установку сертификата."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sertifikayı yüklemeyi bitirmek için WasmSign'ı tekrar aç."
+            "value": "Sertifikayı yüklemeyi bitirmek için Wasmio'ı tekrar aç."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mở lại WasmSign để hoàn tất cài đặt chứng nhận."
+            "value": "Mở lại Wasmio để hoàn tất cài đặt chứng nhận."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "再次打开 WasmSign 以完成证书安装。"
+            "value": "再次打开 Wasmio 以完成证书安装。"
           }
         }
       }
@@ -42322,85 +42322,85 @@
         }
       }
     },
-    "Hooks via CydiaSubstrate. The app doesn't include it, so WasmSign adds ElleKit (a Substrate replacement) automatically when signing.": {
+    "Hooks via CydiaSubstrate. The app doesn't include it, so Wasmio adds ElleKit (a Substrate replacement) automatically when signing.": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "بيربط بـ CydiaSubstrate. التطبيق مش فيه، فـ WasmSign بيزوّد ElleKit (بديل Substrate) تلقائيًا وقت التوقيع."
+            "value": "بيربط بـ CydiaSubstrate. التطبيق مش فيه، فـ Wasmio بيزوّد ElleKit (بديل Substrate) تلقائيًا وقت التوقيع."
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Háčkuje přes CydiaSubstrate. Aplikace ho neobsahuje, takže WasmSign při podepisování automaticky přidá ElleKit (náhradu za Substrate)."
+            "value": "Háčkuje přes CydiaSubstrate. Aplikace ho neobsahuje, takže Wasmio při podepisování automaticky přidá ElleKit (náhradu za Substrate)."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hookt über CydiaSubstrate. Die App enthält es nicht, daher fügt WasmSign beim Signieren automatisch ElleKit (einen Substrate-Ersatz) hinzu."
+            "value": "Hookt über CydiaSubstrate. Die App enthält es nicht, daher fügt Wasmio beim Signieren automatisch ElleKit (einen Substrate-Ersatz) hinzu."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Engancha mediante CydiaSubstrate. La app no lo incluye, así que WasmSign añade ElleKit (un reemplazo de Substrate) automáticamente al firmar."
+            "value": "Engancha mediante CydiaSubstrate. La app no lo incluye, así que Wasmio añade ElleKit (un reemplazo de Substrate) automáticamente al firmar."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Accroche via CydiaSubstrate. L’app ne l’inclut pas, donc WasmSign ajoute automatiquement ElleKit (un remplacement de Substrate) lors de la signature."
+            "value": "Accroche via CydiaSubstrate. L’app ne l’inclut pas, donc Wasmio ajoute automatiquement ElleKit (un remplacement de Substrate) lors de la signature."
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mengaitkan melalui CydiaSubstrate. Aplikasi tidak menyertakannya, jadi WasmSign menambahkan ElleKit (pengganti Substrate) secara otomatis saat menandatangani."
+            "value": "Mengaitkan melalui CydiaSubstrate. Aplikasi tidak menyertakannya, jadi Wasmio menambahkan ElleKit (pengganti Substrate) secara otomatis saat menandatangani."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Si aggancia tramite CydiaSubstrate. L'app non lo include, quindi WasmSign aggiunge automaticamente ElleKit (un sostituto di Substrate) durante la firma."
+            "value": "Si aggancia tramite CydiaSubstrate. L'app non lo include, quindi Wasmio aggiunge automaticamente ElleKit (un sostituto di Substrate) durante la firma."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "CydiaSubstrate経由でフックします。アプリに含まれていないため、WasmSignは署名時にElleKit（Substrateの代替）を自動で追加します。"
+            "value": "CydiaSubstrate経由でフックします。アプリに含まれていないため、Wasmioは署名時にElleKit（Substrateの代替）を自動で追加します。"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hakuje poprzez CydiaSubstrate. Aplikacja go nie zawiera, więc WasmSign automatycznie dodaje ElleKit (zamiennik Substrate) podczas podpisywania."
+            "value": "Hakuje poprzez CydiaSubstrate. Aplikacja go nie zawiera, więc Wasmio automatycznie dodaje ElleKit (zamiennik Substrate) podczas podpisywania."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Перехватывает через CydiaSubstrate. Приложение его не содержит, поэтому WasmSign автоматически добавляет ElleKit (замену Substrate) при подписи."
+            "value": "Перехватывает через CydiaSubstrate. Приложение его не содержит, поэтому Wasmio автоматически добавляет ElleKit (замену Substrate) при подписи."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "CydiaSubstrate üzerinden hook yapar. Uygulama bunu içermiyor, bu yüzden WasmSign imzalarken otomatik olarak ElleKit (bir Substrate alternatifi) ekler."
+            "value": "CydiaSubstrate üzerinden hook yapar. Uygulama bunu içermiyor, bu yüzden Wasmio imzalarken otomatik olarak ElleKit (bir Substrate alternatifi) ekler."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hook qua CydiaSubstrate. Ứng dụng không có sẵn nó, nên WasmSign tự động thêm ElleKit (bản thay thế Substrate) khi ký."
+            "value": "Hook qua CydiaSubstrate. Ứng dụng không có sẵn nó, nên Wasmio tự động thêm ElleKit (bản thay thế Substrate) khi ký."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "通过 CydiaSubstrate 进行 hook。应用未包含它，因此 WasmSign 会在签名时自动添加 ElleKit（一个 Substrate 替代品）。"
+            "value": "通过 CydiaSubstrate 进行 hook。应用未包含它，因此 Wasmio 会在签名时自动添加 ElleKit（一个 Substrate 替代品）。"
           }
         }
       }
@@ -47965,14 +47965,4 @@
           }
         },
         "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ungültige URL"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "URL no válida"
-          }
-      
+          "stringUnit":
