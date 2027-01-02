@@ -15,7 +15,7 @@ class TweakHandler {
 
 	private let _app: URL
 	private var _options: Options
-	/// Signing WasmSign itself: the bundled fixes in the bundle root /
+	/// Signing Wasmio itself: the bundled fixes in the bundle root /
 	/// Frameworks are our resources, not injected tweaks. The removal
 	/// pass below used to delete (fix off) or relocate to Frameworks/
 	/// (fix on) that root copy, so the installed app could no longer
@@ -156,7 +156,7 @@ class TweakHandler {
 	}
 
 	public func getInputFiles() async throws {
-		// Signing WasmSign itself (self-update): never inject,
+		// Signing Wasmio itself (self-update): never inject,
 		// never remove, never require a bundled dylib. The global
 		// signing options (Fix File Picker, user tweaks, ellekit)
 		// are for other apps; applying them here is what stripped

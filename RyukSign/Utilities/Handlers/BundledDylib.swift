@@ -11,7 +11,7 @@ import Foundation
 /// SandboxEscapeBlock).
 ///
 /// `Bundle.main.url(forResource:withExtension:)` alone is not enough:
-/// it only searches the bundle root (and .lproj folders). When WasmSign
+/// it only searches the bundle root (and .lproj folders). When Wasmio
 /// signs itself, an earlier version's tweak pass treated the bundled
 /// root copy as an injected tweak — deleting it when the fix was off,
 /// or moving it to Frameworks/ when it was on — so the installed app

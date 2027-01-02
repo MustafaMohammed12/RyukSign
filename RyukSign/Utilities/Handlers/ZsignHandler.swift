@@ -32,7 +32,7 @@ final class ZsignHandler {
 	func disinject() async throws {
 		// Self-update: the remove-dylibs list is a global signing
 		// option for other apps. Never strip load commands from
-		// WasmSign's own bundle.
+		// Wasmio's own bundle.
 		guard !_isSelfBundle else { return }
 		// This runs after injection, so a bundled fix the user just
 		// enabled must not be stripped again because its load path
