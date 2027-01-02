@@ -47,7 +47,7 @@ struct FilesCompressionView: View {
 				Toggle(String.localized("Remember Last Export Location"), systemImage: "clock.arrow.circlepath", isOn: $_useLastExportLocation)
 					.settingsAnchor(String.localized("Remember Last Export Location"))
 			} footer: {
-				Text(verbatim: .localized("Reopen the Save to Files picker at the last folder you used instead of always starting at the WasmSign documents folder."))
+				Text(verbatim: .localized("Reopen the Save to Files picker at the last folder you used instead of always starting at the Wasmio documents folder."))
 			}
 
 			Section {

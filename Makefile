@@ -67,7 +67,7 @@ $(SCHEMES):
 	ln -sf "$(STAGE)/Payload" Payload
 	
 	mkdir -p packages
-	zip -r9 "packages/WasmSign.ipa" Payload
+	zip -r9 "packages/Wasmio.ipa" Payload
 
 	@for entry in \
 	    "Payload/$@.app/FilePickerFix.dylib" \
@@ -75,14 +75,14 @@ $(SCHEMES):
 	    "Payload/$@.app/SandboxEscapeBlock.dylib" \
 	    "Payload/$@.app/Frameworks/SandboxEscapeBlock.dylib" \
 	    "Payload/$@.app/ArcadeGames.png"; do \
-	    unzip -l "packages/WasmSign.ipa" "$$entry" >/dev/null 2>&1 \
-	        || { echo "error: $$entry missing from packages/WasmSign.ipa" >&2; exit 1; }; \
+	    unzip -l "packages/Wasmio.ipa" "$$entry" >/dev/null 2>&1 \
+	        || { echo "error: $$entry missing from packages/Wasmio.ipa" >&2; exit 1; }; \
 	done
-	@echo "Bundled dylibs verified inside packages/WasmSign.ipa"
+	@echo "Bundled dylibs verified inside packages/Wasmio.ipa"
 	# Same alternate-icon verification against the final IPA
 	# itself: staging checks cannot catch a zip step that
 	# dropped or mangled icon files/declarations.
-	python3 scripts/verify-alternate-icons.py "packages/WasmSign.ipa"
+	python3 scripts/verify-alternate-icons.py "packages/Wasmio.ipa"
 
 maccatalyst:
 	xcodebuild \

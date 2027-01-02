@@ -184,7 +184,7 @@ final class WatchlistManager: ObservableObject {
 
 		if overflow > 0, postSummary {
 			let content = UNMutableNotificationContent()
-			content.title = "WasmSign"
+			content.title = "Wasmio"
 			content.body = "\(overflow) more updates available"
 			content.sound = .default
 			content.badge = NSNumber(value: GeneralUpdatesModel.shared.badgeCount)

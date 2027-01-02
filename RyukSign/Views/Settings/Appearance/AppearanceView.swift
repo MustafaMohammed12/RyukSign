@@ -76,7 +76,7 @@ struct AppearanceView: View {
 				GlassTransparencySlider()
 					.settingsAnchor(String.localized("Glass Transparency"))
 			} footer: {
-				Text(verbatim: .localized("How clear the glass is across WasmSign — the tab bar, glass buttons and glass cards. Slide to Clear for fully transparent Liquid Glass, or to Frosted for a tinted, frosted look. Applies as soon as you let go of the slider."))
+				Text(verbatim: .localized("How clear the glass is across Wasmio — the tab bar, glass buttons and glass cards. Slide to Clear for fully transparent Liquid Glass, or to Frosted for a tinted, frosted look. Applies as soon as you let go of the slider."))
 			}
 
 			NBSection(String.localized("Font")) {
@@ -320,7 +320,7 @@ struct AppearanceView: View {
 				.fill(Color.accentColor.opacity(0.85))
 				.frame(width: 52, height: 52)
 			VStack(alignment: .leading, spacing: 5) {
-				Text(verbatim: "WasmSign")
+				Text(verbatim: "Wasmio")
 					.font(.wasm(.body).weight(.semibold))
 					.lineLimit(1)
 				if _libraryRowStyle == .chips {

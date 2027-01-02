@@ -187,32 +187,32 @@ struct AppIconView: View {
 
 	// dont translate
 	var sections: [(title: String, icons: [AltIcon])] = [
-		("WasmSign", [
-			AltIcon(displayName: "WasmSign Teal", author: "Mustafa", key: nil),
-			AltIcon(displayName: "WasmSign Dark", author: "Mustafa", key: "WasmDark"),
-			AltIcon(displayName: "WasmSign Peach", author: "Mustafa", key: "WasmPeach"),
-			AltIcon(displayName: "WasmSign Pastel", author: "Mustafa", key: "WasmPastel"),
-			AltIcon(displayName: "WasmSign Mint", author: "Mustafa", key: "WasmMint"),
-			AltIcon(displayName: "WasmSign Aurora", author: "Mustafa", key: "WasmAurora"),
-			AltIcon(displayName: "WasmSign Sunset", author: "Mustafa", key: "WasmSunset"),
-			AltIcon(displayName: "WasmSign Ocean", author: "Mustafa", key: "WasmOcean"),
-			AltIcon(displayName: "WasmSign Rose", author: "Mustafa", key: "WasmRose"),
-			AltIcon(displayName: "WasmSign Bubble", author: "Mustafa", key: "WasmBubble"),
-			AltIcon(displayName: "WasmSign Aqua Light", author: "Mustafa", key: "WasmAquaLight"),
-			AltIcon(displayName: "WasmSign Aqua Dark", author: "Mustafa", key: "WasmAquaDark"),
-			AltIcon(displayName: "WasmSign Glow Dark", author: "Mustafa", key: "WasmGlowDark"),
-			AltIcon(displayName: "WasmSign Glass Light", author: "Mustafa", key: "WasmGlassLight"),
-			AltIcon(displayName: "WasmSign Wave Light", author: "Mustafa", key: "WasmWaveLight"),
-			AltIcon(displayName: "WasmSign Violet Light", author: "Mustafa", key: "WasmVioletLight"),
-			AltIcon(displayName: "WasmSign Mint Light", author: "Mustafa", key: "WasmMintLight")
+		("Wasmio", [
+			AltIcon(displayName: "Wasmio Teal", author: "Mustafa", key: nil),
+			AltIcon(displayName: "Wasmio Dark", author: "Mustafa", key: "WasmDark"),
+			AltIcon(displayName: "Wasmio Peach", author: "Mustafa", key: "WasmPeach"),
+			AltIcon(displayName: "Wasmio Pastel", author: "Mustafa", key: "WasmPastel"),
+			AltIcon(displayName: "Wasmio Mint", author: "Mustafa", key: "WasmMint"),
+			AltIcon(displayName: "Wasmio Aurora", author: "Mustafa", key: "WasmAurora"),
+			AltIcon(displayName: "Wasmio Sunset", author: "Mustafa", key: "WasmSunset"),
+			AltIcon(displayName: "Wasmio Ocean", author: "Mustafa", key: "WasmOcean"),
+			AltIcon(displayName: "Wasmio Rose", author: "Mustafa", key: "WasmRose"),
+			AltIcon(displayName: "Wasmio Bubble", author: "Mustafa", key: "WasmBubble"),
+			AltIcon(displayName: "Wasmio Aqua Light", author: "Mustafa", key: "WasmAquaLight"),
+			AltIcon(displayName: "Wasmio Aqua Dark", author: "Mustafa", key: "WasmAquaDark"),
+			AltIcon(displayName: "Wasmio Glow Dark", author: "Mustafa", key: "WasmGlowDark"),
+			AltIcon(displayName: "Wasmio Glass Light", author: "Mustafa", key: "WasmGlassLight"),
+			AltIcon(displayName: "Wasmio Wave Light", author: "Mustafa", key: "WasmWaveLight"),
+			AltIcon(displayName: "Wasmio Violet Light", author: "Mustafa", key: "WasmVioletLight"),
+			AltIcon(displayName: "Wasmio Mint Light", author: "Mustafa", key: "WasmMintLight")
 		]),
-		("WasmSign Classics", [
-			AltIcon(displayName: "WasmSign Classic", author: "Ryuk", key: "RyukSign"),
-			AltIcon(displayName: "WasmSign White", author: "Ryuk", key: "RyukSignWhite"),
-			AltIcon(displayName: "WasmSign Black", author: "Ryuk", key: "RyukSignBlack"),
-			AltIcon(displayName: "WasmSign V2", author: "Ryuk", key: "RyukSignV2"),
-			AltIcon(displayName: "WasmSign Classic", author: "Ryuk", key: "RyukSignClassic"),
-			AltIcon(displayName: "WasmSign OG", author: "Ryuk", key: "RyukSignOG")
+		("Wasmio Classics", [
+			AltIcon(displayName: "Wasmio Classic", author: "Ryuk", key: "RyukSign"),
+			AltIcon(displayName: "Wasmio White", author: "Ryuk", key: "RyukSignWhite"),
+			AltIcon(displayName: "Wasmio Black", author: "Ryuk", key: "RyukSignBlack"),
+			AltIcon(displayName: "Wasmio V2", author: "Ryuk", key: "RyukSignV2"),
+			AltIcon(displayName: "Wasmio Classic", author: "Ryuk", key: "RyukSignClassic"),
+			AltIcon(displayName: "Wasmio OG", author: "Ryuk", key: "RyukSignOG")
 		]),
 		("Feather", [
 			AltIcon(displayName: "Feather", author: "claration", key: "Feather"),

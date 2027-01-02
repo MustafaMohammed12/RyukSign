@@ -1,4 +1,14 @@
-  },
+ {
+            "state": "translated",
+            "value": "Ungültige URL"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "URL no válida"
+          }
+        },
         "fr": {
           "stringUnit": {
             "state": "translated",
@@ -4285,85 +4295,85 @@
         }
       }
     },
-    "Needs CydiaSubstrate. The app doesn't include it, so WasmSign adds ElleKit automatically when signing.": {
+    "Needs CydiaSubstrate. The app doesn't include it, so Wasmio adds ElleKit automatically when signing.": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "محتاج CydiaSubstrate. التطبيق مش فيه، فـ WasmSign بيزوّد ElleKit تلقائيًا وقت التوقيع."
+            "value": "محتاج CydiaSubstrate. التطبيق مش فيه، فـ Wasmio بيزوّد ElleKit تلقائيًا وقت التوقيع."
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vyžaduje CydiaSubstrate. Aplikace ho neobsahuje, takže WasmSign při podepisování automaticky přidá ElleKit."
+            "value": "Vyžaduje CydiaSubstrate. Aplikace ho neobsahuje, takže Wasmio při podepisování automaticky přidá ElleKit."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Benötigt CydiaSubstrate. Die App enthält es nicht, daher fügt WasmSign beim Signieren automatisch ElleKit hinzu."
+            "value": "Benötigt CydiaSubstrate. Die App enthält es nicht, daher fügt Wasmio beim Signieren automatisch ElleKit hinzu."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Necesita CydiaSubstrate. La app no lo incluye, así que WasmSign añade ElleKit automáticamente al firmar."
+            "value": "Necesita CydiaSubstrate. La app no lo incluye, así que Wasmio añade ElleKit automáticamente al firmar."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nécessite CydiaSubstrate. L’app ne l’inclut pas, donc WasmSign ajoute automatiquement ElleKit lors de la signature."
+            "value": "Nécessite CydiaSubstrate. L’app ne l’inclut pas, donc Wasmio ajoute automatiquement ElleKit lors de la signature."
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Membutuhkan CydiaSubstrate. Aplikasi tidak menyertakannya, jadi WasmSign menambahkan ElleKit secara otomatis saat menandatangani."
+            "value": "Membutuhkan CydiaSubstrate. Aplikasi tidak menyertakannya, jadi Wasmio menambahkan ElleKit secara otomatis saat menandatangani."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Richiede CydiaSubstrate. L'app non lo include, quindi WasmSign aggiunge automaticamente ElleKit durante la firma."
+            "value": "Richiede CydiaSubstrate. L'app non lo include, quindi Wasmio aggiunge automaticamente ElleKit durante la firma."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "CydiaSubstrateが必要です。アプリに含まれていないため、WasmSignは署名時にElleKitを自動で追加します。"
+            "value": "CydiaSubstrateが必要です。アプリに含まれていないため、Wasmioは署名時にElleKitを自動で追加します。"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wymaga CydiaSubstrate. Aplikacja go nie zawiera, więc WasmSign automatycznie dodaje ElleKit podczas podpisywania."
+            "value": "Wymaga CydiaSubstrate. Aplikacja go nie zawiera, więc Wasmio automatycznie dodaje ElleKit podczas podpisywania."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Требует CydiaSubstrate. Приложение его не содержит, поэтому WasmSign автоматически добавляет ElleKit при подписи."
+            "value": "Требует CydiaSubstrate. Приложение его не содержит, поэтому Wasmio автоматически добавляет ElleKit при подписи."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "CydiaSubstrate gerektirir. Uygulama bunu içermiyor, bu yüzden WasmSign imzalarken otomatik olarak ElleKit ekler."
+            "value": "CydiaSubstrate gerektirir. Uygulama bunu içermiyor, bu yüzden Wasmio imzalarken otomatik olarak ElleKit ekler."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cần CydiaSubstrate. Ứng dụng không có sẵn nó, nên WasmSign tự động thêm ElleKit khi ký."
+            "value": "Cần CydiaSubstrate. Ứng dụng không có sẵn nó, nên Wasmio tự động thêm ElleKit khi ký."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "需要 CydiaSubstrate。应用未包含它，因此 WasmSign 会在签名时自动添加 ElleKit。"
+            "value": "需要 CydiaSubstrate。应用未包含它，因此 Wasmio 会在签名时自动添加 ElleKit。"
           }
         }
       }
@@ -15509,85 +15519,85 @@
         }
       }
     },
-    "Reopen WasmSign to keep the server reachable.": {
+    "Reopen Wasmio to keep the server reachable.": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "افتح WasmSign تاني عشان السيرفر يفضل متاح."
+            "value": "افتح Wasmio تاني عشان السيرفر يفضل متاح."
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Znovu otevřete WasmSign, aby server zůstal dostupný."
+            "value": "Znovu otevřete Wasmio, aby server zůstal dostupný."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Öffne WasmSign erneut, um den Server erreichbar zu halten."
+            "value": "Öffne Wasmio erneut, um den Server erreichbar zu halten."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vuelve a abrir WasmSign para mantener el servidor accesible."
+            "value": "Vuelve a abrir Wasmio para mantener el servidor accesible."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rouvrez WasmSign pour garder le serveur accessible."
+            "value": "Rouvrez Wasmio pour garder le serveur accessible."
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Buka kembali WasmSign untuk menjaga server tetap dapat diakses."
+            "value": "Buka kembali Wasmio untuk menjaga server tetap dapat diakses."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Riapri WasmSign per mantenere il server raggiungibile."
+            "value": "Riapri Wasmio per mantenere il server raggiungibile."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "サーバーへの接続を維持するには、WasmSignを再度開いてください。"
+            "value": "サーバーへの接続を維持するには、Wasmioを再度開いてください。"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Otwórz ponownie WasmSign, aby utrzymać dostępność serwera."
+            "value": "Otwórz ponownie Wasmio, aby utrzymać dostępność serwera."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Откройте WasmSign заново, чтобы сервер оставался доступным."
+            "value": "Откройте Wasmio заново, чтобы сервер оставался доступным."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sunucuya erişilebilir tutmak için WasmSign'ı yeniden açın."
+            "value": "Sunucuya erişilebilir tutmak için Wasmio'ı yeniden açın."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mở lại WasmSign để giữ máy chủ truy cập được."
+            "value": "Mở lại Wasmio để giữ máy chủ truy cập được."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新打开 WasmSign 以保持服务器可访问。"
+            "value": "重新打开 Wasmio 以保持服务器可访问。"
           }
         }
       }
@@ -18960,85 +18970,85 @@
         }
       }
     },
-    "WasmSign unpacks the .deb and injects each dylib/framework and copies bundles automatically.": {
+    "Wasmio unpacks the .deb and injects each dylib/framework and copies bundles automatically.": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "WasmSign بيفك ملف .deb وبيحقن كل dylib/framework وبينسخ الـ bundles تلقائيًا."
+            "value": "Wasmio بيفك ملف .deb وبيحقن كل dylib/framework وبينسخ الـ bundles تلقائيًا."
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "WasmSign rozbalí .deb, injektuje každý dylib/framework a automaticky zkopíruje bundly."
+            "value": "Wasmio rozbalí .deb, injektuje každý dylib/framework a automaticky zkopíruje bundly."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "WasmSign entpackt die .deb, injiziert jede dylib/jedes Framework und kopiert Bundles automatisch."
+            "value": "Wasmio entpackt die .deb, injiziert jede dylib/jedes Framework und kopiert Bundles automatisch."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "WasmSign descomprime el .deb e inyecta cada dylib/framework y copia los bundles automáticamente."
+            "value": "Wasmio descomprime el .deb e inyecta cada dylib/framework y copia los bundles automáticamente."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "WasmSign décompresse le .deb, injecte chaque dylib/framework et copie les bundles automatiquement."
+            "value": "Wasmio décompresse le .deb, injecte chaque dylib/framework et copie les bundles automatiquement."
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "WasmSign membongkar .deb dan menginjeksikan setiap dylib/framework serta menyalin bundle secara otomatis."
+            "value": "Wasmio membongkar .deb dan menginjeksikan setiap dylib/framework serta menyalin bundle secara otomatis."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "WasmSign decomprime il .deb, inietta ogni dylib/framework e copia automaticamente i bundle."
+            "value": "Wasmio decomprime il .deb, inietta ogni dylib/framework e copia automaticamente i bundle."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "WasmSignが.debを展開し、各dylibやフレームワークのインジェクトとバンドルのコピーを自動で行います。"
+            "value": "Wasmioが.debを展開し、各dylibやフレームワークのインジェクトとバンドルのコピーを自動で行います。"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "WasmSign rozpakowuje plik .deb, wstrzykuje każdy dylib/framework i automatycznie kopiuje bundle."
+            "value": "Wasmio rozpakowuje plik .deb, wstrzykuje każdy dylib/framework i automatycznie kopiuje bundle."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "WasmSign распаковывает .deb, внедряет каждую dylib/framework и автоматически копирует bundle."
+            "value": "Wasmio распаковывает .deb, внедряет каждую dylib/framework и автоматически копирует bundle."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "WasmSign, .deb dosyasını açar, her dylib/framework'ü enjekte eder ve bundle'ları otomatik olarak kopyalar."
+            "value": "Wasmio, .deb dosyasını açar, her dylib/framework'ü enjekte eder ve bundle'ları otomatik olarak kopyalar."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "WasmSign giải nén .deb và chèn từng dylib/framework, đồng thời tự động sao chép các bundle."
+            "value": "Wasmio giải nén .deb và chèn từng dylib/framework, đồng thời tự động sao chép các bundle."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "WasmSign 会自动解包 .deb，注入其中的每个 dylib/framework 并复制 bundle。"
+            "value": "Wasmio 会自动解包 .deb，注入其中的每个 dylib/framework 并复制 bundle。"
           }
         }
       }
@@ -29835,91 +29845,91 @@
         }
       }
     },
-    "This file isn't a valid WasmSign backup.": {
+    "This file isn't a valid Wasmio backup.": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "الملف ده مش نسخة احتياطية صالحة من WasmSign."
+            "value": "الملف ده مش نسخة احتياطية صالحة من Wasmio."
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tento soubor není platná záloha WasmSign."
+            "value": "Tento soubor není platná záloha Wasmio."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Diese Datei ist kein gültiges WasmSign-Backup."
+            "value": "Diese Datei ist kein gültiges Wasmio-Backup."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This file isn't a valid WasmSign backup."
+            "value": "This file isn't a valid Wasmio backup."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Este archivo no es una copia de seguridad válida de WasmSign."
+            "value": "Este archivo no es una copia de seguridad válida de Wasmio."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ce fichier n'est pas une sauvegarde WasmSign valide."
+            "value": "Ce fichier n'est pas une sauvegarde Wasmio valide."
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "File ini bukan cadangan WasmSign yang valid."
+            "value": "File ini bukan cadangan Wasmio yang valid."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Questo file non è un backup WasmSign valido."
+            "value": "Questo file non è un backup Wasmio valido."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このファイルは有効なWasmSignバックアップではありません。"
+            "value": "このファイルは有効なWasmioバックアップではありません。"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ten plik nie jest prawidłową kopią zapasową WasmSign."
+            "value": "Ten plik nie jest prawidłową kopią zapasową Wasmio."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Этот файл не является допустимой резервной копией WasmSign."
+            "value": "Этот файл не является допустимой резервной копией Wasmio."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bu dosya geçerli bir WasmSign yedeği değil."
+            "value": "Bu dosya geçerli bir Wasmio yedeği değil."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tệp này không phải là bản sao lưu WasmSign hợp lệ."
+            "value": "Tệp này không phải là bản sao lưu Wasmio hợp lệ."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此文件不是有效的 WasmSign 备份。"
+            "value": "此文件不是有效的 Wasmio 备份。"
           }
         }
       }
@@ -45860,91 +45870,91 @@
         }
       }
     },
-    "Open Settings › Privacy & Security › Developer Mode and tap Pair with WasmSign.": {
+    "Open Settings › Privacy & Security › Developer Mode and tap Pair with Wasmio.": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "افتح الإعدادات › الخصوصية والأمن › وضع المطور ودوس Pair with WasmSign."
+            "value": "افتح الإعدادات › الخصوصية والأمن › وضع المطور ودوس Pair with Wasmio."
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Otevřete Nastavení › Soukromí a zabezpečení › Režim pro vývojáře a klepněte na Pair with WasmSign."
+            "value": "Otevřete Nastavení › Soukromí a zabezpečení › Režim pro vývojáře a klepněte na Pair with Wasmio."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Öffne Einstellungen › Datenschutz & Sicherheit › Entwicklermodus und tippe auf „Pair with WasmSign“."
+            "value": "Öffne Einstellungen › Datenschutz & Sicherheit › Entwicklermodus und tippe auf „Pair with Wasmio“."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open Settings › Privacy & Security › Developer Mode and tap Pair with WasmSign."
+            "value": "Open Settings › Privacy & Security › Developer Mode and tap Pair with Wasmio."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abre Ajustes › Privacidad y seguridad › Modo de desarrollador y toca Pair with WasmSign."
+            "value": "Abre Ajustes › Privacidad y seguridad › Modo de desarrollador y toca Pair with Wasmio."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ouvrez Réglages › Confidentialité et sécurité › Mode développeur et touchez Pair with WasmSign."
+            "value": "Ouvrez Réglages › Confidentialité et sécurité › Mode développeur et touchez Pair with Wasmio."
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Buka Pengaturan › Privasi & Keamanan › Mode Pengembang lalu ketuk Pair with WasmSign."
+            "value": "Buka Pengaturan › Privasi & Keamanan › Mode Pengembang lalu ketuk Pair with Wasmio."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apri Impostazioni › Privacy e sicurezza › Modalità sviluppatore e tocca Pair with WasmSign."
+            "value": "Apri Impostazioni › Privacy e sicurezza › Modalità sviluppatore e tocca Pair with Wasmio."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "「設定 › プライバシーとセキュリティ › デベロッパモード」を開き、Pair with WasmSignをタップしてください。"
+            "value": "「設定 › プライバシーとセキュリティ › デベロッパモード」を開き、Pair with Wasmioをタップしてください。"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Otwórz Ustawienia › Prywatność i ochrona › Tryb dewelopera i stuknij Pair with WasmSign."
+            "value": "Otwórz Ustawienia › Prywatność i ochrona › Tryb dewelopera i stuknij Pair with Wasmio."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Откройте Настройки › Конфиденциальность и безопасность › Режим разработчика и нажмите Pair with WasmSign."
+            "value": "Откройте Настройки › Конфиденциальность и безопасность › Режим разработчика и нажмите Pair with Wasmio."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ayarlar › Gizlilik ve Güvenlik › Geliştirici Modu'nu açın ve Pair with WasmSign'a dokunun."
+            "value": "Ayarlar › Gizlilik ve Güvenlik › Geliştirici Modu'nu açın ve Pair with Wasmio'a dokunun."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mở Cài đặt › Quyền riêng tư & Bảo mật › Chế độ nhà phát triển và chạm Pair with WasmSign."
+            "value": "Mở Cài đặt › Quyền riêng tư & Bảo mật › Chế độ nhà phát triển và chạm Pair with Wasmio."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开“设置”›“隐私与安全性”›“开发者模式”，然后轻点 Pair with WasmSign。"
+            "value": "打开“设置”›“隐私与安全性”›“开发者模式”，然后轻点 Pair with Wasmio。"
           }
         }
       }
@@ -46572,91 +46582,91 @@
         }
       }
     },
-    "Your apps and certificates are safe, but the library couldn't be opened. Free up storage and restart WasmSign.\n\n%@": {
+    "Your apps and certificates are safe, but the library couldn't be opened. Free up storage and restart Wasmio.\n\n%@": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تطبيقاتك وشهاداتك آمنة، بس معرفناش نفتح المكتبة. فضّي مساحة واعمل ريستارت لـ WasmSign.\n\n%@"
+            "value": "تطبيقاتك وشهاداتك آمنة، بس معرفناش نفتح المكتبة. فضّي مساحة واعمل ريستارت لـ Wasmio.\n\n%@"
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vaše aplikace a certifikáty jsou v bezpečí, ale knihovnu nelze otevřít. Uvolněte úložiště a restartujte WasmSign.\n\n%@"
+            "value": "Vaše aplikace a certifikáty jsou v bezpečí, ale knihovnu nelze otevřít. Uvolněte úložiště a restartujte Wasmio.\n\n%@"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deine Apps und Zertifikate sind sicher, aber die Mediathek konnte nicht geöffnet werden. Gib Speicher frei und starte WasmSign neu.\n\n%@"
+            "value": "Deine Apps und Zertifikate sind sicher, aber die Mediathek konnte nicht geöffnet werden. Gib Speicher frei und starte Wasmio neu.\n\n%@"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your apps and certificates are safe, but the library couldn't be opened. Free up storage and restart WasmSign.\n\n%@"
+            "value": "Your apps and certificates are safe, but the library couldn't be opened. Free up storage and restart Wasmio.\n\n%@"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tus apps y certificados están a salvo, pero no se pudo abrir la biblioteca. Libera espacio y reinicia WasmSign.\n\n%@"
+            "value": "Tus apps y certificados están a salvo, pero no se pudo abrir la biblioteca. Libera espacio y reinicia Wasmio.\n\n%@"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vos apps et certificats sont intacts, mais la bibliothèque n'a pas pu être ouverte. Libérez de l'espace et relancez WasmSign.\n\n%@"
+            "value": "Vos apps et certificats sont intacts, mais la bibliothèque n'a pas pu être ouverte. Libérez de l'espace et relancez Wasmio.\n\n%@"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aplikasi dan sertifikat Anda aman, tetapi perpustakaan tidak dapat dibuka. Kosongkan penyimpanan dan mulai ulang WasmSign.\n\n%@"
+            "value": "Aplikasi dan sertifikat Anda aman, tetapi perpustakaan tidak dapat dibuka. Kosongkan penyimpanan dan mulai ulang Wasmio.\n\n%@"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "App e certificati sono al sicuro, ma non è stato possibile aprire la libreria. Libera spazio e riavvia WasmSign.\n\n%@"
+            "value": "App e certificati sono al sicuro, ma non è stato possibile aprire la libreria. Libera spazio e riavvia Wasmio.\n\n%@"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アプリと証明書は無事ですが、ライブラリを開けませんでした。ストレージを空けて WasmSign を再起動してください。\n\n%@"
+            "value": "アプリと証明書は無事ですが、ライブラリを開けませんでした。ストレージを空けて Wasmio を再起動してください。\n\n%@"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Twoje aplikacje i certyfikaty są bezpieczne, ale nie udało się otworzyć biblioteki. Zwolnij miejsce i uruchom ponownie WasmSign.\n\n%@"
+            "value": "Twoje aplikacje i certyfikaty są bezpieczne, ale nie udało się otworzyć biblioteki. Zwolnij miejsce i uruchom ponownie Wasmio.\n\n%@"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ваши приложения и сертификаты в безопасности, но медиатеку не удалось открыть. Освободите место и перезапустите WasmSign.\n\n%@"
+            "value": "Ваши приложения и сертификаты в безопасности, но медиатеку не удалось открыть. Освободите место и перезапустите Wasmio.\n\n%@"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uygulamalarınız ve sertifikalarınız güvende, ancak kitaplık açılamadı. Depolama alanı açın ve WasmSign'ı yeniden başlatın.\n\n%@"
+            "value": "Uygulamalarınız ve sertifikalarınız güvende, ancak kitaplık açılamadı. Depolama alanı açın ve Wasmio'ı yeniden başlatın.\n\n%@"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ứng dụng và chứng chỉ của bạn vẫn an toàn, nhưng không thể mở thư viện. Hãy giải phóng dung lượng và khởi động lại WasmSign.\n\n%@"
+            "value": "Ứng dụng và chứng chỉ của bạn vẫn an toàn, nhưng không thể mở thư viện. Hãy giải phóng dung lượng và khởi động lại Wasmio.\n\n%@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你的应用和证书都安全，但无法打开资源库。请释放存储空间并重新启动 WasmSign。\n\n%@"
+            "value": "你的应用和证书都安全，但无法打开资源库。请释放存储空间并重新启动 Wasmio。\n\n%@"
           }
         }
       }
@@ -47462,91 +47472,91 @@
         }
       }
     },
-    "Cannot connect to WasmSign server. Please try again later.": {
+    "Cannot connect to Wasmio server. Please try again later.": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "معرفناش نتصل بسيرفر WasmSign. جرّب بعدين."
+            "value": "معرفناش نتصل بسيرفر Wasmio. جرّب بعدين."
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nelze se připojit k serveru WasmSign. Zkuste to prosím později."
+            "value": "Nelze se připojit k serveru Wasmio. Zkuste to prosím později."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verbindung zum WasmSign-Server nicht möglich. Bitte versuche es später erneut."
+            "value": "Verbindung zum Wasmio-Server nicht möglich. Bitte versuche es später erneut."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cannot connect to WasmSign server. Please try again later."
+            "value": "Cannot connect to Wasmio server. Please try again later."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No se puede conectar al servidor de WasmSign. Inténtalo de nuevo más tarde."
+            "value": "No se puede conectar al servidor de Wasmio. Inténtalo de nuevo más tarde."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Impossible de se connecter au serveur WasmSign. Réessayez plus tard."
+            "value": "Impossible de se connecter au serveur Wasmio. Réessayez plus tard."
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tidak dapat terhubung ke server WasmSign. Silakan coba lagi nanti."
+            "value": "Tidak dapat terhubung ke server Wasmio. Silakan coba lagi nanti."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Impossibile connettersi al server WasmSign. Riprova più tardi."
+            "value": "Impossibile connettersi al server Wasmio. Riprova più tardi."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "WasmSign サーバーに接続できません。しばらくしてからもう一度お試しください。"
+            "value": "Wasmio サーバーに接続できません。しばらくしてからもう一度お試しください。"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nie można połączyć się z serwerem WasmSign. Spróbuj ponownie później."
+            "value": "Nie można połączyć się z serwerem Wasmio. Spróbuj ponownie później."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Не удаётся подключиться к серверу WasmSign. Повторите попытку позже."
+            "value": "Не удаётся подключиться к серверу Wasmio. Повторите попытку позже."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "WasmSign sunucusuna bağlanılamıyor. Lütfen daha sonra tekrar deneyin."
+            "value": "Wasmio sunucusuna bağlanılamıyor. Lütfen daha sonra tekrar deneyin."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Không thể kết nối với máy chủ WasmSign. Vui lòng thử lại sau."
+            "value": "Không thể kết nối với máy chủ Wasmio. Vui lòng thử lại sau."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法连接到 WasmSign 服务器，请稍后再试。"
+            "value": "无法连接到 Wasmio 服务器，请稍后再试。"
           }
         }
       }
@@ -47745,12 +47755,3 @@
           }
         },
         "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die geteilte Datei konnte nicht gelesen werden. Die andere App hat den Zugriff möglicherweise verweigert.\n\nDatei: %@\nGrund: %@"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Could not r

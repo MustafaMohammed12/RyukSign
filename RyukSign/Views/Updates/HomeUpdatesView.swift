@@ -53,7 +53,7 @@ final class GeneralUpdatesModel: ObservableObject {
 	/// a complete background refresh replaces it silently.
 	var badgeCount: Int { cachedBadgeCount }
 
-	/// WasmSign itself never counts toward this badge: its
+	/// Wasmio itself never counts toward this badge: its
 	/// update is owned by SelfUpdateManager (card + its own
 	/// notification), so counting it here double-counted the
 	/// same update the self-update route already surfaces.

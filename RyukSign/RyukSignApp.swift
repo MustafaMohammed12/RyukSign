@@ -221,7 +221,7 @@ struct RyukSignApp: App {
                     DispatchQueue.main.async {
                         UIAlertController.showAlertWithOk(
                             title: .localized("Library Unavailable"),
-                            message: .localized("Your apps and certificates are safe, but the library couldn't be opened. Free up storage and restart WasmSign.\n\n%@", arguments: error.localizedDescription)
+                            message: .localized("Your apps and certificates are safe, but the library couldn't be opened. Free up storage and restart Wasmio.\n\n%@", arguments: error.localizedDescription)
                         )
                     }
                 }
@@ -456,9 +456,9 @@ struct RyukSignApp: App {
 					]
 				)
 			}
-		} else if (url.scheme == "wasmsign" || url.scheme == "ryuksign"), url.host == "import-shared" {
+		} else if (url.scheme == "wasmio" || url.scheme == "wasmsign" || url.scheme == "ryuksign"), url.host == "import-shared" {
 			SharedImportInbox.drain()
-		} else if let route = (url.scheme == "wasmsign" || url.scheme == "ryuksign") ? url.host.flatMap(AppRoute.init(rawValue:)) : nil {
+		} else if let route = (url.scheme == "wasmio" || url.scheme == "wasmsign" || url.scheme == "ryuksign") ? url.host.flatMap(AppRoute.init(rawValue:)) : nil {
 			route.open()
 		} else {
 			let ext = url.pathExtension.lowercased()
@@ -967,8 +967,8 @@ class AppDelegate: NSObject, UIApplicationDelegate, DownloadManager.ErrorDelegat
 				// URLCache would only duplicate bytes.
 				config.urlCache = nil
 				config.requestCachePolicy = .reloadIgnoringLocalCacheData
-				config.httpMaximumConnectionsPerHost = 10
-				config.timeoutIntervalForRequest = 20
+				config.httpMaximumConnectionsPerHost = 16
+				config.timeoutIntervalForRequest = 12
 				config.waitsForConnectivity = false
 				return DataLoader(configuration: config)
 			}()
@@ -978,9 +978,11 @@ class AppDelegate: NSObject, UIApplicationDelegate, DownloadManager.ErrorDelegat
 			// storage and a 100 MB decoded-image cache invites
 			// the memory-pressure purge that blanks every icon
 			// at once. Smaller, LRU-evicted caches stay warm.
-			dataCache?.sizeLimit = 300 * 1024 * 1024
-			imageCache.costLimit = 64 * 1024 * 1024
-			imageCache.countLimit = 400
+			dataCache?.sizeLimit = 400 * 1024 * 1024
+			// Icons live in their own 32 MB cache; this one
+			// is hero/poster artwork, fewer but larger.
+			imageCache.costLimit = 80 * 1024 * 1024
+			imageCache.countLimit = 600
 			$0.dataCache = dataCache
 			$0.imageCache = imageCache
 			$0.dataLoader = dataLoader

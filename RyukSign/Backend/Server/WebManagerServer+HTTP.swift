@@ -93,7 +93,7 @@ extension WebManagerServer {
 		let queue = InstallQueue.shared
 		guard let name = queue.current?.base.name else { return nil }
 		guard let installer = queue.installer else {
-			return InstallInfo(name: name, status: .localized("Open WasmSign on your device to continue."), progress: 0, failed: false, done: false, needsDevice: true, waiting: true)
+			return InstallInfo(name: name, status: .localized("Open Wasmio on your device to continue."), progress: 0, failed: false, done: false, needsDevice: true, waiting: true)
 		}
 
 		let model = installer.viewModel

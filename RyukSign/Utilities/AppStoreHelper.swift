@@ -111,7 +111,7 @@ struct AppStoreHelper {
 
 	private static var _screenshotFileURL: URL {
 		URL.applicationSupportDirectory
-			.appendingPathComponent("WasmSign", isDirectory: true)
+			.appendingPathComponent("Wasmio", isDirectory: true)
 			.appendingPathComponent("AppStoreScreenshots.json")
 	}
 

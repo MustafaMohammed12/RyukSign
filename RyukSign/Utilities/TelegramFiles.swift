@@ -330,7 +330,7 @@ enum TelegramError: LocalizedError {
 		case .needPassword: return "Two-step verification is on. Enter your Telegram password above and tap Connect again."
 		case .badCredentials: return "Check API ID and API Hash from my.telegram.org (hash is 32 characters)."
 		case .closed: return "Telegram session closed. Tap Connect to sign in again."
-		case .unsupportedState(let s): return "Telegram asks for a step WasmSign can't do yet: \(s)"
+		case .unsupportedState(let s): return "Telegram asks for a step Wasmio can't do yet: \(s)"
 		case .downloadFailed: return "Telegram download did not finish. Try again."
 		case .invalidJoinLink: return .localized("That doesn't look like a Telegram channel link or username.")
 		case .notChannelOrGroup: return .localized("That username is not a channel or group.")

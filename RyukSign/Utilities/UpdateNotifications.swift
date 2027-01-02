@@ -33,7 +33,7 @@ enum UpdateNotifications {
 	/// seen, so it never re-alerts on the next refresh/relaunch).
 	private nonisolated static let _maxIndividual = 3
 
-	/// WasmSign itself: its update is owned by SelfUpdateManager
+	/// Wasmio itself: its update is owned by SelfUpdateManager
 	/// (card + its own notification, claiming nothing in the
 	/// app-version ledger), so the general library/source paths
 	/// must never post a second banner for it.
@@ -209,7 +209,7 @@ enum UpdateNotifications {
 
 		let authorized = await ensureAuthorization()
 
-		// WasmSign's own update goes FIRST: it is one small
+		// Wasmio's own update goes FIRST: it is one small
 		// conditional request, and its notification/card must not
 		// wait behind refreshing every source catalog (which can
 		// take most of a background wake). Baseline/dedupe
@@ -250,7 +250,7 @@ enum UpdateNotifications {
 		if overflow > 0, authorized {
 			_post(
 				id: "update.summary",
-				title: "WasmSign",
+				title: "Wasmio",
 				body: "\(overflow) more updates available",
 				kind: .appUpdate, route: .updates
 			)
@@ -272,7 +272,7 @@ enum UpdateNotifications {
 		let notifiedSet = Set(notified)
 		var fresh: [AppUpdate] = []
 		for update in AppUpdateChecker.shared.updates {
-			// Self-update route owns WasmSign; never duplicate it.
+			// Self-update route owns Wasmio; never duplicate it.
 			guard !_isOwnBundle(update.id) else { continue }
 			let key = update.id.lowercased() + "|" + normalizedVersion(update.best.version)
 			guard !notifiedSet.contains(key) else { continue }
@@ -345,7 +345,7 @@ enum UpdateNotifications {
 			let sourceName = source.name ?? repo.name ?? sourceID
 			for app in repo.apps {
 				guard let version = app.currentVersion, !version.isEmpty else { continue }
-				// WasmSign in its own source: SelfUpdateManager
+				// Wasmio in its own source: SelfUpdateManager
 				// already notified/card-prompted for it; skipping
 				// here stops the second banner. Other apps in the
 				// same source are unaffected.
@@ -453,7 +453,7 @@ enum UpdateNotifications {
 				?? .localized("Your certificate")
 			_post(
 				id: "certificate-revoked.\(uuid)",
-				title: "WasmSign",
+				title: "Wasmio",
 				body: "Certificate revoked: \(name)",
 				kind: .certificate, route: .certificates
 			)

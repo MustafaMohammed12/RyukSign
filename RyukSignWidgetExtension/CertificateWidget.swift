@@ -124,7 +124,7 @@ private struct CertificateWidgetView: View {
 						.foregroundStyle(.secondary)
 				} else {
 					Text("No Certificate").font(.headline)
-					Text("Open RyukSign to update this widget.")
+					Text("Open Wasmio to update this widget.")
 						.font(.subheadline)
 						.foregroundStyle(.secondary)
 				}

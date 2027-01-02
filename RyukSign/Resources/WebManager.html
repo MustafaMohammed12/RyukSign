@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>RyukSign Web Manager</title>
+<title>Wasmio Web Manager</title>
 <link rel="icon" href="/icon.png">
 <link rel="apple-touch-icon" href="/icon.png">
 <style>
@@ -239,7 +239,7 @@
 
 <div class="app">
   <aside class="side">
-    <div class="brand"><img src="/icon.png" alt="">RyukSign</div>
+    <div class="brand"><img src="/icon.png" alt="">Wasmio</div>
     <nav id="sideNav"></nav>
     <div class="foot"><span id="free"></span><button class="ico" data-theme-toggle><svg class="i"><use href="#i-sun-moon"/></svg></button></div>
   </aside>
@@ -263,7 +263,7 @@
   "Add Repositories", "Add Certificate", "Use for Signing", "Move Here", "Empty Folder", "No Results", "Expired", "Revoked", "Close", "Appearance", "Failed", "Uploaded", "%lld Sources",
   "%lld Selected", "%lld items", "%lld Apps", "%lld files", "%lld days left", "%@ free", "Expires %@", "Delete %lld", "Delete %@?", "Remove %@?", "This can't be undone.",
   "Signing %@", "Signed successfully", "Continue on your device.", "Preparing download…", "Uploading to %@", "Drop to upload to %@", "Add a certificate first.",
-  "Can't reach RyukSign. Keep it open on your device, or turn on Keep Alive.", "Paste links, or a KravaSign, MapleSign or ESign code.", "Load from File", "No repository links found.", "Added %lld of %lld",
+  "Can't reach Wasmio. Keep it open on your device, or turn on Keep Alive.", "Paste links, or a KravaSign, MapleSign or ESign code.", "Load from File", "No repository links found.", "Added %lld of %lld",
   "Choose the .p12 and .mobileprovision files", "Both files are needed.", "Held for review", "Contains code that can be used for sandbox escapes", "Sign Anyway", "Hide", "No apps yet. Upload an IPA to get started.", "No tweaks yet. Upload a dylib, deb or zip.", "No certificates yet.", "No repositories yet."
 ]</script>
 <script>
@@ -341,7 +341,7 @@ async function call(path, body) {
   const form = body instanceof FormData;
   try {
     response = await fetch(path, body === undefined ? {} : { method: 'POST', headers: form ? {} : { 'Content-Type': 'application/json' }, body: form ? body : JSON.stringify(body) });
-  } catch { reachable(false); throw new Error(t("Can't reach RyukSign. Keep it open on your device, or turn on Keep Alive.")); }
+  } catch { reachable(false); throw new Error(t("Can't reach Wasmio. Keep it open on your device, or turn on Keep Alive.")); }
   reachable(true);
   const text = await response.text();
   if (response.status === 409) throw Object.assign(new Error(t('Held for review')), { held: JSON.parse(text).binaries });
@@ -547,7 +547,7 @@ const views = {
     more: () => [
       { label: t('Refresh'), icon: 'refresh-cw', run: async () => { const task = job(t('Refresh')); try { await call('/api/sources/refresh', {}); task.done(t('Done')); } catch (error) { task.fail(error.message); } reload(); } },
       { label: t('Copy All Links'), icon: 'copy', run: () => copy(items.map(item => item.url).join('\n')) },
-      { label: t('Save as File'), icon: 'download', run: () => save('RyukSign Sources.txt', items.map(item => item.url).join('\n')) }
+      { label: t('Save as File'), icon: 'download', run: () => save('Wasmio Sources.txt', items.map(item => item.url).join('\n')) }
     ],
     actions: items => [
       { label: t(items.every(item => item.favorite) ? 'Unfavorite' : 'Favorite'), icon: 'star', run: () => act('/api/sources/favorite', items) },
@@ -607,7 +607,7 @@ function route() {
   current = views[name] ? name : 'library';
   folder = current === 'files' ? rest.join('/') : '';
   items = null; query = ''; filter = 'All'; picking = false; picked.clear();
-  document.title = t(views[current].title) + ' · RyukSign';
+  document.title = t(views[current].title) + ' · Wasmio';
   drawNav(); drawHeader(); drawTools(); draw(); reload(); scrollTo(0, 0);
 }
 async function reload() {
@@ -762,7 +762,7 @@ function sendOne(file, target) {
 }
 let depth = 0;
 const carriesFiles = event => event.dataTransfer?.types.includes('Files') && !document.querySelector('dialog[open]');
-addEventListener('dragenter', event => { if (!carriesFiles(event)) return; depth++; $('drop').textContent = t('Drop to upload to %@', current === 'files' ? (folder ? folderName() : t('Files')) : 'RyukSign'); $('drop').hidden = false; });
+addEventListener('dragenter', event => { if (!carriesFiles(event)) return; depth++; $('drop').textContent = t('Drop to upload to %@', current === 'files' ? (folder ? folderName() : t('Files')) : 'Wasmio'); $('drop').hidden = false; });
 addEventListener('dragleave', () => { depth = Math.max(0, depth - 1); if (!depth) $('drop').hidden = true; });
 addEventListener('dragover', event => event.preventDefault());
 addEventListener('drop', event => { event.preventDefault(); depth = 0; $('drop').hidden = true; if (carriesFiles(event)) send([...event.dataTransfer.files]); });
@@ -840,7 +840,7 @@ document.addEventListener('visibilitychange', poll);
 matchMedia('(max-width: 860px)').addEventListener('change', drawHeader);
 document.querySelector('[data-theme-toggle]').addEventListener('click', toggleTheme);
 document.querySelector('[data-theme-toggle]').setAttribute('aria-label', t('Appearance'));
-$('lostText').textContent = t("Can't reach RyukSign. Keep it open on your device, or turn on Keep Alive.");
+$('lostText').textContent = t("Can't reach Wasmio. Keep it open on your device, or turn on Keep Alive.");
 applyTheme(); route(); poll(); setInterval(poll, 4000);
 </script>
 </body>

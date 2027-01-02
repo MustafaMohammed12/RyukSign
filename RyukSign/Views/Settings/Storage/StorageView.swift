@@ -60,8 +60,8 @@ extension StorageCategory {
 		case .leftovers: .localized("Left behind by imports and signings that got interrupted. Nothing uses them.")
 		case .temporary: .localized("Work files from importing and signing. Recreated when needed.")
 		case .archives: .localized("Saved every time you export or share an IPA. Safe to delete.")
-		case .caches: .localized("Icons and web data WasmSign downloaded. Rebuilt as you browse.")
-		case .other: .localized("Anything outside WasmSign's own folders, including files you added yourself. The app database is locked so it can't be deleted here.")
+		case .caches: .localized("Icons and web data Wasmio downloaded. Rebuilt as you browse.")
+		case .other: .localized("Anything outside Wasmio's own folders, including files you added yourself. The app database is locked so it can't be deleted here.")
 		default: nil
 		}
 	}
@@ -224,7 +224,7 @@ struct StorageUsageBar: View {
 					.font(.wasm(size: 30, weight: .semibold))
 					.contentTransition(.numericText())
 					.redacted(reason: report == nil ? .placeholder : [])
-				Text(verbatim: .localized("used by WasmSign"))
+				Text(verbatim: .localized("used by Wasmio"))
 					.font(.wasm(.subheadline))
 					.foregroundStyle(.secondary)
 			}

@@ -156,7 +156,7 @@ struct SourceAppsDetailView: View {
 			   height: geometry.size.height,
 			   alignment: .top)
 		}
-		.alert(String.localized("Notifications are off for WasmSign — turn them on in iOS Settings to get the alert."),
+		.alert(String.localized("Notifications are off for Wasmio — turn them on in iOS Settings to get the alert."),
 			   isPresented: $_watchNotificationsDenied) {
 			Button(String.localized("OK"), role: .cancel) {}
 		}

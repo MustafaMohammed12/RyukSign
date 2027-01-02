@@ -497,7 +497,7 @@ class DownloadManager: NSObject, ObservableObject {
 			let bytesFormatted = formatBytes(totalBytesDownloaded)
 			let totalFormatted = formatBytes(totalBytesExpected)
 
-			content.title = "WasmSign"
+			content.title = "Wasmio"
 			content.body = "Downloading \(notifiableDownloads.count) files \(percent)% • \(bytesFormatted) / \(totalFormatted)"
 		}
 

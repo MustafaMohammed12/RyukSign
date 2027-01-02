@@ -22,7 +22,7 @@ struct UpdatesSettingsView: View {
 	private let _certificates = Storage.shared.getAllCertificates()
 
 	var body: some View {
-		NBList(String.localized("WasmSign Updates")) {
+		NBList(String.localized("Wasmio Updates")) {
 			WasmPullMarker(model: _pullRefresh, space: "wasmUpdatesSettingsScroll")
 			_statusSection
 			_optionsSection
@@ -110,7 +110,7 @@ struct UpdatesSettingsView: View {
 					_manager.isPreDownloadEnabled = enabled
 				}
 				HStack(spacing: 6) {
-					Label(String.localized("WasmSign closes itself after you tap Install, so the update applies."), systemImage: "power")
+					Label(String.localized("Wasmio closes itself after you tap Install, so the update applies."), systemImage: "power")
 						.font(.wasm(.footnote))
 						.foregroundStyle(.secondary)
 					NewTag(setting: "selfUpdate.closeOnInstall")
@@ -130,9 +130,9 @@ struct UpdatesSettingsView: View {
 			} footer: {
 				VStack(alignment: .leading, spacing: 6) {
 					Text(_method == 0
-						 ? String.localized("Server: the update is signed on-device, served by WasmSign's built-in local server, and iOS installs it after its prompt. No pairing file needed, and your certificate never leaves the device. Server type (Fully Local / Semi Local) is in Installation settings.")
+						 ? String.localized("Server: the update is signed on-device, served by Wasmio's built-in local server, and iOS installs it after its prompt. No pairing file needed, and your certificate never leaves the device. Server type (Fully Local / Semi Local) is in Installation settings.")
 						 : String.localized("IDevice: the update is signed on-device and installed over a pairing file."))
-					Text(verbatim: .localized("Sign with the certificate you first installed WasmSign with, or iOS won't update it in place."))
+					Text(verbatim: .localized("Sign with the certificate you first installed Wasmio with, or iOS won't update it in place."))
 					Text(verbatim: .localized("Background download fetches the update as soon as it is found, so tapping Update only signs and installs. It uses data even if you update later; the downloaded file stays cached so a failed install retries without downloading again, is deleted after a successful install, and never stays in the Library."))
 				}
 			}

@@ -49,7 +49,7 @@ struct FontsView: View {
 					.font(.wasm(.subheadline).monospacedDigit())
 					.foregroundStyle(.secondary)
 			}
-			Text(verbatim: "WasmSign \u{2022} \u{0648}\u{0633}\u{0645}\u{0633}\u{0627}\u{064A}\u{0646}")
+			Text(verbatim: "Wasmio \u{2022} \u{0648}\u{0633}\u{0645}\u{0633}\u{0627}\u{064A}\u{0646}")
 				.font(.wasm(.headline))
 			Text(verbatim: .localized("The font applies across the whole app right away."))
 				.font(.wasm(.subheadline))
@@ -87,7 +87,7 @@ struct FontsView: View {
 							Text(verbatim: font.title)
 								.font(font.font(size: 17, weight: .semibold))
 								.foregroundStyle(.primary)
-							Text(verbatim: "WasmSign \u{2022} \u{0648}\u{0633}\u{0645} 123")
+							Text(verbatim: "Wasmio \u{2022} \u{0648}\u{0633}\u{0645} 123")
 								.font(font.font(size: 15))
 								.foregroundStyle(.secondary)
 						}

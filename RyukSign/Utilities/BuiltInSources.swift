@@ -2,7 +2,7 @@
 //  BuiltInSources.swift
 //  RyukSign
 //
-//  Sources that ship with WasmSign itself. TryBox publishes its
+//  Sources that ship with Wasmio itself. TryBox publishes its
 //  IPA at a versioned URL but no AltStore source JSON, so the
 //  catalog is synthesized here: seeded into Sources once on
 //  launch (deleting it is respected — it is never re-added),
@@ -347,7 +347,7 @@ enum BuiltInSources {
 			id: gamesIdentifier,
 			name: gamesName,
 			subtitle: "Every game from your sources",
-			description: "All the games from your sources in one place — games only, no apps, emulators or tools. Built into WasmSign and kept up to date automatically.",
+			description: "All the games from your sources in one place — games only, no apps, emulators or tools. Built into Wasmio and kept up to date automatically.",
 			iconURL: gamesIconURL,
 			apps: games,
 			featuredApps: [],
@@ -453,7 +453,7 @@ enum BuiltInSources {
 			id: gamesIdentifier,
 			name: gamesName,
 			subtitle: "Every game from your sources",
-			description: "All the games from your sources in one place — games only, no apps, emulators or tools. Built into WasmSign and kept up to date automatically.",
+			description: "All the games from your sources in one place — games only, no apps, emulators or tools. Built into Wasmio and kept up to date automatically.",
 			iconURL: gamesIconURL,
 			apps: games,
 			featuredApps: [],
@@ -530,7 +530,7 @@ enum BuiltInSources {
 			"name": gamesName,
 			"identifier": gamesIdentifier,
 			"subtitle": "Every game from your sources",
-			"description": "All the games from your sources in one place — games only, no apps, emulators or tools. Built into WasmSign and kept up to date automatically.",
+			"description": "All the games from your sources in one place — games only, no apps, emulators or tools. Built into Wasmio and kept up to date automatically.",
 			"wasmArcadeClassifierVersion": gamesClassifierVersion,
 			"apps": apps,
 			"featuredApps": [String](),
@@ -1415,8 +1415,8 @@ enum BuiltInSources {
 		let catalog: [String: Any] = [
 			"name": "TryBox",
 			"identifier": tryBoxIdentifier,
-			"subtitle": "Built into WasmSign",
-			"description": "Official TryBox releases, built into WasmSign. Updates are checked automatically.",
+			"subtitle": "Built into Wasmio",
+			"description": "Official TryBox releases, built into Wasmio. Updates are checked automatically.",
 			"website": "https://trybox.app/",
 			"iconURL": tryBoxIconURL.absoluteString,
 			"apps": [app],

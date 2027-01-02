@@ -74,7 +74,7 @@ extension SourcesAddView {
 	func _addRyukRepos() {
 		guard !ryukRepos.isEmpty else {
 			_isAddingRyukRepos = false
-			Toast.error(String.localized("No WasmSign repositories available"), duration: .sticky)
+			Toast.error(String.localized("No Wasmio repositories available"), duration: .sticky)
 			return
 		}
 
@@ -88,7 +88,7 @@ extension SourcesAddView {
 					Toast.error(String.localized("Failed to fetch repository data. Please check your connection and try again."), duration: .sticky)
 				} else {
 					Storage.shared.addSources(repos: dict) { _ in
-						Toast.success(String.localized("Successfully added %lld WasmSign repositories", arguments: dict.count))
+						Toast.success(String.localized("Successfully added %lld Wasmio repositories", arguments: dict.count))
 						_isAddingRyukRepos = false
 						_refreshFilteredRecommendedSourcesData()
 						dismiss()

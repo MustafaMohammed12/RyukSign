@@ -56,7 +56,7 @@ final class OnDevicePairing: ObservableObject {
 		_keepAlive = BackgroundTaskManager(
 			taskName: "Pairing",
 			expirationTitle: .localized("Pairing paused"),
-			expirationBody: .localized("Open WasmSign to finish pairing.")
+			expirationBody: .localized("Open Wasmio to finish pairing.")
 		)
 		_keepAlive?.start()
 		_timeout = Task { [weak self] in

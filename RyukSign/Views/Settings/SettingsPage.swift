@@ -51,7 +51,7 @@ enum SettingsPage: CaseIterable {
 		case .confirmations: .localized("Confirmations")
 		case .sources: .localized("Sources")
 		case .downloads: .localized("Downloads")
-		case .selfUpdates: .localized("WasmSign Updates")
+		case .selfUpdates: .localized("Wasmio Updates")
 		case .appUpdates: .localized("App Updates")
 		case .library: .localized("Library")
 		case .certificates: .localized("Certificates")
@@ -131,7 +131,7 @@ enum SettingsPage: CaseIterable {
 		case .appearance: ["Glass Transparency", "Hero Style", "Hero Auto-Change", "Custom Background", "Dynamic Icons", "Tinted Icons", "Menu Items", "Enable Liquid Glass"]
 		case .appIcon, .language: []
 		case .tabBar: ["Glass Transparency", "Open On Launch", "Separate Tab", "Separate Circular Tab", "Update Count Badge", "Show Names", "Home Tab", "Profile Button", "Long-Press Home for Settings", "Home", "Sources", "Library", "Tweaks", "Files", "Downloads", "Settings"] + (TabBarPreferences.isPhone ? ["Shrink While Scrolling"] : []) + ["Reset to Default"]
-		case .notifications: ["Keep WasmSign Running", "Method", "Finished", "Needs Review", "Failed or Paused", "Success", "Info", "Errors", "Undo", "Color", "Shape", "Size", "Position", "Icon", "Countdown", "Duration", "When Busy", "Haptics", "History"]
+		case .notifications: ["Keep Wasmio Running", "Method", "Finished", "Needs Review", "Failed or Paused", "Success", "Info", "Errors", "Undo", "Color", "Shape", "Size", "Position", "Icon", "Countdown", "Duration", "When Busy", "Haptics", "History"]
 		case .sources: ["Hero Sources", "Top 10 Apps Sources", "Top 10 Games Sources", "Layout", "Store Cell Appearance", "Default View", "Hidden Apps", "Show App Counts", "News in All Repositories", "GitHub Token", "User-Agent", "Keep Sources Offline", "Refresh"]
 		case .downloads: ["Show Progress", "Icon Size", "Menu Color", "Fit Menu to Downloads", "Starts As", "Show in Sources Tab", "Downloads Tab", "Keep Recent Downloads"]
 		case .selfUpdates: ["All Versions", "Automatic Update Checks", "Install Method", "Signing Certificate"]

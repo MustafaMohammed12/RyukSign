@@ -1,6 +1,6 @@
 //
 //  AppleSettingsStyle.swift
-//  WasmSign
+//  Wasmio
 //
 //  Settings rows the modern Apple way: every row leads with a
 //  small rounded-square tile holding a cute, simple outline
@@ -48,6 +48,7 @@ struct SettingsIconTile: View {
 					.foregroundStyle(color)
 			}
 			.accessibilityHidden(true)
+			.wasmAnimated(color)
 	}
 }
 
@@ -81,6 +82,7 @@ struct SettingsLabel: View {
 					.foregroundStyle(.primary)
 			}
 		}
+		.wasmRowAppear()
 	}
 }
 

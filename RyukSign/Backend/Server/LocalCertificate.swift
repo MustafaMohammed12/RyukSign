@@ -183,8 +183,8 @@ enum LocalCertificate {
 			"PayloadVersion": 1,
 			"PayloadIdentifier": "com.ryuksign.localcertificate.authority",
 			"PayloadUUID": UUID().uuidString,
-			"PayloadDisplayName": "RyukSign Local Authority",
-			"PayloadCertificateFileName": "RyukSign.cer",
+			"PayloadDisplayName": "Wasmio Local Authority",
+			"PayloadCertificateFileName": "Wasmio.cer",
 			"PayloadContent": Data(der)
 		]
 
@@ -193,8 +193,8 @@ enum LocalCertificate {
 			"PayloadVersion": 1,
 			"PayloadIdentifier": "com.ryuksign.localcertificate",
 			"PayloadUUID": UUID().uuidString,
-			"PayloadDisplayName": "RyukSign Local Install",
-			"PayloadDescription": "Lets RyukSign install apps through its own server on this device.",
+			"PayloadDisplayName": "Wasmio Local Install",
+			"PayloadDescription": "Lets Wasmio install apps through its own server on this device.",
 			"PayloadContent": [payload]
 		]
 

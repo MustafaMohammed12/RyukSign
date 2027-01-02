@@ -171,7 +171,7 @@ final class SourcesViewModel: ObservableObject {
 		// so a network refresh landing meanwhile is never
 		// overwritten by the cache. Indices cross task
 		// boundaries, never the NSManagedObject itself.
-		let width = 8
+		let width = 12
 		// Publish in small batches, not per catalog: every
 		// assignment re-renders every observer (Home, Sources,
 		// Search) and re-triggers Home's section rebuild, so
@@ -183,7 +183,7 @@ final class SourcesViewModel: ObservableObject {
 		func flushPending(force: Bool = false) {
 			guard !pending.isEmpty else { return }
 			let now = Date()
-			guard force || now.timeIntervalSince(lastPublish) > 0.15 else { return }
+			guard force || now.timeIntervalSince(lastPublish) > 0.08 else { return }
 			// One assignment for the batch: per-source assignment
 			// published (and bumped revision) once per catalog,
 			// defeating the batching above.
@@ -354,7 +354,7 @@ final class SourcesViewModel: ObservableObject {
 		func publishIfNeeded(force: Bool = false) {
 			guard needsPublish else { return }
 			let now = Date()
-			guard force || now.timeIntervalSince(lastPublish) > 0.15 else { return }
+			guard force || now.timeIntervalSince(lastPublish) > 0.08 else { return }
 			sources = working
 			needsPublish = false
 			lastPublish = now
@@ -398,7 +398,7 @@ final class SourcesViewModel: ObservableObject {
 					toDecode.append(index)
 				}
 			}
-			let width = 8
+			let width = 12
 			await withTaskGroup(of: (index: Int, date: Date, repo: ASRepository)?.self) { group in
 				var cursor = 0
 				while cursor < min(width, toDecode.count) {
@@ -490,7 +490,7 @@ final class SourcesViewModel: ObservableObject {
 			if sourcesByURL[key] == nil { uniqueIndices.append(index) }
 			sourcesByURL[key, default: []].append(item.source)
 		}
-		let width = max(batchSize, 8)
+		let width = max(batchSize, 12)
 		await withTaskGroup(of: (Int, ASRepository?).self) { group in
 			var cursor = 0
 			while cursor < min(width, uniqueIndices.count) {

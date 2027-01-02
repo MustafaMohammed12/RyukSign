@@ -5,7 +5,7 @@
 //  Full-bleed swipeable hero (apps + games) over an Odysseus-style
 //  Discover Home (midnight theme, 3-row shelves; adapted from
 //  Odysseus, GPL-3.0 — see README credits),
-//  keeping WasmSign profile/bell/certificate/Telegram/GitHub/updates, fed only by real data already in the app: sources,
+//  keeping Wasmio profile/bell/certificate/Telegram/GitHub/updates, fed only by real data already in the app: sources,
 //  library updates, new versions, GitHub releases, downloads, the
 //  selected certificate and pinned Telegram channels. Sections can be
 //  reordered/hidden and apps/sources/channels hidden from Home via
@@ -20,6 +20,7 @@ import AltSourceKit
 import Nuke
 import NukeUI
 import CoreText
+import CryptoKit
 
 /// Original aspect of a cover-cropped decode, remembered
 /// by image identity (weak keys: an entry dies with its
@@ -2556,6 +2557,13 @@ struct HomeView: View {
 		_heroPage = min(_heroPage, max(0, min(10, nextBuilt.hero.count) - 1))
 		_sections = nextBuilt
 		HomeView._cachedSections = nextBuilt
+		// Warm the shelf working set behind the paint:
+		// icons below the fold are decoded/cached before
+		// the scroll reaches them.
+		HomeIconCache.prefetch(
+			(nextBuilt.hero + nextBuilt.top10 + nextBuilt.top10Games
+				+ nextBuilt.suggested + nextBuilt.entries)
+				.compactMap { $0.app.iconURL })
 		_persistSectionsSnapshot()
 		_persistHeroSnapshot()
 		if deferSwap { _startHeroTop10WaiterIfNeeded() }
@@ -3181,7 +3189,7 @@ struct HomeView: View {
 					.font(.wasm(.title2))
 					.foregroundStyle(_fieldInk)
 				VStack(alignment: .leading, spacing: 2) {
-					Text(verbatim: .localized("WasmSign Update Available"))
+					Text(verbatim: .localized("Wasmio Update Available"))
 						.font(.wasm(.subheadline).bold())
 						.foregroundStyle(_fieldInk)
 						.lineLimit(2).minimumScaleFactor(0.8)
@@ -5402,7 +5410,7 @@ struct HomeView: View {
 		.clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
 		.overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
 			.strokeBorder(.white.opacity(0.18), lineWidth: 0.7))
-		// Whole card opens the app page inside WasmSign —
+		// Whole card opens the app page inside Wasmio —
 		// never an external store/browser. Behind the card
 		// so the GET pill keeps its own tap.
 		.background {
@@ -5870,7 +5878,7 @@ struct HomeView: View {
 	/// Shared Today-card app resolution (memoized): exact
 	/// appID, then case-insensitive ID, then the news
 	/// title naming the app. Tapping always opens the
-	/// app page inside WasmSign, never a browser/store.
+	/// app page inside Wasmio, never a browser/store.
 	private func _todayLinked(source: ASRepository,
 							  item: ASRepository.News)
 		-> (app: ASRepository.App?, source: ASRepository, entry: Entry?) {
@@ -6150,7 +6158,7 @@ struct HomeView: View {
 			}
 		} else {
 			// No matching app in the source: open the news
-			// inside WasmSign instead of leaving to a
+			// inside Wasmio instead of leaving to a
 			// browser/external store link.
 			card.background {
 				NavigationLink {
@@ -9207,25 +9215,90 @@ private struct _Top10Poster: View {
 		private let _lock = NSLock()
 		private var _images: [String: UIImage] = [:]
 		private var _order: [String] = []
-		private let _limit = 24
+		private var _diskTried: Set<String> = []
+		private let _limit = 40
+		private let _diskQueue = DispatchQueue(
+			label: "wasmio.posters.disk", qos: .utility)
+
+		private var _diskDirectory: URL {
+			FileManager.default.urls(
+				for: .cachesDirectory, in: .userDomainMask)[0]
+				.appendingPathComponent("WasmioPosters", isDirectory: true)
+		}
+		private func _diskURL(for key: String) -> URL {
+			let digest = SHA256.hash(data: Data(key.utf8))
+				.map { String(format: "%02x", $0) }.joined()
+			return _diskDirectory.appendingPathComponent(digest + ".jpg")
+		}
 
 		func image(for key: String) -> UIImage? {
 			_lock.lock()
-			defer { _lock.unlock() }
-			return _images[key]
+			if let hit = _images[key] {
+				_lock.unlock()
+				return hit
+			}
+			// Relaunch: memory is empty and the candidate
+			// walk is async, so every poster repainted its
+			// fallback then swapped. The settled poster is
+			// persisted (JPEG, card-size decode) and reads
+			// synchronously once per key on first frame.
+			let tried = _diskTried.contains(key)
+			if !tried {
+				if _diskTried.count >= 512 { _diskTried.removeAll() }
+				_diskTried.insert(key)
+			}
+			_lock.unlock()
+			guard !tried,
+			      let data = try? Data(contentsOf: _diskURL(for: key),
+			                           options: .mappedIfSafe),
+			      let hit = UIImage(data: data) else { return nil }
+			store(hit, for: key, persist: false)
+			return hit
 		}
 
 		func store(_ image: UIImage, for key: String) {
+			store(image, for: key, persist: true)
+		}
+
+		private func store(_ image: UIImage, for key: String,
+		                   persist: Bool) {
 			_lock.lock()
-			defer { _lock.unlock() }
-			// Pure FIFO: re-storing a present key updates
-			// the image but keeps its eviction position.
 			if _images[key] == nil {
 				_order.append(key)
 			}
 			_images[key] = image
 			while _order.count > _limit {
 				_images.removeValue(forKey: _order.removeFirst())
+			}
+			_lock.unlock()
+			guard persist else { return }
+			let url = _diskURL(for: key)
+			let directory = _diskDirectory
+			_diskQueue.async {
+				guard !FileManager.default.fileExists(atPath: url.path),
+				      let data = image.jpegData(compressionQuality: 0.85)
+				else { return }
+				try? FileManager.default.createDirectory(
+					at: directory, withIntermediateDirectories: true)
+				try? data.write(to: url, options: .atomic)
+				// Bound the directory (~120 posters).
+				guard let files = try? FileManager.default
+					.contentsOfDirectory(
+						at: directory,
+						includingPropertiesForKeys: [.contentModificationDateKey]),
+					files.count > 120 else { return }
+				let sorted = files.sorted {
+					let a = (try? $0.resourceValues(
+						forKeys: [.contentModificationDateKey]))?
+						.contentModificationDate ?? .distantPast
+					let b = (try? $1.resourceValues(
+						forKeys: [.contentModificationDateKey]))?
+						.contentModificationDate ?? .distantPast
+					return a < b
+				}
+				for file in sorted.prefix(files.count - 120) {
+					try? FileManager.default.removeItem(at: file)
+				}
 			}
 		}
 	}

@@ -43,14 +43,14 @@ struct ToastSettingsView: View {
 						.settingsAnchor(alert.title)
 				}
 			} footer: {
-				Text(verbatim: .localized("Notifications about downloads, imports and signing while WasmSign isn't open. Live Activities stay on."))
+				Text(verbatim: .localized("Notifications about downloads, imports and signing while Wasmio isn't open. Live Activities stay on."))
 			}
 
 			NBSection(String.localized("Stay Running in Background")) {
 				Toggle(isOn: $_keepAliveEnabled) {
-					_label(String.localized("Keep WasmSign Running"), systemImage: "waveform", newTag: "keepAlive")
+					_label(String.localized("Keep Wasmio Running"), systemImage: "waveform", newTag: "keepAlive")
 				}
-				.settingsAnchor(String.localized("Keep WasmSign Running"))
+				.settingsAnchor(String.localized("Keep Wasmio Running"))
 				.onChange(of: _keepAliveEnabled) { BackgroundKeepAlive.shared.setEnabled($0) }
 				if _keepAliveEnabled {
 					Picker(selection: $_keepAliveMethod) {
@@ -74,7 +74,7 @@ struct ToastSettingsView: View {
 					}
 				}
 			} footer: {
-				Text(verbatim: String.localized("Keeps WasmSign alive in the background with silent audio or low-accuracy location (your location is never stored or sent), checking for a WasmSign update about every minute and for everything else every 15 minutes, and notifying you without reopening the app. Location needs location access and shows the location indicator while it runs. This uses extra battery the whole time it is on, and force-quitting WasmSign from the app switcher stops it until you open the app again.") + (_keepAliveEnabled && _keepAlive.isVerified ? " " + String.localized("Running now — verified.") : (_keepAliveEnabled && _keepAlive.isRunning ? " " + String.localized("Starting… not verified yet.") : "")) + (_keepAliveEnabled ? (_keepAlive.lastError.map { " " + $0 } ?? "") : ""))
+				Text(verbatim: String.localized("Keeps Wasmio alive in the background with silent audio or low-accuracy location (your location is never stored or sent), checking for a Wasmio update about every minute and for everything else every 15 minutes, and notifying you without reopening the app. Location needs location access and shows the location indicator while it runs. This uses extra battery the whole time it is on, and force-quitting Wasmio from the app switcher stops it until you open the app again.") + (_keepAliveEnabled && _keepAlive.isVerified ? " " + String.localized("Running now — verified.") : (_keepAliveEnabled && _keepAlive.isRunning ? " " + String.localized("Starting… not verified yet.") : "")) + (_keepAliveEnabled ? (_keepAlive.lastError.map { " " + $0 } ?? "") : ""))
 			}
 
 			NBSection(String.localized("In the App")) {
@@ -215,7 +215,7 @@ private extension ToastKind {
 		case .success: .localized("Signed successfully")
 		case .info: .localized("Copied to clipboard")
 		case .error: .localized("Download failed")
-		case .undo: .localized("Deleted %@", arguments: "WasmSign")
+		case .undo: .localized("Deleted %@", arguments: "Wasmio")
 		}
 	}
 }

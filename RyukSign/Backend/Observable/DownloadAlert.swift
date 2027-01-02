@@ -65,6 +65,6 @@ enum DownloadAlert: String, CaseIterable {
 			(.finished, .localized("Signed"), signed)
 		}
 		guard !names.isEmpty else { return }
-		alert.send(title: names.count == 1 ? names[0] : "WasmSign", body: names.count == 1 ? status : "\(status): \(names.joined(separator: ", "))", id: "signing_\(alert.rawValue)")
+		alert.send(title: names.count == 1 ? names[0] : "Wasmio", body: names.count == 1 ? status : "\(status): \(names.joined(separator: ", "))", id: "signing_\(alert.rawValue)")
 	}
 }

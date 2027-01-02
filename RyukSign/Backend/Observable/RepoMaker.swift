@@ -384,7 +384,7 @@ final class RepoMakerStore: ObservableObject {
 	@Published private(set) var drafts: [RepoDraft] = []
 
 	private static let _directory = URL.applicationSupportDirectory
-		.appendingPathComponent("WasmSign", isDirectory: true)
+		.appendingPathComponent("Wasmio", isDirectory: true)
 		.appendingPathComponent("RepoMaker", isDirectory: true)
 	private static var _file: URL { _directory.appendingPathComponent("drafts.json") }
 
@@ -616,7 +616,7 @@ enum RepoMaker {
 		guard isValidWebURL(source) else { return [] }
 		let encoded = source.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? source
 		return [
-			("WasmSign", "feather://source/\(encoded)"),
+			("Wasmio", "feather://source/\(encoded)"),
 			("AltStore", "altstore://source?url=\(encoded)"),
 			("SideStore", "sidestore://source?url=\(encoded)")
 		]
@@ -1194,7 +1194,7 @@ extension RepoMaker {
 				draft.kind = .jailbreak
 				draft.name = String.localized("My Jailbreak Repo")
 				draft.subtitle = String.localized("Tweaks in one source")
-				draft.description = String.localized("My tweak collection, for Sileo, Cydia and the WasmSign Tweak Store.")
+				draft.description = String.localized("My tweak collection, for Sileo, Cydia and the Wasmio Tweak Store.")
 				draft.tintColor = "BF5AF2"
 			case .utilities:
 				draft.name = String.localized("Utilities Collection")

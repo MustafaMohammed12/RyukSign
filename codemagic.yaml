@@ -4,8 +4,8 @@
 # words, "unbearably long"), 1 parallel build, no credit card unless
 # billing is enabled. Unsigned build: no Apple Developer account.
 workflows:
-  wasmsign-unsigned-ipa:
-    name: WasmSign unsigned IPA
+  wasmio-unsigned-ipa:
+    name: Wasmio unsigned IPA
     instance_type: mac_mini_m2
     max_build_duration: 60
     environment:

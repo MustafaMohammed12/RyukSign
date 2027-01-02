@@ -79,7 +79,7 @@ enum FileLogger {
 	static func exportSnapshotURL() -> URL? {
 		let text = readAll()
 		guard !text.isEmpty else { return nil }
-		let url = _fm.temporaryDirectory.appendingPathComponent("WasmSign-Activity-Logs.log")
+		let url = _fm.temporaryDirectory.appendingPathComponent("Wasmio-Activity-Logs.log")
 		do {
 			try Data(text.utf8).write(to: url, options: .atomic)
 			return url

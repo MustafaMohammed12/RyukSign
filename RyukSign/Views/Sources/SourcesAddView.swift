@@ -89,7 +89,7 @@ struct SourcesAddView: View {
 			formContent
 				.toolbar { toolbarContent }
 				.animation(.default, value: _filteredRecommendedSourcesData.map { $0.data.id ?? "" })
-				.alert("Failed to Load WasmSign Repos", isPresented: $_showRyukErrorAlert) {
+				.alert("Failed to Load Wasmio Repos", isPresented: $_showRyukErrorAlert) {
 					Button("OK", role: .cancel) { }
 					Button("Retry") {
 						Task {
@@ -195,11 +195,11 @@ struct SourcesAddView: View {
 					Image(systemName: "bolt.fill")
 						.foregroundColor(.orange)
 					VStack(alignment: .leading, spacing: 2) {
-						Text("WasmSign Repos")
+						Text("Wasmio Repos")
 							.font(.wasm(.headline))
 							.foregroundColor(.primary)
 						if ryukReposCount > 0 {
-							Text("Add \(ryukReposCount) WasmSign curated repositories")
+							Text("Add \(ryukReposCount) Wasmio curated repositories")
 								.font(.wasm(.caption))
 								.foregroundColor(.secondary)
 						} else if ryukReposFetchError != nil {
@@ -235,7 +235,7 @@ struct SourcesAddView: View {
 				Text(error)
 					.foregroundColor(.red)
 			} else {
-				Text("Add a collection of popular repositories curated for WasmSign.")
+				Text("Add a collection of popular repositories curated for Wasmio.")
 			}
 		}
 	}

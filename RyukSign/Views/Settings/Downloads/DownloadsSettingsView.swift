@@ -142,7 +142,7 @@ private struct DownloadDisplayPreview: View {
 	let showsHeaderInSources: Bool
 
 	private static let _sample: Download = {
-		let download = Download(id: "preview", url: URL(fileURLWithPath: "/WasmSign.ipa"))
+		let download = Download(id: "preview", url: URL(fileURLWithPath: "/Wasmio.ipa"))
 		download.isActive = true
 		download.totalBytes = 48_000_000
 		download.bytesDownloaded = 30_000_000

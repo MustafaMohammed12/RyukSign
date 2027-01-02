@@ -417,7 +417,7 @@ final class SelfUpdateManager: NSObject, ObservableObject {
 		}
 	}
 
-	/// Any Library entry that is WasmSign itself is an update
+	/// Any Library entry that is Wasmio itself is an update
 	/// leftover; it is deleted on sight, never kept.
 	@MainActor
 	func purgeLibraryUpdateCopies() {
@@ -453,7 +453,7 @@ final class SelfUpdateManager: NSObject, ObservableObject {
 		let defaults = UserDefaults.standard
 		guard defaults.string(forKey: Keys.notifiedTag) != available.tag else { return }
 		let content = UNMutableNotificationContent()
-		content.title = "WasmSign"
+		content.title = "Wasmio"
 content.body = "Update \(available.version) available"
 		content.sound = .default
 		NotificationRouter.configure(content, kind: .selfUpdate, route: .selfUpdate)
@@ -925,15 +925,22 @@ content.body = "Update \(available.version) available"
 		guard (json["draft"] as? Bool) != true else { return nil }
 
 		let assets = json["assets"] as? [[String: Any]] ?? []
-		// Exact asset names only: WasmSign.ipa, the versioned
-		// WasmSign-v<version>.ipa this release itself was
-		// published as (v6.29 shipped that name, and the old
-		// guard silently made its own update undownloadable),
-		// or RyukSign.ipa on old releases (<= v5.7). Never
-		// "any .ipa" — a stray asset must not become the
-		// self-update download. The identity guard in
-		// importAndSign is the second gate.
+		// Exact asset names only: Wasmio.ipa (current name,
+		// preferred), the legacy WasmSign.ipa names older
+		// releases shipped under (v6.29 shipped the versioned
+		// form, and the old guard silently made its own update
+		// undownloadable), or RyukSign.ipa on old releases
+		// (<= v5.7). Never "any .ipa" — a stray asset must not
+		// become the self-update download. The identity guard
+		// in importAndSign is the second gate.
+		// NOTE for publishing: releases must attach BOTH
+		// Wasmio.ipa and WasmSign.ipa (identical file) while
+		// installed copies older than v6.38 are in the wild —
+		// they only recognise the legacy name.
 		let acceptedNames = [
+			"Wasmio.ipa",
+			"Wasmio-v\(version).ipa",
+			"Wasmio-\(version).ipa",
 			"WasmSign.ipa",
 			"WasmSign-v\(version).ipa",
 			"WasmSign-\(version).ipa",
@@ -1321,7 +1328,7 @@ try? await Task.sleep(nanoseconds: 100_000_000)
 		phase = .downloading(0)
 		let entry = DownloadManager.shared.startExternalDownload(
 			id: "selfupdate-\(release.tag)",
-			fileName: "WasmSign-\(release.version).ipa",
+			fileName: "Wasmio-\(release.version).ipa",
 			totalBytes: release.assetSize,
 			pause: { [weak self] in self?._snapshotDownloadTasks().forEach { $0.suspend() } },
 			resume: { [weak self] in self?._snapshotDownloadTasks().forEach { $0.resume() } },
@@ -1376,7 +1383,7 @@ try? await Task.sleep(nanoseconds: 100_000_000)
 		_importedUpdate = imported
 		// Identity guard, before signing options force our
 		// bundle ID/version onto whatever was downloaded: the
-		// imported IPA must actually BE WasmSign at the
+		// imported IPA must actually BE Wasmio at the
 		// release's version. A wrong asset or a corrupt cache
 		// is cleared so the retry downloads fresh instead of
 		// signing/installing the wrong app over ourselves.
@@ -1400,7 +1407,7 @@ try? await Task.sleep(nanoseconds: 100_000_000)
 		guard let importedID, ownIDs.contains(importedID), versionMatches else {
 			try? FileManager.default.removeItem(at: ipa)
 			FileLogger.log("Update \(release.version) identity mismatch (found \(importedID ?? "unknown") \(importedVersion ?? "unknown")); cached IPA cleared", category: "update")
-			throw NSError(domain: "SelfUpdate", code: -13, userInfo: [NSLocalizedDescriptionKey: "The downloaded update is not WasmSign \(release.version) and was cleared. Try again to download it fresh."])
+			throw NSError(domain: "SelfUpdate", code: -13, userInfo: [NSLocalizedDescriptionKey: "The downloaded update is not Wasmio \(release.version) and was cleared. Try again to download it fresh."])
 		}
 		// The source IPA stays in the update cache (the import
 		// copied it); deleting it here is what forced every
@@ -1441,7 +1448,7 @@ try? await Task.sleep(nanoseconds: 100_000_000)
 		options.keychainIsolation = false
 		options.removeAppGroups = false
 		// Self-sign whitelist: nothing remembered for other
-		// apps leaks into WasmSign's own bundle.
+		// apps leaks into Wasmio's own bundle.
 		options.injectionFiles = []
 		options.tweakInjections = nil
 		options.mergeEntitlements = false

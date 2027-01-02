@@ -56,7 +56,7 @@ struct AboutView: View {
 			.frame(maxWidth: .infinity)
 			.listRowBackground(EmptyView())
 
-			NBSection("WasmSign") {
+			NBSection("Wasmio") {
 				RowButton(
 					String.localized("GitHub Repository"),
 					systemImage: "chevron.left.forwardslash.chevron.right",
@@ -81,7 +81,7 @@ struct AboutView: View {
 					UIApplication.open(_portfolioURL)
 				}
 			} footer: {
-				Text(verbatim: "WasmSign is maintained by Mustafa Eweda.")
+				Text(verbatim: "Wasmio is maintained by Mustafa Eweda.")
 			}
 
 			NBSection(String.localized("Credits")) {
@@ -98,7 +98,7 @@ struct AboutView: View {
 					UIApplication.open(_upstreamURL)
 				}
 			} footer: {
-				Text(verbatim: .localized("WasmSign is free software under the GPL-3.0 license, a fork of RyukSign by Ryuk, derived from Feather by claration. The complete corresponding source is available at the Source Code link above."))
+				Text(verbatim: .localized("Wasmio is free software under the GPL-3.0 license, a fork of RyukSign by Ryuk, derived from Feather by claration. The complete corresponding source is available at the Source Code link above."))
 			}
 		}
 	}
