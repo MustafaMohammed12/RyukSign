@@ -17,7 +17,7 @@ struct VPNWidget: Widget {
 				.widgetURL(WidgetLink.vpn)
 		}
 		.configurationDisplayName("Built-in VPN")
-		.description("Turn RyukSign's VPN on and off.")
+		.description("Turn Wasmio's VPN on and off.")
 		.supportedFamilies([.systemSmall, .accessoryCircular])
 	}
 }
