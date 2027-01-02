@@ -818,11 +818,11 @@
 				);
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RyukSign/Resources/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = WasmSign;
-				INFOPLIST_KEY_CFBundleName = WasmSign;
+				INFOPLIST_KEY_CFBundleDisplayName = Wasmio;
+				INFOPLIST_KEY_CFBundleName = Wasmio;
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright (c) 2024 Samara M";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "WasmSign uses the local network to pair this device and to share files with Web Manager.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Wasmio uses the local network to pair this device and to share files with Web Manager.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
@@ -843,7 +843,7 @@
 					"$(PROJECT_DIR)/RyukSign/Resources/idevice",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.2;
-				MARKETING_VERSION = 6.37;
+				MARKETING_VERSION = 6.38;
 				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -891,11 +891,11 @@
 				GCC_PREPROCESSOR_DEFINITIONS = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RyukSign/Resources/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = WasmSign;
-				INFOPLIST_KEY_CFBundleName = WasmSign;
+				INFOPLIST_KEY_CFBundleDisplayName = Wasmio;
+				INFOPLIST_KEY_CFBundleName = Wasmio;
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright (c) 2024 Samara M";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "WasmSign uses the local network to pair this device and to share files with Web Manager.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Wasmio uses the local network to pair this device and to share files with Web Manager.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
@@ -916,7 +916,7 @@
 					"$(PROJECT_DIR)/RyukSign/Resources/idevice",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.2;
-				MARKETING_VERSION = 6.37;
+				MARKETING_VERSION = 6.38;
 				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -1028,11 +1028,11 @@
 				);
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RyukSign/Resources/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = WasmSign;
-				INFOPLIST_KEY_CFBundleName = WasmSign;
+				INFOPLIST_KEY_CFBundleDisplayName = Wasmio;
+				INFOPLIST_KEY_CFBundleName = Wasmio;
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright (c) 2024 Samara M";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "WasmSign uses the local network to pair this device and to share files with Web Manager.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Wasmio uses the local network to pair this device and to share files with Web Manager.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
@@ -1053,7 +1053,7 @@
 					"$(PROJECT_DIR)/RyukSign/Resources/idevice",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.2;
-				MARKETING_VERSION = 6.37;
+				MARKETING_VERSION = 6.38;
 				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -1181,11 +1181,11 @@
 				GCC_PREPROCESSOR_DEFINITIONS = "APPSTORE=1";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RyukSign/Resources/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = WasmSign;
-				INFOPLIST_KEY_CFBundleName = WasmSign;
+				INFOPLIST_KEY_CFBundleDisplayName = Wasmio;
+				INFOPLIST_KEY_CFBundleName = Wasmio;
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright (c) 2024 Samara M";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "WasmSign uses the local network to pair this device and to share files with Web Manager.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Wasmio uses the local network to pair this device and to share files with Web Manager.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
@@ -1206,7 +1206,7 @@
 					"$(PROJECT_DIR)/RyukSign/Resources/idevice",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.2;
-				MARKETING_VERSION = 6.37;
+				MARKETING_VERSION = 6.38;
 				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -1267,7 +1267,7 @@
 				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = 6HK6J39N3Q;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RyukSignWidgetExtension/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = RyukSignWidgetExtension;
+				INFOPLIST_KEY_CFBundleDisplayName = Wasmio;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1275,7 +1275,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 6.37;
+				MARKETING_VERSION = 6.38;
 				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios.FeatherWidgetExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -1308,7 +1308,7 @@
 				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = 6HK6J39N3Q;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RyukSignWidgetExtension/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = RyukSignWidgetExtension;
+				INFOPLIST_KEY_CFBundleDisplayName = Wasmio;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1316,7 +1316,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 6.37;
+				MARKETING_VERSION = 6.38;
 				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios.FeatherWidgetExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -1349,7 +1349,7 @@
 				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = 6HK6J39N3Q;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RyukSignWidgetExtension/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = RyukSignWidgetExtension;
+				INFOPLIST_KEY_CFBundleDisplayName = Wasmio;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1357,7 +1357,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 6.37;
+				MARKETING_VERSION = 6.38;
 				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios.FeatherWidgetExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -1391,7 +1391,7 @@
 				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = 6HK6J39N3Q;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RyukSignWidgetExtension/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = RyukSignWidgetExtension;
+				INFOPLIST_KEY_CFBundleDisplayName = Wasmio;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1399,7 +1399,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 6.37;
+				MARKETING_VERSION = 6.38;
 				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios.FeatherWidgetExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -1482,14 +1482,14 @@
 				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = 6HK6J39N3Q;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RyukSignTunnel/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = RyukSignTunnel;
+				INFOPLIST_KEY_CFBundleDisplayName = Wasmio;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 6.37;
+				MARKETING_VERSION = 6.38;
 				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios.Tunnel;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -1515,14 +1515,14 @@
 				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = 6HK6J39N3Q;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RyukSignShareExtension/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = WasmSign;
+				INFOPLIST_KEY_CFBundleDisplayName = Wasmio;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 6.37;
+				MARKETING_VERSION = 6.38;
 				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios.ShareExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -1548,14 +1548,14 @@
 				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = 6HK6J39N3Q;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RyukSignTunnel/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = RyukSignTunnel;
+				INFOPLIST_KEY_CFBundleDisplayName = Wasmio;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 6.37;
+				MARKETING_VERSION = 6.38;
 				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios.Tunnel;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -1582,14 +1582,14 @@
 				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = 6HK6J39N3Q;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RyukSignShareExtension/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = WasmSign;
+				INFOPLIST_KEY_CFBundleDisplayName = Wasmio;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 6.37;
+				MARKETING_VERSION = 6.38;
 				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios.ShareExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -1615,14 +1615,14 @@
 				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = 6HK6J39N3Q;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RyukSignTunnel/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = RyukSignTunnel;
+				INFOPLIST_KEY_CFBundleDisplayName = Wasmio;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 6.37;
+				MARKETING_VERSION = 6.38;
 				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios.Tunnel;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -1650,14 +1650,14 @@
 				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = 6HK6J39N3Q;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RyukSignShareExtension/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = WasmSign;
+				INFOPLIST_KEY_CFBundleDisplayName = Wasmio;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 6.37;
+				MARKETING_VERSION = 6.38;
 				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios.ShareExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -1684,14 +1684,14 @@
 				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = 6HK6J39N3Q;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RyukSignTunnel/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = RyukSignTunnel;
+				INFOPLIST_KEY_CFBundleDisplayName = Wasmio;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 6.37;
+				MARKETING_VERSION = 6.38;
 				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios.Tunnel;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -1719,14 +1719,14 @@
 				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = 6HK6J39N3Q;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RyukSignShareExtension/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = WasmSign;
+				INFOPLIST_KEY_CFBundleDisplayName = Wasmio;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 6.37;
+				MARKETING_VERSION = 6.38;
 				PRODUCT_BUNDLE_IDENTIFIER = io.wasmsign.ios.ShareExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
