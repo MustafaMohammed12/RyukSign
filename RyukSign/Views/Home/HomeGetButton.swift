@@ -19,7 +19,7 @@ import CryptoKit
 
 // MARK: - Odysseus midnight theme (adapted, GPL-3.0; see README credits)
 /// Pure black page, very dark navy cards, hairline borders — the
-/// Odysseus Discover look, adapted to iOS 16 and WasmSign features.
+/// Odysseus Discover look, adapted to iOS 16 and Wasmio features.
 /// Install / OPEN / GET / UPDATE label colour: adaptive
 /// primary ink (black in light mode, white in dark), so it
 /// stays readable on clear glass that takes its colour
@@ -478,10 +478,12 @@ enum HomeIconCache {
 
 	private static let _decoded: NSCache<NSString, UIImage> = {
 		let cache = NSCache<NSString, UIImage>()
-		// ~290 icons at 186x186x4; bounded so the pinned
-		// shelf working set never pressures the app.
-		cache.totalCostLimit = 12 * 1024 * 1024
-		cache.countLimit = 320
+		// A 186px icon costs ~138 KB decoded, so the old
+		// 12 MB limit held only ~87 icons — Home evicted
+		// its own shelf set and re-decoded on scroll-back.
+		// 32 MB holds ~230, the real Home working set.
+		cache.totalCostLimit = 32 * 1024 * 1024
+		cache.countLimit = 512
 		return cache
 	}()
 
@@ -561,10 +563,12 @@ enum HomeIconCache {
 	/// The one request every shelf icon loads through, so
 	/// memory cache, disk cache and task coalescing all see
 	/// a single identity per icon.
-	static func request(for url: URL, key: String) -> ImageRequest {
+	static func request(for url: URL, key: String,
+	                    priority: ImageRequest.Priority = .normal) -> ImageRequest {
 		ImageRequest(
 			url: url,
 			processors: [.resize(width: decodeWidth)],
+			priority: priority,
 			userInfo: [.imageIdKey: key])
 	}
 
@@ -603,7 +607,7 @@ enum HomeIconCache {
 	private static var _diskTried: Set<String> = []
 	private static let _diskQueue = DispatchQueue(label: "wasmsign.home-icons.disk", qos: .utility)
 
-	/// Disk-cache bound (~600 thumbnails): the directory
+	/// Disk-cache bound (~1200 thumbnails): the directory
 	/// grew forever — every icon ever shown, ~10-30 KB
 	/// each, with no eviction. Pruned oldest-first on
 	/// the disk queue, throttled so listing the
@@ -617,7 +621,7 @@ enum HomeIconCache {
 		guard let files = try? fm.contentsOfDirectory(
 			at: _diskDirectory,
 			includingPropertiesForKeys: [.contentModificationDateKey]),
-			files.count > 600 else { return }
+			files.count > 1200 else { return }
 		let sorted = files.sorted {
 			let a = (try? $0.resourceValues(
 				forKeys: [.contentModificationDateKey]))?
@@ -627,8 +631,63 @@ enum HomeIconCache {
 				.contentModificationDate ?? .distantPast
 			return a < b
 		}
-		for file in sorted.prefix(files.count - 600) {
+		for file in sorted.prefix(files.count - 1200) {
 			try? fm.removeItem(at: file)
+		}
+	}
+
+	/// Warm shelf icons before they scroll into view:
+	/// bounded, low-priority, deduplicated against both
+	/// caches and in-flight prefetches, so a rebuild
+	/// landing mid-scroll never floods the pipeline or
+	/// competes with visible loads (Nuke coalesces the
+	/// rest). Results land in the dedicated + disk cache.
+	private static var _prefetching: Set<String> = []
+	static func prefetch(_ urls: [URL]) {
+		var jobs: [(URL, String)] = []
+		_diskLock.lock()
+		for url in urls.prefix(240) {
+			let key = key(for: url)
+			guard _decoded.object(forKey: key as NSString) == nil,
+			      !_prefetching.contains(key) else { continue }
+			_prefetching.insert(key)
+			jobs.append((url, key))
+		}
+		_diskLock.unlock()
+		guard !jobs.isEmpty else { return }
+		Task.detached(priority: .utility) {
+			await withTaskGroup(of: Void.self) { group in
+				var next = 0
+				while next < min(12, jobs.count) {
+					let job = jobs[next]; next += 1
+					group.addTask {
+						let request = request(for: job.0, key: job.1,
+						                      priority: .low)
+						if let image = try? await ImagePipeline.shared
+							.image(for: request) {
+							store(image, forKey: job.1)
+						}
+						_diskLock.lock()
+						_prefetching.remove(job.1)
+						_diskLock.unlock()
+					}
+				}
+				for await _ in group {
+					guard next < jobs.count else { continue }
+					let job = jobs[next]; next += 1
+					group.addTask {
+						let request = request(for: job.0, key: job.1,
+						                      priority: .low)
+						if let image = try? await ImagePipeline.shared
+							.image(for: request) {
+							store(image, forKey: job.1)
+						}
+						_diskLock.lock()
+						_prefetching.remove(job.1)
+						_diskLock.unlock()
+					}
+				}
+			}
 		}
 	}
 

@@ -1,6 +1,6 @@
 //
 //  HomePullRefresh.swift
-//  WasmSign
+//  Wasmio
 //
 //  Custom pull-to-refresh for Home. The native .refreshable
 //  spinner inserts itself above the content and shoves the
