@@ -141,6 +141,11 @@ final class AppInstaller: ObservableObject {
 						try await InstallationProxy(viewModel: viewModel)
 							.install(at: packageUrl, suspend: app.identifier == Bundle.main.bundleIdentifier!)
 					}
+					// A returned install that never set a terminal
+					// status left the completion (and queue) hanging.
+					if !viewModel.isCompleted, !viewModel.isFailed {
+						viewModel.status = .completed(.success(()))
+					}
 				} else {
 					try _switchToServer()
 					await _serveForOTA(packageUrl)

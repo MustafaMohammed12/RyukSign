@@ -22,7 +22,10 @@ struct AppUpdate: Identifiable, Sendable {
 		func hash(into hasher: inout Hasher) { hasher.combine(id) }
 
 		func matches(_ pin: AppOrigin) -> Bool {
-			sourceID == pin.source && app.name == pin.name
+			guard sourceID == pin.source else { return false }
+			// Name alone pinned every same-named app in the source.
+			if let appID = pin.appID { return app.id == appID }
+			return app.name == pin.name
 		}
 	}
 
@@ -201,7 +204,7 @@ final class AppUpdateChecker: ObservableObject {
 	}
 
 	private func _recompute() {
-		let sources = SourcesViewModel.shared.sources.compactMap { source, repo -> SourceSnapshot? in
+		let sources = SourcesViewModel.shared.sources.compactMap { source, repo in
 			// Arcade Games duplicates every game; scanning
 			// it again doubled update work and overwrote
 			// origin source ids with the aggregate's.
@@ -259,8 +262,12 @@ final class AppUpdateChecker: ObservableObject {
 			let result = await Task.detached(priority: .utility) { Self._compute(input) }.value
 			guard !Task.isCancelled else { return }
 
-			_sourceIDs = result.sourceIDs
 			if libraryKeys != result.libraryKeys { libraryKeys = result.libraryKeys }
+			// Sources still loading: keep the persisted count and
+			// the previous lookups on screen instead of flashing
+			// 0 (and clearing every pill's update) then counting up.
+			guard sourcesReady else { return }
+			_sourceIDs = result.sourceIDs
 			_byLibraryUUID = result.updates.reduce(into: [:]) { map, update in
 				for uuid in update.libraryUUIDs { map[uuid] = update }
 			}
@@ -269,11 +276,18 @@ final class AppUpdateChecker: ObservableObject {
 				result.updates.map { ($0.id, $0) },
 				uniquingKeysWith: { first, _ in first }
 			)
-			// Sources still loading: keep the persisted count on
-			// screen instead of flashing 0 then counting up.
-			guard sourcesReady else { return }
-			if updates.map(\.id) != result.updates.map(\.id)
-				|| updates.map({ $0.best.version }) != result.updates.map({ $0.best.version }) {
+			// Full signature, not just id + best version: a new
+			// candidate source or a changed installed copy with
+			// the same best version left `updates` stale.
+			func signature(_ list: [AppUpdate]) -> [String] {
+				list.map { update in
+					let candidates = update.candidates.map {
+						"\($0.sourceID)|\($0.app.id ?? $0.app.name ?? "")|\($0.version)|\($0.app.currentDownloadUrl?.absoluteString ?? "")"
+					}.joined(separator: ",")
+					return "\(update.id)|\(update.name)|\(update.installedVersion)|\(update.libraryUUID)|\(update.isPinned)|\(candidates)"
+				}
+			}
+			if signature(updates) != signature(result.updates) {
 				updates = result.updates
 			}
 			if !hasComputed { hasComputed = true }

@@ -622,7 +622,9 @@ class DownloadManager: NSObject, ObservableObject {
 
 		DispatchQueue.main.async {
 			self.objectWillChange.send()
-			self.downloads.append(download)
+			if !self.downloads.contains(where: { $0.id == download.id }) {
+				self.downloads.append(download)
+			}
 			self.beginImport(for: download)
 		}
 
@@ -673,7 +675,11 @@ class DownloadManager: NSObject, ObservableObject {
 		download.isActive = true
 		DispatchQueue.main.async {
 			self.objectWillChange.send()
-			self.downloads.append(download)
+			// A second call before this append lands passed the
+			// existing-check above and added a duplicate row.
+			if !self.downloads.contains(where: { $0.id == download.id }) {
+				self.downloads.append(download)
+			}
 			self.startProgressTimer()
 			if self.isAppInBackground { self.ensureKeepAlive() }
 			Task { self.startLiveActivityIfNeeded() }
@@ -740,6 +746,16 @@ class DownloadManager: NSObject, ObservableObject {
 	}
 
 	func resumeDownload(_ download: Download) {
+		// Only a paused (or never-started) download can resume.
+		// Resuming a running/importing/signing one replaced its
+		// task with a second download of the same file, and the
+		// orphaned first task's finish was then ignored.
+		guard downloads.contains(where: { $0 === download }),
+		      download.isPaused
+			|| (!download.isActive && download.progress < 1
+				&& !download.isImporting && !download.isSigning
+				&& !download.onlyArchiving)
+		else { return }
 		download.isPausedByUser = false
 		if download.isExternal {
 			download.externalResume?()
@@ -809,6 +825,10 @@ class DownloadManager: NSObject, ObservableObject {
 	}
 	
 	func cancelDownload(_ download: Download) {
+		// Importing/signing work cannot be cancelled (the UI
+		// never offers it); removing the row anyway left the
+		// import running invisibly and still recording history.
+		guard download.canCancel else { return }
 		if download.isExternal { download.externalCancel?() }
 		download.task?.cancel()
 		download.isActive = false

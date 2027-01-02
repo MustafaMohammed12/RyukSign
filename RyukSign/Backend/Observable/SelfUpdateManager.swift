@@ -108,6 +108,12 @@ final class SelfUpdateManager: NSObject, ObservableObject {
 	}
 
 	private var _continuations: [Int: CheckedContinuation<URL, Error>] = [:]
+	/// Results of tasks that finished before anyone awaited
+	/// them (reattached background task completing first, or
+	/// cancellation landing before the continuation was
+	/// stored): without this the await hung forever. Guarded
+	/// by _downloadLock, consumed by _awaitTask.
+	private var _completedDownloads: [Int: Result<URL, Error>] = [:]
 	/// Bytes written per chunk, keyed by task description
 	/// ("tag|index", or "tag" for the single download) so a
 	/// retried chunk overwrites its own failed attempt instead
@@ -266,6 +272,7 @@ final class SelfUpdateManager: NSObject, ObservableObject {
 
 	func ignore(_ version: String) {
 		if hiddenRelease?.version == version || hiddenRelease?.tag == version { hiddenRelease = nil }
+		if prompted?.version == version || prompted?.tag == version { prompted = nil }
 		if available?.version == version || available?.tag == version { Task { @MainActor in self.cancelPreDownload(deleteCachedIPA: true) } }
 		var set = ignoredVersions
 		set.insert(version)
@@ -1085,7 +1092,12 @@ content.body = "Update \(available.version) available"
 			if method == .server {
 				do {
 					let installed = try await installViaServer(release: release, certificate: certificate)
-					guard !Task.isCancelled else { return }
+					guard !Task.isCancelled else {
+						// Clean up unless a newer flow already owns
+						// the tracked copies (phase left .idle).
+						if phase == .idle { deleteUpdateFiles() }
+						return
+					}
 					if installed { _finish(.done); return }
 					throw NSError(domain: "SelfUpdate", code: -8, userInfo: [NSLocalizedDescriptionKey: String.localized("iOS didn't start the server install.")])
 				} catch {
@@ -1105,13 +1117,19 @@ content.body = "Update \(available.version) available"
 				// they never stay in the Library. The downloaded
 				// IPA stays cached for a retry after a failure.
 				let installed = try await installLocally(release: release, fallbackCertificate: certificate)
-				guard installed else { deleteUpdateFiles(); return }
+				guard installed else {
+					if !Task.isCancelled || phase == .idle { deleteUpdateFiles() }
+					return
+				}
 				_finish(.done)
 			}
 		} catch {
 			// Failed or cancelled: signed copies go immediately;
-			// the downloaded IPA stays cached for the retry.
-			deleteUpdateFiles()
+			// the downloaded IPA stays cached for the retry. A
+			// cancelled flow whose replacement already started
+			// (Cancel, then Update again) must not delete the
+			// new flow's copies out from under it.
+			if !Task.isCancelled || phase == .idle { deleteUpdateFiles() }
 			// Whoever cancelled already reset the phase, maybe for the next run
 			guard !Task.isCancelled else { return }
 			let isBlocked = method == .idevice ? await LoopbackVPN.isBlockedOnMobileData() : false
@@ -1216,7 +1234,9 @@ content.body = "Update \(available.version) available"
 		// running ID would never see the new app install.
 		guard let bundleId = _lastSignedUpdate?.identifier ?? Bundle.main.bundleIdentifier else { return false }
 		let replacesRunningApp = bundleId == Bundle.main.bundleIdentifier
+		let installedBefore = InstalledAppState.current(for: bundleId)
 		var started = false
+		var peak = 0.0
 		var deliveredAt: Date?
 		var didRetryOpen = false
 		var lastOpenAt = Date()
@@ -1224,6 +1244,7 @@ content.body = "Update \(available.version) available"
 		while Date().timeIntervalSince(pollStart) < 600 && !Task.isCancelled {
 			let raw = UIApplication.installProgress(for: bundleId) ?? 0
 			if raw > 0 { started = true }
+			peak = max(peak, raw)
 			if deliveredAt == nil, (viewModel?.uploadProgress ?? 0) >= 1 {
 				deliveredAt = Date()
 				FileLogger.log("Update payload delivered to iOS, closing app so the update applies", category: "update")
@@ -1239,6 +1260,16 @@ content.body = "Update \(available.version) available"
 				return true
 			}
 			if started && raw == 0 {
+				// Progress resetting to 0 is also how a rejected
+				// install ends. Only call it done when installd
+				// got far enough to accept the app (the same
+				// 0.85 gate AppInstaller uses) or the installed
+				// copy actually changed.
+				let after = InstalledAppState.current(for: bundleId)
+				guard peak >= 0.85 || (after != nil && after != installedBefore) else {
+					FileLogger.error("Server update install ended at peak \(peak) without replacing the app", category: "update")
+					return false
+				}
 				_setInstallProgress(1)
 				if replacesRunningApp { _closeForUpdate() } else { deleteUpdateFiles() }
 				return true
@@ -1268,7 +1299,9 @@ content.body = "Update \(available.version) available"
 			if !started && deliveredAt == nil && Date().timeIntervalSince(lastOpenAt) > 40 { return false }
 try? await Task.sleep(nanoseconds: 100_000_000)
 		}
-		return started
+		// Ten minutes without a delivered payload is a stuck
+		// install, not a finished one.
+		return false
 	}
 
 	/// Terminate the process entirely so the updated copy is what
@@ -1468,7 +1501,11 @@ try? await Task.sleep(nanoseconds: 100_000_000)
 
 	@MainActor
 	private func installSignedViaIDevice(_ signed: Signed) async throws -> Bool {
-		guard hasPairing else { return false }
+		// Throwing, not returning false: the false path left
+		// the phase at .signing with no way to retry.
+		guard hasPairing else {
+			throw NSError(domain: "SelfUpdate", code: -9, userInfo: [NSLocalizedDescriptionKey: String.localized("IDevice updates need a pairing file. Set it up in Installation settings, or switch the update method to Server, then try again.")])
+		}
 		phase = .installing
 		let viewModel = InstallerStatusViewModel(isIdevice: true)
 		let progress = viewModel.objectWillChange
@@ -1695,6 +1732,11 @@ try? await Task.sleep(nanoseconds: 100_000_000)
 	private func _singleDownload(from url: URL, tag: String) async throws -> URL {
 		_downloadLock.lock(); _chunkBytes = [:]; _chunkTotal = 0; _reportedProgressStep = -1; _downloadLock.unlock()
 		if let data = try? Data(contentsOf: _resumeFile(tag: tag)), !data.isEmpty {
+			// Consume it: bad resume data that fails without
+			// producing fresh data was retried forever. The
+			// delegate writes a new file if this attempt
+			// pauses/cancels with resume data again.
+			try? FileManager.default.removeItem(at: _resumeFile(tag: tag))
 			let task = _session.downloadTask(withResumeData: data)
 			task.taskDescription = tag
 			return try await _awaitTask(task)
@@ -1733,7 +1775,14 @@ try? await Task.sleep(nanoseconds: 100_000_000)
 		}
 		return try await withTaskCancellationHandler {
 			try await withCheckedThrowingContinuation { continuation in
-				_downloadLock.lock(); _continuations[task.taskIdentifier] = continuation; _downloadLock.unlock()
+				_downloadLock.lock()
+				if let completed = _completedDownloads.removeValue(forKey: task.taskIdentifier) {
+					_downloadLock.unlock()
+					continuation.resume(with: completed)
+					return
+				}
+				_continuations[task.taskIdentifier] = continuation
+				_downloadLock.unlock()
 				task.resume()
 			}
 		} onCancel: {
@@ -1810,18 +1859,30 @@ extension SelfUpdateManager: URLSessionDownloadDelegate {
 		let dest = FileManager.default.temporaryDirectory
 			.appendingPathComponent("SelfUpdate-\(downloadTask.taskIdentifier).ipa")
 		try? FileManager.default.removeItem(at: dest)
-		_downloadLock.lock()
-		let continuation = _continuations.removeValue(forKey: downloadTask.taskIdentifier)
-		_downloadLock.unlock()
+		let result: Result<URL, Error>
 		do {
 			try FileManager.default.moveItem(at: location, to: dest)
 			if let tag = downloadTask.taskDescription, !tag.contains("|") {
 				try? FileManager.default.removeItem(at: _resumeFile(tag: tag))
 			}
-			continuation?.resume(returning: dest)
+			result = .success(dest)
 		} catch {
-			continuation?.resume(throwing: error)
+			result = .failure(error)
 		}
+		_deliver(result, for: downloadTask.taskIdentifier)
+	}
+
+	/// Resume the waiter, or cache the result for a waiter
+	/// that has not stored its continuation yet.
+	private func _deliver(_ result: Result<URL, Error>, for taskIdentifier: Int) {
+		_downloadLock.lock()
+		let continuation = _continuations.removeValue(forKey: taskIdentifier)
+		if continuation == nil {
+			if _completedDownloads.count >= 32 { _completedDownloads.removeAll() }
+			_completedDownloads[taskIdentifier] = result
+		}
+		_downloadLock.unlock()
+		continuation?.resume(with: result)
 	}
 
 	func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
@@ -1831,10 +1892,7 @@ extension SelfUpdateManager: URLSessionDownloadDelegate {
 			try? FileManager.default.createDirectory(at: _preDownloadDirectory, withIntermediateDirectories: true)
 			try? data.write(to: _resumeFile(tag: tag))
 		}
-		_downloadLock.lock()
-		let continuation = _continuations.removeValue(forKey: task.taskIdentifier)
-		_downloadLock.unlock()
-		continuation?.resume(throwing: error)
+		_deliver(.failure(error), for: task.taskIdentifier)
 	}
 
 	func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {

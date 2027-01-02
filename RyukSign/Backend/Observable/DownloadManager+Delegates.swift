@@ -40,7 +40,11 @@ extension DownloadManager: URLSessionDownloadDelegate {
 			try FileManager.default.createDirectoryIfNeeded(at: customTempDir)
 
 			let suggestedFileName = downloadTask.response?.suggestedFilename ?? download.url.lastPathComponent
-			let destinationURL = customTempDir.appendingPathComponent(suggestedFileName)
+			// Keyed by download: two downloads suggesting the
+			// same file name used to overwrite each other's
+			// staged IPA while the first was still importing.
+			let stagedName = "\(download.id.sha256() ?? UUID().uuidString)-\(URL(fileURLWithPath: suggestedFileName).lastPathComponent)"
+			let destinationURL = customTempDir.appendingPathComponent(stagedName)
 
 			try FileManager.default.removeFileIfNeeded(at: destinationURL)
 			try FileManager.default.moveItem(at: location, to: destinationURL)
@@ -71,7 +75,7 @@ extension DownloadManager: URLSessionDownloadDelegate {
 		// (root, Home, Downloads) mid-scroll. Publish only when
 		// the displayed percent actually changes.
 		let total = totalBytesExpectedToWrite > 0 ? totalBytesExpectedToWrite : download.totalBytes
-		let newProgress = total > 0 ? Double(totalBytesWritten) / Double(total) : download.progress
+		let newProgress = total > 0 ? min(1, Double(totalBytesWritten) / Double(total)) : download.progress
 		if Int(newProgress * 200) != Int(download.progress * 200) || newProgress >= 1 {
 			download.bytesDownloaded = totalBytesWritten
 			if totalBytesExpectedToWrite > 0 { download.totalBytes = totalBytesExpectedToWrite }
@@ -132,9 +136,12 @@ extension DownloadManager: URLSessionDownloadDelegate {
 
 		let nsError = error as NSError
 
-		// Cancelled, keep the resume data
+		// Cancelled, keep the resume data — unless the user
+		// cancelled it outright and the row is already gone,
+		// which resurrected resume data cancelDownload deleted.
 		if nsError.code == NSURLErrorCancelled {
-			if let resumeData = nsError.userInfo[NSURLSessionDownloadTaskResumeData] as? Data {
+			if downloads.contains(where: { $0 === download }),
+			   let resumeData = nsError.userInfo[NSURLSessionDownloadTaskResumeData] as? Data {
 				download.resumeData = resumeData
 				saveResumeData(for: download)
 			}
