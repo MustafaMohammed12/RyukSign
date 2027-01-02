@@ -59,7 +59,7 @@ enum WasmGlassTone {
         case .adaptiveSurface: Color.primary.opacity(0.05)
         case .onDark: Color.white.opacity(0.16)
         case .onDarkSurface: Color.black.opacity(0.28)
-        case .updateGreen: Color(red: 0.16, green: 0.78, blue: 0.42).opacity(0.82)
+        case .updateGreen: Color(red: 0.015, green: 0.52, blue: 0.26).opacity(0.94)
         case .updateYellow: Color(red: 1.0, green: 0.84, blue: 0.20).opacity(0.85)
         }
     }
@@ -78,7 +78,7 @@ enum WasmGlassTone {
         case .adaptive, .adaptiveSurface: Color.primary.opacity(0.16)
         case .onDark: Color.white.opacity(0.35)
         case .onDarkSurface: Color.white.opacity(0.25)
-        case .updateGreen: Color.green.opacity(0.45)
+        case .updateGreen: Color(red: 0.0, green: 0.42, blue: 0.20).opacity(0.65)
         case .updateYellow: Color.orange.opacity(0.55)
         }
     }
@@ -95,7 +95,7 @@ enum WasmGlassTone {
     /// fully clear, stronger towards frosted.
     func wash(clarity: Double) -> Color {
         let scale = GlassTransparency.washScale(clarity)
-        return wash.opacity(isSignal ? max(scale, 0.45) : scale)
+        return wash.opacity(isSignal ? max(scale, 0.78) : scale)
     }
 
     func edge(clarity: Double) -> Color {

@@ -121,8 +121,12 @@ final class HomePreferences: ObservableObject {
 			}
 		}
 		order = merged
+		// Browse Categories is a fixed Home section
+		// (owner, 2027-01-01): it never disappears, so a
+		// saved hidden flag for it is dropped on sight.
 		hiddenSections = Set((_defaults.stringArray(forKey: Key.hiddenSections) ?? [])
 			.compactMap(HomeSectionID.init(rawValue:)))
+			.subtracting([.categories])
 		customTitles = Dictionary(
 			uniqueKeysWithValues: (_defaults.dictionary(forKey: Key.customTitles) ?? [:])
 				.compactMap { key, value in
@@ -140,11 +144,13 @@ final class HomePreferences: ObservableObject {
 	// MARK: Sections
 
 	var visibleSections: [HomeSectionID] {
-		order.filter { !hiddenSections.contains($0) }
+		// Categories is fixed: always visible, whatever
+		// any saved preference says.
+		order.filter { $0 == .categories || !hiddenSections.contains($0) }
 	}
 
 	func isSectionHidden(_ section: HomeSectionID) -> Bool {
-		hiddenSections.contains(section)
+		section != .categories && hiddenSections.contains(section)
 	}
 
 	/// Custom title if renamed, else the default title.
@@ -165,7 +171,12 @@ final class HomePreferences: ObservableObject {
 	}
 
 	func setSection(_ section: HomeSectionID, hidden: Bool) {
-		if hidden { hiddenSections.insert(section) } else { hiddenSections.remove(section) }
+		// Browse Categories can never be hidden.
+		if hidden && section != .categories {
+			hiddenSections.insert(section)
+		} else {
+			hiddenSections.remove(section)
+		}
 		_defaults.set(hiddenSections.map(\.rawValue), forKey: Key.hiddenSections)
 	}
 
