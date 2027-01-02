@@ -238,6 +238,10 @@ extension StorageManager {
 		HTTPCookieStorage.shared.removeCookies(since: .distantPast)
 		(ImagePipeline.shared.configuration.dataCache as? DataCache)?.removeAll()
 		ImagePipeline.shared.configuration.imageCache?.removeAll()
+		// Home icon thumbnails live in Application Support
+		// (iOS purges Caches on its own), so the Caches wipe
+		// below no longer reaches them — clear explicitly.
+		HomeIconCache.clearDiskCache()
 		// Live caches first, then the files they left behind, which is what Storage measures.
 		StorageScanner.purge(contentsOf: StorageScanner.cachesDirectory)
 		// Telegram downloads live in Application Support, not Library/Caches.
