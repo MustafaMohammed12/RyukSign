@@ -193,14 +193,15 @@ enum SourceCache {
 		// only — rewriting identical megabytes on every
 		// refresh is disk churn (and a new mtime the health
 		// screen would read as a fresh download).
+		var wrote = unchanged
 		if unchanged {
 			_touchLocked(file)
 		} else {
-			try? data.write(to: file, options: .atomic)
+			wrote = (try? data.write(to: file, options: .atomic)) != nil
 		}
 		_lock.lock()
 		defer { _lock.unlock() }
-		if !unchanged {
+		if !unchanged, wrote {
 			_approxTotal = max(0, _approxTotal + Int64(data.count) - oldSize)
 		}
 		_storeMetadataLocked(etag: etag, lastModified: lastModified, contentHash: hash, for: url, namespace: namespace)
@@ -337,7 +338,13 @@ enum SourceCache {
 			catalogs.append((file, size, values?.contentModificationDate ?? .distantPast))
 			total += size
 		}
-		guard total > _sizeLimit else { return }
+		guard total > _sizeLimit else {
+			// Resync the running total: drift (failed writes,
+			// external deletes) otherwise re-scans the whole
+			// directory on every store forever.
+			_approxTotal = total
+			return
+		}
 
 		for catalog in catalogs.sorted(by: { $0.date < $1.date }) {
 			guard total > _pruneTarget else { break }

@@ -206,7 +206,7 @@ struct MergedDownloadsView: View {
 
         // Delay so the menu-close animation finishes first
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-            downloads.forEach { download in
+            downloads.filter(\.canCancel).forEach { download in
                 DownloadManager.shared.cancelDownload(download)
             }
         }

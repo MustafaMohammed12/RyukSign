@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import UIKit.UISelectionFeedbackGenerator
 import NimbleViews
 
 // MARK: - Watusi-style What's New, glass and floating
@@ -19,7 +20,11 @@ import NimbleViews
 //  - presentation/dismissal: one spring, transform + opacity
 //    only (no layout animation, no animated shadows);
 //  - paging: native TabView paging, finger-following, no
-//    custom gesture math per frame;
+//    custom gesture math per frame; delight lives around
+//    it — direction-aware header slide/fade, staggered
+//    row reveal, morphing dots, selection haptic — all
+//    transform/opacity springs keyed to the page change,
+//    never layout animation;
 //  - glass: ONE wasmGlassSurface for the whole card over a
 //    readability floor (page-coloured fill, slider-driven
 //    with a minimum, like the Downloads card) plus a dimmed
@@ -719,6 +724,26 @@ private struct _WhatsNewPager: View, Equatable {
 	}
 
 	@State private var _page = 0
+	/// Travel direction of the last page change (+1 forward,
+	/// -1 back), captured in the selection binding itself so
+	/// the header transition already knows which way the
+	/// finger went when the new page first renders.
+	@State private var _direction = 1
+	/// False until the card has landed, so the first page's
+	/// rows get the same staggered reveal as every page
+	/// swiped to afterwards.
+	@State private var _revealed = false
+	@Environment(\.accessibilityReduceMotion) private var _reduceMotion
+
+	private var _pageBinding: Binding<Int> {
+		Binding(
+			get: { _page },
+			set: { newPage in
+				guard newPage != _page else { return }
+				_direction = newPage > _page ? 1 : -1
+				_page = newPage
+			})
+	}
 	/// Tallest measured page content so far. Monotonic, so
 	/// swiping to a shorter page (or TabView dropping a
 	/// page) never makes the card jump smaller mid-swipe.
@@ -806,9 +831,9 @@ private struct _WhatsNewPager: View, Equatable {
 				       idealHeight: _contentIdealHeight,
 				       maxHeight: _contentIdealHeight)
 			} else {
-				TabView(selection: $_page) {
+				TabView(selection: _pageBinding) {
 					ForEach(Array(pages.enumerated()), id: \.offset) { index, page in
-						_pageView(page)
+						_pageView(page, isActive: index == _page && _revealed)
 							.tag(index)
 					}
 				}
@@ -831,6 +856,19 @@ private struct _WhatsNewPager: View, Equatable {
 				_measuredContentHeight = height
 			}
 		}
+		.onAppear {
+			if _reduceMotion {
+				_revealed = true
+			} else {
+				DispatchQueue.main.asyncAfter(
+					deadline: .now() + 0.18) { _revealed = true }
+			}
+		}
+		.onChange(of: _page) { _ in
+			// A soft tick as each page lands — the same
+			// selection feedback iOS gives its own pagers.
+			UISelectionFeedbackGenerator().selectionChanged()
+		}
 		.onChange(of: notes) { _ in _measuredContentHeight = 0 }
 		.onChange(of: landscape) { _ in _measuredContentHeight = 0 }
 	}
@@ -841,26 +879,44 @@ private struct _WhatsNewPager: View, Equatable {
 			if showIcon {
 				Image.currentAppIcon.appIconStyle(size: _isLandscape ? 34 : 56)
 			}
-			HStack(spacing: 8) {
-				Image(systemName: kind.icon)
-					.font(.wasm(size: _isLandscape ? 17 : 22, weight: .semibold))
-				Text(verbatim: kind.title)
-					.font(.wasm(size: _isLandscape ? 21 : 28, weight: .bold))
-					.lineLimit(1)
-					.minimumScaleFactor(0.75)
+			// Title + subtitle travel with the swipe: the new
+			// page's header slides in from the side the finger
+			// came from while the old one leaves the other way,
+			// instead of snapping in place mid-gesture.
+			VStack(spacing: _isLandscape ? 2 : 6) {
+				HStack(spacing: 8) {
+					Image(systemName: kind.icon)
+						.font(.wasm(size: _isLandscape ? 17 : 22, weight: .semibold))
+					Text(verbatim: kind.title)
+						.font(.wasm(size: _isLandscape ? 21 : 28, weight: .bold))
+						.lineLimit(1)
+						.minimumScaleFactor(0.75)
+				}
+				Text(verbatim: kind == .whatsNew ? subtitle : kind.subtitle)
+					.font(.wasm(.subheadline))
+					.foregroundStyle(.secondary)
+					.lineLimit(_isLandscape ? 1 : 2)
+					.multilineTextAlignment(.center)
 			}
-			Text(verbatim: kind == .whatsNew ? subtitle : kind.subtitle)
-				.font(.wasm(.subheadline))
-				.foregroundStyle(.secondary)
-				.lineLimit(_isLandscape ? 1 : 2)
-				.multilineTextAlignment(.center)
+			.id(kind)
+			.transition(_reduceMotion
+				? .opacity
+				: .asymmetric(
+					insertion: .move(edge: _direction > 0 ? .trailing : .leading)
+						.combined(with: .opacity),
+					removal: .move(edge: _direction > 0 ? .leading : .trailing)
+						.combined(with: .opacity)))
+			.animation(_reduceMotion
+				? .easeOut(duration: 0.2)
+				: .spring(response: 0.45, dampingFraction: 0.86),
+				value: _page)
 		}
 		.padding(.horizontal, 24)
 		.padding(.top, _isLandscape ? 2 : 8)
 		.padding(.bottom, _isLandscape ? 4 : 10)
 	}
 
-	private func _pageView(_ page: _Page) -> some View {
+	private func _pageView(_ page: _Page, isActive: Bool) -> some View {
 		// Always scroll the feature list. Row count alone
 		// cannot prove a page fits: long titles/details,
 		// Dynamic Type and the pinned footer can clip even
@@ -870,7 +926,7 @@ private struct _WhatsNewPager: View, Equatable {
 		// reachable in portrait and landscape.
 		let columns = _isLandscape ? 2 : 1
 		return ScrollView(showsIndicators: true) {
-			_columns(page, columns: columns)
+			_columns(page, columns: columns, isActive: isActive)
 				.background {
 					GeometryReader { proxy in
 						Color.clear.preference(
@@ -879,15 +935,24 @@ private struct _WhatsNewPager: View, Equatable {
 					}
 				}
 		}
+		// The incoming page settles from a whisper smaller
+		// as it becomes current; the outgoing one eases
+		// back — depth without any layout work.
+		.scaleEffect(_reduceMotion || isActive ? 1 : 0.97)
+		.animation(_reduceMotion ? nil
+			: .spring(response: 0.45, dampingFraction: 0.86),
+			value: isActive)
 	}
 
-	private func _columns(_ page: _Page, columns: Int) -> some View {
+	private func _columns(_ page: _Page, columns: Int, isActive: Bool) -> some View {
 		let split = (page.features.count + columns - 1) / columns
 		return HStack(alignment: .top, spacing: 20) {
 			ForEach(0..<columns, id: \.self) { column in
 				VStack(alignment: .leading, spacing: _isLandscape ? 14 : 22) {
-					ForEach(Array(page.features.dropFirst(column * split).prefix(split))) { feature in
-						_row(feature)
+					ForEach(Array(page.features.dropFirst(column * split).prefix(split).enumerated()),
+					        id: \.element.id) { rowIndex, feature in
+						_row(feature, isActive: isActive,
+						     revealIndex: column * split + rowIndex)
 					}
 				}
 				.frame(maxWidth: .infinity, alignment: .leading)
@@ -898,7 +963,7 @@ private struct _WhatsNewPager: View, Equatable {
 		.padding(.bottom, _isLandscape ? 6 : 14)
 	}
 
-	private func _row(_ feature: _Feature) -> some View {
+	private func _row(_ feature: _Feature, isActive: Bool, revealIndex: Int) -> some View {
 		HStack(alignment: .top, spacing: 16) {
 			Image(systemName: feature.icon)
 				.font(.wasm(size: 25, weight: .regular))
@@ -932,23 +997,56 @@ private struct _WhatsNewPager: View, Equatable {
 			.accessibilityLabel(String(format: "Try It: %@", feature.title))
 			}
 		}
+		// Staggered reveal: rows rise and fade in one after
+		// another as their page becomes current, and soften
+		// as it leaves. Transform + opacity only, capped
+		// delay so a long page never feels slow to arrive.
+		.opacity(_reduceMotion || isActive ? 1 : 0.25)
+		.offset(y: _reduceMotion || isActive ? 0 : 14)
+		.animation(_reduceMotion ? nil
+			: .spring(response: 0.5, dampingFraction: 0.85)
+				.delay(min(Double(revealIndex) * 0.045, 0.27)),
+			value: isActive)
 	}
 
 	private func _dots(count: Int) -> some View {
-		HStack(spacing: 7) {
+		HStack(spacing: 2) {
 			ForEach(0..<count, id: \.self) { index in
-				Capsule()
-					.fill(Color.primary.opacity(index == _page ? 0.85 : 0.25))
-					.frame(width: index == _page ? 22 : 7, height: 7)
-					.onTapGesture {
-						// TabView springs its own paging;
-						// no second animation layered on.
+				Button {
+					guard index != _page else { return }
+					_direction = index > _page ? 1 : -1
+					if _reduceMotion {
 						_page = index
+					} else {
+						withAnimation(.spring(
+							response: 0.5, dampingFraction: 0.86)) {
+							_page = index
+						}
 					}
+				} label: {
+					Capsule()
+						.fill(Color.primary.opacity(
+							index == _page ? 0.85 : 0.25))
+						.frame(width: index == _page ? 22 : 7,
+						       height: 7)
+						// A real tap target around the small
+						// capsule — 7pt dots were nearly
+						// impossible to hit on purpose.
+						.frame(width: 30, height: 22)
+						.contentShape(Rectangle())
+				}
+				.buttonStyle(.plain)
+				.accessibilityLabel("Page \(index + 1) of \(count)")
+				.accessibilityAddTraits(
+					index == _page ? [.isSelected] : [])
 			}
 		}
-		.padding(.vertical, _isLandscape ? 4 : 9)
-		.accessibilityHidden(true)
+		// The active capsule stretches and glides between
+		// pages instead of jumping width in one frame.
+		.animation(_reduceMotion ? nil
+			: .spring(response: 0.45, dampingFraction: 0.82),
+			value: _page)
+		.padding(.vertical, _isLandscape ? 0 : 1)
 	}
 }
 
@@ -1206,7 +1304,13 @@ struct SelfUpdateSheet: View {
 
 	var body: some View {
 		_FloatingGlassCard(onDismiss: {
-			if _isWorking { _hide() } else { _close() }
+			// Done has nothing left to hide behind a pill:
+			// closing it ends the flow instead of leaving a
+			// pill that reopens the finished card forever.
+			if _manager.phase == .done {
+				_manager.endFlow()
+				_close()
+			} else if _isWorking { _hide() } else { _close() }
 		}) { dismissCard in
 			if _isWorking {
 				_workingContent(dismissCard: dismissCard)
@@ -1336,8 +1440,18 @@ struct SelfUpdateSheet: View {
 			// floor, where it scrolls, buttons pinned.
 			.frame(minHeight: 180, idealHeight: 420, maxHeight: 420)
 			VStack(spacing: 8) {
-				_PrimaryButton(title: "Hide") {
-					dismissCard { _manager.hideCard(release) }
+				_PrimaryButton(title: _manager.phase == .done ? "Close" : "Hide") {
+					// Captured before dismissal: onDismiss ends
+					// a done flow first, so re-reading the phase
+					// in the completion would hide it instead.
+					let wasDone = _manager.phase == .done
+					dismissCard {
+						if wasDone {
+							_manager.endFlow()
+						} else {
+							_manager.hideCard(release)
+						}
+					}
 				}
 				if _isCancellable {
 					Button { _manager.endFlow() } label: {

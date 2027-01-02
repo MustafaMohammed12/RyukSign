@@ -179,7 +179,7 @@ final class StorageManager: ObservableObject {
 		// Empty caches are filtered out of the listing, so it won't
 		// reappear as a phantom entry.
 		for item in deletable where item.isDirectory
-			&& StorageScanner.telegramCaches.contains(where: { $0.url.standardizedFileURL == item.url.standardizedFileURL }) {
+			&& StorageScanner.supportCaches.contains(where: { $0.url.standardizedFileURL == item.url.standardizedFileURL }) {
 			try? FileManager.default.createDirectory(at: item.url, withIntermediateDirectories: true)
 		}
 
@@ -219,6 +219,27 @@ final class StorageManager: ObservableObject {
 
 		let fm = FileManager.default
 		var protected = Set([fm.signed, fm.unsigned, fm.certificates, fm.tweaksLibrary, fm.entitlementsLibrary].map(\.standardizedFileURL.path))
+		// Application Support holds irreplaceable data next to the
+		// caches: the Telegram session, the local install CA and
+		// its private key, identity secrets, history, preset and
+		// last-signing icons, Repo Maker drafts and imported .debs,
+		// app origins and the refreshed install-service pack.
+		// Browsing Other > Application Support must never offer
+		// these for deletion; only the recreatable caches claimed
+		// by the Caches category stay deletable (see protects()).
+		let support = URL.applicationSupportDirectory
+		var subtreeProtected = Set<String>()
+		for name in [
+			"Telegram", "LocalCertificate", "RyukSign", "Trash",
+			"AppOrigins.json", "InstallService.bin",
+			"DownloadHistory", "InstallHistory",
+			"PresetIcons", "LastSigningIcons",
+			"Wasmio/RepoMaker", "WasmSign",
+		] {
+			let path = support.appendingPathComponent(name).standardizedFileURL.path
+			protected.insert(path)
+			subtreeProtected.insert(path)
+		}
 		if let store = storage.container.persistentStoreDescriptions.first?.url?.standardizedFileURL {
 			let base = store.deletingPathExtension()
 			for suffix in ["sqlite", "sqlite-wal", "sqlite-shm"] {
@@ -226,7 +247,7 @@ final class StorageManager: ObservableObject {
 			}
 		}
 
-		return LibrarySnapshot(apps: apps, certificateNames: certificates, protected: protected)
+		return LibrarySnapshot(apps: apps, certificateNames: certificates, protected: protected, subtreeProtected: subtreeProtected)
 	}
 }
 
@@ -244,8 +265,8 @@ extension StorageManager {
 		HomeIconCache.clearDiskCache()
 		// Live caches first, then the files they left behind, which is what Storage measures.
 		StorageScanner.purge(contentsOf: StorageScanner.cachesDirectory)
-		// Telegram downloads live in Application Support, not Library/Caches.
-		StorageScanner.purgeTelegramCaches()
+		// Recreating caches live in Application Support, not Library/Caches.
+		StorageScanner.purgeSupportCaches()
 	}
 
 	nonisolated static func purgeTemporary() {
@@ -289,6 +310,7 @@ struct LibrarySnapshot {
 	let apps: [String: AppDescriptor]
 	let certificateNames: [String: String]
 	let protected: Set<String>
+	let subtreeProtected: Set<String>
 
 	var certificates: Set<String> { Set(certificateNames.keys) }
 
@@ -310,6 +332,26 @@ struct LibrarySnapshot {
 
 	func protects(_ url: URL) -> Bool {
 		let path = url.standardizedFileURL.path
+		// Recreating a cache costs one download, so caches stay
+		// deletable even inside a protected folder (Telegram
+		// downloads inside the session folder).
+		if StorageScanner.supportCaches.contains(where: {
+			let cache = $0.url.standardizedFileURL.path
+			return path == cache || path.hasPrefix(cache + "/")
+		}) { return false }
+		// Everything inside a protected support folder is
+		// protected too, not just the folder itself; orphan
+		// cleanup under Signed/Unsigned/Certificates stays
+		// possible because those roots are not subtree-protected.
+		if subtreeProtected.contains(where: { path == $0 || path.hasPrefix($0 + "/") }) { return true }
+		// Deep files inside an owned app/certificate folder.
+		var ancestor = url.deletingLastPathComponent()
+		for _ in 0..<8 {
+			if descriptor(for: ancestor) != nil { return true }
+			let parent = ancestor.deletingLastPathComponent()
+			if parent.path == ancestor.path { break }
+			ancestor = parent
+		}
 		return protected.contains { $0 == path || $0.hasPrefix(path + "/") }
 			|| path.hasPrefix(FileManager.default.tweaksLibrary.standardizedFileURL.path + "/")
 			|| _isOwned(url)
@@ -346,26 +388,26 @@ private enum StorageScanner {
 
 		let other = otherPaths()
 
-		// Telegram's download caches sit inside Application Support, which
+		// Recreating caches sit inside Application Support, which
 		// Other claims wholesale, so Caches claiming them too would count
 		// them twice in the usage bar. Other gives those bytes up.
-		let telegram = presentTelegramCaches()
-		let telegramSize = telegram.reduce(Int64(0)) { $0 + $1.size }
+		let supportCaches = presentSupportCaches()
+		let supportCacheSize = supportCaches.reduce(Int64(0)) { $0 + $1.size }
 
 		let usages: [StorageUsage] = [
 			StorageUsage(category: .signed, size: signed.size, count: signed.count),
 			StorageUsage(category: .imported, size: imported.size, count: imported.count),
 			StorageUsage(category: .leftovers, size: leftoverSize, count: leftoverCount),
 			StorageUsage(category: .certificates, size: certificates.size, count: certificates.count),
-			StorageUsage(category: .other, size: max(other.reduce(0) { $0 + fm.allocatedSize(at: $1) } - telegramSize, 0), count: other.count),
+			StorageUsage(category: .other, size: max(other.reduce(0) { $0 + fm.allocatedSize(at: $1) } - supportCacheSize, 0), count: other.count),
 			measure(.archives, fm.archives),
 			measure(.tweaks, fm.tweaksLibrary),
 			measure(.logs, fm.logs),
 			measure(.temporary, fm.temporaryDirectory),
 			StorageUsage(
 				category: .caches,
-				size: fm.allocatedSize(at: cachesDirectory) + telegramSize,
-				count: contents(of: cachesDirectory).count + telegram.count
+				size: fm.allocatedSize(at: cachesDirectory) + supportCacheSize,
+				count: contents(of: cachesDirectory).count + supportCaches.count
 			)
 		]
 
@@ -444,19 +486,19 @@ private enum StorageScanner {
 			return leftovers(library).map { entry($0, library) }
 		case .caches:
 			return contents(of: cachesDirectory).map { entry($0, library) }
-				+ presentTelegramCaches().map { entry($0.url, library, name: $0.name) }
+				+ presentSupportCaches().map { entry($0.url, library, name: $0.name) }
 		case .temporary:
 			return contents(of: fm.temporaryDirectory).map { entry($0, library) }
 		case .logs:
 			return contents(of: fm.logs).map { entry($0, library) }
 		case .other:
 			// Match scan(): Application Support's size here excludes the
-			// Telegram caches that the Caches category now claims.
-			let telegramSize = presentTelegramCaches().reduce(Int64(0)) { $0 + $1.size }
+			// recreating caches that the Caches category now claims.
+			let supportCacheSize = presentSupportCaches().reduce(Int64(0)) { $0 + $1.size }
 			return otherPaths().map { url in
 				let listed = entry(url, library)
 				guard url.standardizedFileURL == URL.applicationSupportDirectory.standardizedFileURL else { return listed }
-				return listed.withSize(max(listed.size - telegramSize, 0))
+				return listed.withSize(max(listed.size - supportCacheSize, 0))
 			}
 		case .tweaks, .certificates:
 			return []
@@ -534,18 +576,25 @@ private enum StorageScanner {
 		fm.urls(for: .cachesDirectory, in: .userDomainMask)[0]
 	}
 
-	// MARK: Telegram caches
+	// MARK: Application Support caches
 
-	/// TDLib keeps downloaded documents in Application Support
-	/// (Telegram/files, its filesDirectory), not Library/Caches, so the
-	/// Caches category has to claim them explicitly or they only surface
-	/// buried inside Other > Application Support and Free Up Space never
-	/// reclaims them. Only the re-downloadable caches are claimed: the
-	/// Telegram folder itself holds the session database and
-	/// .session-mirror.json, which must never be offered for deletion
-	/// here or the user is logged out.
-	static var telegramCaches: [(name: String, url: URL)] {
+	/// The truly useless bytes in Application Support: everything
+	/// here re-downloads or rebuilds itself, so the Caches category
+	/// claims it and Free Up Space reclaims it. TDLib keeps
+	/// downloaded documents in Application Support (Telegram/files,
+	/// its filesDirectory), not Library/Caches, so they would only
+	/// surface buried inside Other > Application Support. Only the
+	/// re-downloadable caches are claimed: the Telegram folder
+	/// itself holds the session database and .session-mirror.json,
+	/// which must never be offered for deletion here or the user
+	/// is logged out. The App Store JSON caches had no clear path
+	/// at all before. Working caches that exist for speed — source
+	/// catalogs, Home icons/hero/sections — are deliberately not
+	/// claimed: deleting them only makes the next open slow, and
+	/// their own Clear Cache buttons already cover them.
+	static var supportCaches: [(name: String, url: URL)] {
 		let support = URL.applicationSupportDirectory
+		let wasmio = support.appendingPathComponent("Wasmio", isDirectory: true)
 		return [
 			(String.localized("Telegram Downloads"),
 			 support.appendingPathComponent("Telegram", isDirectory: true)
@@ -553,24 +602,31 @@ private enum StorageScanner {
 			(String.localized("Telegram Avatars"),
 			 support.appendingPathComponent("TelegramAvatars", isDirectory: true)),
 			(String.localized("Telegram Chats Cache"),
-			 support.appendingPathComponent("TelegramChatsCache.json"))
+			 support.appendingPathComponent("TelegramChatsCache.json")),
+			(String.localized("App Store Metadata Cache"),
+			 wasmio.appendingPathComponent("AppStoreMetadata.json")),
+			(String.localized("App Store Reviews Cache"),
+			 wasmio.appendingPathComponent("AppStoreReviews.json")),
+			(String.localized("App Store Screenshots Cache"),
+			 wasmio.appendingPathComponent("AppStoreScreenshots.json")),
 		]
 	}
 
-	/// The Telegram caches that actually hold bytes. Empty directories
+	/// The caches that actually hold bytes. Empty directories
 	/// (fresh login, or just deleted above) stay out of the listing and
 	/// the item count instead of showing as phantom 0 KB entries.
-	private static func presentTelegramCaches() -> [(name: String, url: URL, size: Int64)] {
-		telegramCaches.compactMap { cache in
+	private static func presentSupportCaches() -> [(name: String, url: URL, size: Int64)] {
+		supportCaches.compactMap { cache in
 			let size = fm.allocatedSize(at: cache.url)
 			return size > 0 ? (cache.name, cache.url, size) : nil
 		}
 	}
 
-	/// Empty the Telegram caches without touching the session: directory
-	/// contents go, the directories themselves stay for TDLib.
-	static func purgeTelegramCaches() {
-		for cache in telegramCaches {
+	/// Empty the caches without touching what they sit beside:
+	/// directory contents go, the directories themselves stay for
+	/// TDLib; cache files go outright and rebuild on next lookup.
+	static func purgeSupportCaches() {
+		for cache in supportCaches {
 			if cache.url.hasDirectoryPath {
 				purge(contentsOf: cache.url)
 			} else {

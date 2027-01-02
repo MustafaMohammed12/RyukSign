@@ -272,12 +272,16 @@ final class GoogleDriveBackup: ObservableObject {
 	var refreshTokenForBackup: String? { Self._keychainGet("refreshToken") }
 
 	func restoreAccount(clientID: String?, refreshToken: String?, email: String?) {
+		// A client ID without a token must not touch the
+		// current sign-in: setting it first cleared the
+		// working refresh token, then nothing restored.
+		guard let refreshToken, !refreshToken.isEmpty else { return }
 		if let clientID, Self.isValidClientID(clientID) { self.clientID = clientID }
 		// Only a token paired with a usable client ID can
 		// ever refresh. Restoring one without it left
 		// isSignedIn true with every Drive call failing
 		// notConfigured, and overwrote a working sign-in.
-		guard isConfigured, let refreshToken, !refreshToken.isEmpty,
+		guard isConfigured,
 		      Self._keychainSet("refreshToken", refreshToken)
 		else { return }
 		// The restored token may belong to a different

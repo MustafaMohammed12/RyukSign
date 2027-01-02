@@ -41,6 +41,7 @@ final class HomePullRefreshModel: ObservableObject {
 	/// Resting marker position per Home mode (hero/header),
 	/// learned from the marker itself on pre-iOS 18 systems.
 	private var _markerBaselines: [String: CGFloat] = [:]
+	private var _refreshGeneration = 0
 
 	func update(overscroll: CGFloat) {
 		let clamped = min(max(overscroll, 0), 140)
@@ -85,14 +86,20 @@ final class HomePullRefreshModel: ObservableObject {
 
 	private func _start(_ perform: @escaping () async -> Void) {
 		phase = .refreshing
+		_refreshGeneration += 1
+		let generation = _refreshGeneration
 		TelegramHaptics.tap()
 		Task { [weak self] in
 			await perform()
-			guard let self, self.phase == .refreshing else { return }
+			guard let self, generation == self._refreshGeneration,
+				  self.phase == .refreshing else { return }
 			self.phase = .done
 			TelegramHaptics.success()
 			try? await Task.sleep(nanoseconds: 900_000_000)
-			if self.phase == .done { self.phase = .idle }
+			// A newer refresh may already be in its own
+			// done window; only this generation may idle it.
+			if generation == self._refreshGeneration,
+			   self.phase == .done { self.phase = .idle }
 		}
 	}
 }

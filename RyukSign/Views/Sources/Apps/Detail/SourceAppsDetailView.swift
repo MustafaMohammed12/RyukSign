@@ -42,6 +42,12 @@ struct SourceAppsDetailView: View {
 	/// a previous app can never assign over the current.
 	@State private var _loadingDetailID: String?
 	@State private var _loadGeneration = 0
+	/// App the loaded metadata/reviews/related state
+	/// belongs to: when this view is reused for another
+	/// app, the previous app's rating, reviews and
+	/// related rows must not show (or stick, for an app
+	/// with no bundle ID/developer to overwrite them).
+	@State private var _detailOwnerID: String?
 	@State private var _moreFromSource: [ASRepository.App] = []
 	@State private var _moreFromDeveloper: [RelatedApp] = []
 	/// Information-section disclosures (App Store-style
@@ -272,6 +278,10 @@ struct SourceAppsDetailView: View {
 		}.value
 		guard !palette.isEmpty, !Task.isCancelled else { return }
 		IconPaletteCache.shared[url] = palette
+		// The page may have been reused for another app
+		// while sampling: cache by URL, paint only if
+		// this is still the open app's icon.
+		guard app.iconURL == url else { return }
 		withAnimation(.easeInOut(duration: 0.45)) { _iconPalette = palette }
 	}
 
@@ -347,7 +357,9 @@ extension SourceAppsDetailView {
 			// Screenshots ride _metadata (see
 			// _displayScreenshotURLs) instead of a second
 			// lookup here.
-			_appStoreBannerURL = await AppStoreHelper.bannerURL(for: bundleId)
+			let banner = await AppStoreHelper.bannerURL(for: bundleId)
+			guard !Task.isCancelled, app.id == bundleId else { return }
+			_appStoreBannerURL = banner
 		}
 	}
 
@@ -1140,6 +1152,20 @@ extension SourceAppsDetailView {
 		defer {
 			if generation == _loadGeneration { _loadingDetailID = nil }
 		}
+		if _detailOwnerID != ownID {
+			_detailOwnerID = ownID
+			_metadata = AppMetadataLookup.Metadata()
+			_reviews = []
+			_cachedLanguageNames = []
+			_cachedDeviceFamilies = []
+			_cachedAgeAdvisories = []
+			_moreFromSource = []
+			_moreFromDeveloper = []
+			_isCompatibilityExpanded = false
+			_isLanguagesExpanded = false
+			_isAgeRatingExpanded = false
+			_selectedScreenshotIndex = 0
+		}
 		// Events are local source data; filter once here
 		// instead of on every body pass.
 		_cachedEvents = app.id.map { id in
@@ -1167,10 +1193,17 @@ extension SourceAppsDetailView {
 	// here allocated a currentUniqueId + lowercased category
 	// per comparison on the main thread and froze the push.
 		let ownCategory = app.category?.lowercased()
+		let ownBundleID = app.id?.lowercased()
 		let catalog = source.apps
 		let moreFromSource = await Task.detached(priority: .utility) {
 			let keyed = catalog.compactMap { candidate -> (app: ASRepository.App, same: Bool, date: Date)? in
-				guard candidate.currentUniqueId != ownID else { return nil }
+				// Exclude this app itself, including a
+				// duplicate catalog entry for the same
+				// bundle ID under another download URL.
+				guard candidate.currentUniqueId != ownID,
+					ownBundleID == nil
+						|| candidate.id?.lowercased() != ownBundleID
+				else { return nil }
 				return (candidate,
 						ownCategory != nil && candidate.category?.lowercased() == ownCategory,
 						candidate.currentDate?.date ?? .distantPast)
@@ -1466,7 +1499,7 @@ extension SourceAppsDetailView {
 
 	@ViewBuilder
 	private var _infoStripCellsPrimary: some View {
-	if let version = _currentVer {
+	if let version = _trimmed(_currentVer) {
 		_stripCell(header: .localized("Version"), value: version,
 				   footer: nil, stars: nil)
 	}
@@ -1480,7 +1513,7 @@ extension SourceAppsDetailView {
 			value: String(format: "%.1f", rating),
 			footer: nil, stars: rating)
 	}
-	if let age = _metadata.ageRating {
+	if let age = _trimmed(_metadata.ageRating) {
 		_stripCell(header: .localized("Age Rating"), value: age,
 				   footer: .localized("Years"), stars: nil)
 	}
@@ -1488,11 +1521,11 @@ extension SourceAppsDetailView {
 
 	@ViewBuilder
 	private var _infoStripCellsSecondary: some View {
-	if let category = _categoryName {
+	if let category = _trimmed(_categoryName) {
 		_stripCell(header: .localized("Category"), value: nil,
 				   footer: category.capitalized, stars: nil, symbol: "square.grid.2x2")
 	}
-	if let developer = _developerName {
+	if let developer = _trimmed(_developerName) {
 		_stripCell(header: .localized("Developer"), value: nil,
 				   footer: developer, stars: nil, symbol: "person.crop.square")
 	}
@@ -1500,7 +1533,9 @@ extension SourceAppsDetailView {
 		_stripCell(header: .localized("Language"), value: _languageNames.count > 1 ? "+\(_languageNames.count - 1)" : language,
 				   footer: _languageNames.count > 1 ? language : nil, stars: nil)
 	}
-	if let size = app.size ?? _metadata.fileSizeBytes {
+	// Same size source as the Information section
+	// (incl. this version's size; zero is no fact).
+	if let size = _informationSizeBytes {
 		_stripCell(header: .localized("Size"), value: size.formattedByteCount,
 				   footer: nil, stars: nil)
 	}

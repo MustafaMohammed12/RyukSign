@@ -51,7 +51,13 @@ struct SourcesView: View {
 	@ObservedObject private var _premiumFilter = PremiumFilterPreferences.shared
 
 	private var _filteredSources: [AltSource] {
-		_sources.filter { _searchText.isEmpty || ($0.name?.localizedCaseInsensitiveContains(_searchText) ?? false) }
+		let query = _searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+		guard !query.isEmpty else { return Array(_sources) }
+		return _sources.filter {
+			($0.name?.localizedCaseInsensitiveContains(query) ?? false)
+				|| ($0.identifier?.localizedCaseInsensitiveContains(query) ?? false)
+				|| ($0.sourceURL?.absoluteString.localizedCaseInsensitiveContains(query) ?? false)
+		}
 	}
 
 	@FetchRequest(
@@ -252,7 +258,7 @@ struct SourcesView: View {
 		// Collapsed away in edit mode (with the collections):
 		// selection is about the repository rows, and a disabled
 		// shelf + collections block pushed them off screen.
-		if _searchText.isEmpty && !_isEditMode {
+		if _searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !_isEditMode {
 			Section {
 				TelegramChannelsShelf()
 					// Grid container already pads 20; the shelf
@@ -567,7 +573,7 @@ struct SourcesView: View {
 
 	@ViewBuilder
 	private var emptyStateView: some View {
-		if !_searchText.isEmpty {
+		if !_searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
 			// A search with no matches is not "no repositories":
 			// say so, and do not offer Add Source for it.
 			NBContentUnavailable(

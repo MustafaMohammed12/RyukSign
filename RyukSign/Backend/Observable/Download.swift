@@ -35,8 +35,8 @@ class Download: Identifiable, @unchecked Sendable {
 	var phaseProgress: Double {
 		switch phase {
 		case .queued: return 0
-		case .downloading, .paused: return progress
-		case .importing: return unpackageProgress
+		case .downloading, .paused: return min(1, max(0, progress))
+		case .importing: return min(1, max(0, unpackageProgress))
 		case .signing, .installing, .completed: return 1
 		}
 	}

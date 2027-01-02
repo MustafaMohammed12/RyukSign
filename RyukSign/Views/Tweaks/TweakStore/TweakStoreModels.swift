@@ -80,6 +80,14 @@ struct StorePackage: Identifiable, Equatable, Codable {
 	var downloadURL: URL {
 		if let directURL { return directURL }
 		if filename.hasPrefix("http"), let u = URL(string: filename) { return u }
+		// Filename is a repo-relative path ("debs/x.deb",
+		// sometimes "/debs/x.deb"): resolve it as a URL
+		// reference so subpaths stay subpaths instead of
+		// being flattened/escaped as one path component.
+		if let resolved = URL(string: filename, relativeTo: source.url)?.absoluteURL,
+			resolved.host != nil {
+			return resolved
+		}
 		return source.url.appendingPathComponent(filename)
 	}
 	// Architecture is plain metadata only: every package downloads
@@ -204,22 +212,31 @@ struct PreInjectionReport {
 
 enum APTParser {
 	static func parse(_ text: String, source: TweakSource) -> [StorePackage] {
-		text.components(separatedBy: "\n\n").compactMap { stanza in
+		// Some repos serve CRLF indexes: splitting those
+		// on "\n\n" alone merged every stanza into one.
+		let normalized = text
+			.replacingOccurrences(of: "\r\n", with: "\n")
+			.replacingOccurrences(of: "\r", with: "\n")
+		return normalized.components(separatedBy: "\n\n").compactMap { stanza in
 			var f: [String: String] = [:]
 			var key: String?
 			for line in stanza.split(separator: "\n", omittingEmptySubsequences: false) {
-				if line.hasPrefix(" "), let k = key {
+				if (line.hasPrefix(" ") || line.hasPrefix("\t")), let k = key {
 					f[k, default: ""] += "\n" + line.dropFirst()
 				} else if let i = line.firstIndex(of: ":") {
-					key = String(line[..<i])
+					key = String(line[..<i]).trimmingCharacters(in: .whitespaces)
 					f[key!] = String(line[line.index(after: i)...]).trimmingCharacters(in: .whitespaces)
 				}
 			}
-			guard let id = f["Package"], let fn = f["Filename"] else { return nil }
-			// Image fields are spelled inconsistently
-			// across repos, so look them up case-insensitively.
+			// Field names are spelled inconsistently across
+			// repos ("package:", "FILENAME:"), so every
+			// lookup below is case-insensitive — including
+			// the two required fields, which used to drop
+			// the whole stanza on a casing difference.
 			var lower: [String: String] = [:]
 			for (k, v) in f { lower[k.lowercased()] = v }
+			guard let id = lower["package"], !id.isEmpty,
+				let fn = lower["filename"], !fn.isEmpty else { return nil }
 			func field(_ names: [String]) -> String? {
 				for name in names {
 					if let v = lower[name], !v.isEmpty { return v }
@@ -236,11 +253,11 @@ enum APTParser {
 				}
 				.compactMap { resolveImageURL($0, base: source.url) }
 			return StorePackage(
-				packageID: id, name: f["Name"] ?? id, version: f["Version"] ?? "",
-				architecture: f["Architecture"] ?? "", section: f["Section"] ?? "",
-				description: f["Description"] ?? "", filename: fn,
-				size: Int64(f["Size"] ?? "") ?? 0,
-				depends: (f["Depends"] ?? "").split(separator: ",").map {
+				packageID: id, name: lower["name"] ?? id, version: lower["version"] ?? "",
+				architecture: lower["architecture"] ?? "", section: lower["section"] ?? "",
+				description: lower["description"] ?? "", filename: fn,
+				size: Int64(lower["size"] ?? "") ?? 0,
+				depends: (lower["depends"] ?? "").split(separator: ",").map {
 					String($0).trimmingCharacters(in: .whitespaces)
 				},
 				source: source, directURL: nil,
@@ -391,6 +408,14 @@ enum TweakStoreAccount {
 		if _accountKey(source) != source.name {
 			_write(nil, account: source.name)
 		}
+	}
+
+	/// Manual-token save: token + endpoint only, so an
+	/// existing payment secret is never wiped by pasting
+	/// a token over a real sign-in.
+	static func save(token: String, endpoint: URL, for source: TweakSource) {
+		save(token: token, for: source)
+		_write(endpoint.absoluteString, account: _accountKey(source) + "|endpoint")
 	}
 
 	static func saveCredentials(token: String, paymentSecret: String?,
@@ -567,24 +592,39 @@ enum TweakStorePayment {
 		}
 		_endpointLock.unlock()
 		var found: URL?
+		// Only a definitive answer is cached for the
+		// launch: a transport failure (offline moment)
+		// must not pin "no sign-in endpoint" until
+		// relaunch, while a real HTTP answer (200 with
+		// no usable URL, 404, …) is cached so free repos
+		// don't refetch payment_endpoint on every call.
+		var definitive = false
 		let url = source.url.appendingPathComponent("payment_endpoint")
 		var request = URLRequest(url: url)
 		request.timeoutInterval = 20
 		request.setValue("Sileo/2.5 CFNetwork", forHTTPHeaderField: "User-Agent")
 		if let (data, response) = try? await URLSession.shared.data(for: request),
-			(response as? HTTPURLResponse)?.statusCode == 200,
-			let text = String(data: data, encoding: .utf8) {
-			let trimmed = text.trimmingCharacters(
-				in: .whitespacesAndNewlines)
-			if let vendor = URL(string: trimmed),
-				vendor.scheme?.lowercased() == "https", vendor.host != nil {
-				found = vendor
+			let http = response as? HTTPURLResponse {
+			definitive = true
+			if http.statusCode == 200,
+				let text = String(data: data, encoding: .utf8) {
+				let trimmed = text.trimmingCharacters(
+					in: .whitespacesAndNewlines)
+				if let vendor = URL(string: trimmed),
+					vendor.scheme?.lowercased() == "https", vendor.host != nil {
+					found = vendor
+				}
 			}
 		}
 		if found == nil { found = TweakStoreAccount.endpoint(for: source) }
-		_endpointLock.lock()
-		_endpoints[key] = found
-		_endpointLock.unlock()
+		if definitive || found != nil {
+			_endpointLock.lock()
+			// `.some(found)`: assigning a plain nil to a
+			// [String: URL?] subscript REMOVES the key,
+			// so the negative result was never cached.
+			_endpoints[key] = .some(found)
+			_endpointLock.unlock()
+		}
 		return found
 	}
 
@@ -720,6 +760,16 @@ enum TweakStorePayment {
 		URLCache.shared.removeAllCachedResponses()
 	}
 
+	/// Package IDs are source-controlled text: encode
+	/// as ONE path segment so a crafted ID containing
+	/// "/" or ".." cannot walk the vendor path.
+	private static func _packagePath(_ package: StorePackage, _ action: String) -> String {
+		let segment = package.packageID.addingPercentEncoding(
+			withAllowedCharacters: CharacterSet.alphanumerics
+				.union(CharacterSet(charactersIn: "-._~"))) ?? package.packageID
+		return "package/\(segment)/\(action)"
+	}
+
 	static func packageInfo(for package: StorePackage) async -> PackageInfo? {
 		guard let endpoint = await endpoint(for: package.source) else {
 			return nil
@@ -727,7 +777,7 @@ enum TweakStorePayment {
 		let token = TweakStoreAccount.token(for: package.source)
 		guard let json = try? await _post(
 			endpoint,
-			path: "package/\(package.packageID)/info",
+			path: _packagePath(package, "info"),
 			body: _authBody(token: token), source: package.source)
 		else { return nil }
 		return PackageInfo(
@@ -762,7 +812,7 @@ enum TweakStorePayment {
 		do {
 			let json = try await _post(
 				endpoint,
-				path: "package/\(package.packageID)/authorize_download",
+				path: _packagePath(package, "authorize_download"),
 				body: body, source: package.source)
 			guard let raw = json["url"] as? String,
 				let url = URL(string: raw),
@@ -942,7 +992,8 @@ enum TweakStoreService {
 		// same resource, one download serves both sides of
 		// the unified cache (public entries only — an
 		// authenticated index never reads the public copy).
-		if cached == nil, namespace == "tweak" || namespace == "tweak-github",
+		if cached == nil, !forceRefresh,
+			namespace == "tweak" || namespace == "tweak-github",
 			let shared = SourceCache.data(for: url),
 			!SourceCache.isStale(shared.date) {
 			SourceCache.store(shared.data, for: url, namespace: namespace)
@@ -1051,8 +1102,16 @@ enum TweakStoreService {
 	) async throws -> [StorePackage] {
 		// Source URL is https://github.com/owner/repo
 		let parts = source.url.pathComponents.filter { $0 != "/" }
+		// Owner/repo are user-typed: encode each as one
+		// segment so spaces/slashes cannot reshape the
+		// API path (pathComponents are percent-decoded).
+		func segment(_ value: String) -> String {
+			value.addingPercentEncoding(
+				withAllowedCharacters: CharacterSet.alphanumerics
+					.union(CharacterSet(charactersIn: "-._~"))) ?? value
+		}
 		guard parts.count >= 2,
-			let api = URL(string: "https://api.github.com/repos/\(parts[0])/\(parts[1])/releases?per_page=20")
+			let api = URL(string: "https://api.github.com/repos/\(segment(parts[0]))/\(segment(parts[1]))/releases?per_page=20")
 		else { throw URLError(.badURL) }
 		guard let data = await cachedData(
 				api, source: source, namespace: "tweak-github",
@@ -1062,7 +1121,7 @@ enum TweakStoreService {
 		else { throw URLError(.badServerResponse) }
 		var out: [StorePackage] = []
 		for rel in releases {
-			for asset in rel.assets where asset.name.hasSuffix(".deb") || asset.name.hasSuffix(".dylib") {
+			for asset in rel.assets where asset.name.lowercased().hasSuffix(".deb") || asset.name.lowercased().hasSuffix(".dylib") {
 				out.append(StorePackage(
 					packageID: asset.name, name: rel.name ?? asset.name,
 					version: rel.tag_name, architecture: "iphoneos-arm64",
@@ -1218,12 +1277,16 @@ enum TweakStoreService {
 	/// clears it with everything else. Nil = letter
 	/// fallback (loading or genuinely no picture).
 	private static var _iconInFlight: [String: Task<Data?, Never>] = [:]
-	private static var _iconFailed: Set<String> = []
+	/// Failure time per source: a warm-up that ran
+	/// offline used to pin the letter fallback for the
+	/// whole launch. Retry after 10 minutes.
+	private static var _iconFailed: [String: Date] = [:]
 
 	static func sourceIconData(for source: TweakSource) async -> Data? {
 		let key = source.url.absoluteString
 		_inFlightLock.lock()
-		if _iconFailed.contains(key) {
+		if let failedAt = _iconFailed[key],
+			Date().timeIntervalSince(failedAt) < 600 {
 			_inFlightLock.unlock()
 			return nil
 		}
@@ -1239,7 +1302,7 @@ enum TweakStoreService {
 		let data = await task.value
 		_inFlightLock.lock()
 		_iconInFlight[key] = nil
-		if data == nil { _iconFailed.insert(key) }
+		if data == nil { _iconFailed[key] = Date() } else { _iconFailed[key] = nil }
 		_inFlightLock.unlock()
 		return data
 	}
@@ -1391,14 +1454,35 @@ enum TweakStoreService {
 		let url = try await TweakStorePayment.authorizedDownloadURL(for: package)
 		let (tmp, response) = try await URLSession.shared.download(for: request(url, source: package.source))
 		guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+			// URLSession's temp file is ours to remove
+			// on every failure path, not just success.
+			try? FileManager.default.removeItem(at: tmp)
 			throw URLError(.badServerResponse)
 		}
-		let ext = url.pathExtension.isEmpty ? "deb" : url.pathExtension
-		let dest = FileManager.default.temporaryDirectory
-			.appendingPathComponent(package.packageID.replacingOccurrences(of: "/", with: "-"))
+		// Signed URLs can carry a junk/absent extension;
+		// only a short alphanumeric one is trusted.
+		let rawExt = url.pathExtension.lowercased()
+		let ext = (!rawExt.isEmpty && rawExt.count <= 10
+			&& rawExt.allSatisfy { $0.isLetter || $0.isNumber }) ? rawExt : "deb"
+		// Unique destination: two versions/sources of
+		// the same package downloading together used to
+		// remove/move each other's file mid-save.
+		let destDir = FileManager.default.temporaryDirectory
+			.appendingPathComponent(UUID().uuidString, isDirectory: true)
+		let dest = destDir
+			.appendingPathComponent(
+				package.packageID.replacingOccurrences(of: "/", with: "-"))
 			.appendingPathExtension(ext)
-		try? FileManager.default.removeItem(at: dest)
-		try FileManager.default.moveItem(at: tmp, to: dest)
+		do {
+			try FileManager.default.createDirectory(
+				at: destDir, withIntermediateDirectories: true)
+			try FileManager.default.moveItem(at: tmp, to: dest)
+		} catch {
+			try? FileManager.default.removeItem(at: tmp)
+			try? FileManager.default.removeItem(at: destDir)
+			throw error
+		}
+		defer { try? FileManager.default.removeItem(at: destDir) }
 		let saved = await MainActor.run {
 			TweakManager.shared.addTweak(name: package.name, from: dest, versionLabel: package.version)
 		}

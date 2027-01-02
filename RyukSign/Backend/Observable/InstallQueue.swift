@@ -61,6 +61,9 @@ final class InstallQueue: ObservableObject {
 			return Toast.error(String.localized("This copy is not signed yet. Sign it first, then install."))
 		}
 		guard !AppOffload.shared.contains(app) else { return Toast.error(OffloadedError().localizedDescription) }
+		// A finished run's apps must not block re-installing
+		// the same app before its card is dismissed.
+		if isFinished { _reset() }
 		let entry = AnyApp(base: app, archive: exporting, openAfterInstall: openAfterInstall)
 		guard !apps.contains(where: { $0.id == entry.id && $0.archive == entry.archive }) else {
 			// Already queued: Install & Open still counts.
@@ -123,7 +126,9 @@ final class InstallQueue: ObservableObject {
 	/// Re-run the current (failed) app from scratch.
 	func retry() {
 		guard installer?.viewModel.isFailed == true, current != nil else { return }
-		_failures.removeAll { $0.name == (installer?.app.name ?? String.localized("App")) }
+		if let index = _failures.lastIndex(where: { $0.name == (installer?.app.name ?? String.localized("App")) }) {
+			_failures.remove(at: index)
+		}
 		installer?.stop()
 		installer = nil
 		isFinished = false
@@ -162,7 +167,10 @@ final class InstallQueue: ObservableObject {
 	private func _advanceAfterResult() {
 		let finished = installer
 		DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
-			guard let self, self.installer === finished else { return }
+			// Skipping/closing the last card inside the delay
+			// already finished the queue; advancing again
+			// re-presented the dismissed card and its report.
+			guard let self, self.installer === finished, !self.isFinished else { return }
 			self._advance()
 		}
 	}

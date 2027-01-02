@@ -330,6 +330,10 @@ final class BackupManager: ObservableObject {
 			("downloadHistory", support.appendingPathComponent("DownloadHistory", isDirectory: true)),
 			("installHistory", support.appendingPathComponent("InstallHistory", isDirectory: true)),
 			("repoMaker", support.appendingPathComponent("WasmSign/RepoMaker", isDirectory: true)),
+			// Drafts live under Wasmio, imported .debs under the
+			// legacy WasmSign folder above — both are the user's
+			// own work, so both travel.
+			("repoMakerDrafts", support.appendingPathComponent("Wasmio/RepoMaker", isDirectory: true)),
 		]
 	}
 
@@ -385,6 +389,7 @@ final class BackupManager: ObservableObject {
 		"Feather.webManager.pass", // secret, travels in Accounts & Tokens instead
 		"WasmSign.googleDrive.email", // account identity, travels in Accounts & Tokens instead — never in a plain Settings backup
 		"WasmSign.googleDrive.name",
+		"WasmSign.googleDrive.clientID", // OAuth client, travels in Accounts & Tokens only
 	]
 
 	/// Keys outside the app prefixes that are still ours to restore.

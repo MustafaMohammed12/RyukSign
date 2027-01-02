@@ -97,10 +97,10 @@ private struct InstallQueueSheet: View {
 			} else {
 				ProgressView()
 					.frame(maxWidth: .infinity, maxHeight: .infinity)
+					.presentationDetents([.height(196)])
 			}
 		}
 		.animation(.easeInOut(duration: 0.22), value: queue.index)
-		.presentationDetents([.height(196)])
 		.presentationDragIndicator(.hidden)
 		.modifier(InstallSheetClearBackground())
 		.onAppear {

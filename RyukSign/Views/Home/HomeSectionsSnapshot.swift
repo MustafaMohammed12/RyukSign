@@ -191,6 +191,11 @@ enum HomeSectionsSnapshotStore {
 		_lock.lock()
 		_generation += 1
 		let generation = _generation
+		// In-memory copy moves with the save: load() used to
+		// keep serving the launch-time value (often nil) for
+		// the whole session, so a recreated Home lost the
+		// snapshot this save had just persisted.
+		_loaded = snapshot
 		_lock.unlock()
 		Task.detached(priority: .utility) {
 			try? await Task.sleep(nanoseconds: 350_000_000)
@@ -198,7 +203,6 @@ enum HomeSectionsSnapshotStore {
 			_lock.lock()
 			let current = generation == _generation
 			let unchanged = fingerprint == _lastFingerprint
-			if current, !unchanged { _lastFingerprint = fingerprint }
 			_lock.unlock()
 			guard current, !unchanged,
 				  let data = try? JSONEncoder().encode(snapshot)
@@ -215,7 +219,22 @@ enum HomeSectionsSnapshotStore {
 				var dir = directory
 				try? dir.setResourceValues(values)
 			}
-			try? data.write(to: payloadURL, options: .atomic)
+			// Recheck after encoding: a clear()/newer save in
+			// between must not be overwritten by this write.
+			_lock.lock()
+			let stillCurrent = generation == _generation
+			_lock.unlock()
+			guard stillCurrent,
+				  (try? data.write(to: payloadURL, options: .atomic)) != nil
+			else { return }
+			// Fingerprint only once the bytes are on disk:
+			// recording it before a failed write marked the
+			// snapshot "unchanged" for the rest of the launch.
+			_lock.lock()
+			if generation == _generation {
+				_lastFingerprint = fingerprint
+			}
+			_lock.unlock()
 		}
 	}
 
@@ -240,6 +259,10 @@ enum HomeSectionsSnapshotStore {
 		mix(String(snapshot.totalCount))
 		for entry in snapshot.entries {
 			mix(entry.id)
+			mix(entry.name)
+			mix(entry.subtitle)
+			mix(entry.sourceID ?? "")
+			mix(entry.sourceKey)
 			mix(entry.version ?? "")
 			mix(String(entry.downloads ?? -1))
 			// Artwork identity: same listing with newly
@@ -261,8 +284,18 @@ enum HomeSectionsSnapshotStore {
 		for item in snapshot.news {
 			mix(item.id)
 			mix(item.title)
+			mix(item.caption)
 			mix(item.imageURL ?? "")
+			mix(item.url ?? "")
+			mix(item.appID ?? "")
 			mix(String(item.date ?? -1))
+		}
+		for category in snapshot.categories {
+			for part in category { mix(part) }
+		}
+		for name in snapshot.topByCategory.keys.sorted() {
+			mix(name)
+			mixInts(snapshot.topByCategory[name] ?? [])
 		}
 		mixInts(snapshot.gamesToTry)
 		mixInts(snapshot.topAll)

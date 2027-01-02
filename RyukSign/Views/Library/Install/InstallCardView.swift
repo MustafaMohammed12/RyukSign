@@ -81,6 +81,13 @@ private struct InstallCardContent: View {
 		.shadow(color: .black.opacity(0.22), radius: 24, y: 10)
 		.animation(.smooth, value: viewModel.isCompleted)
 		.animation(.smooth, value: viewModel.isFailed)
+		// The bottom row (queued / Retry+Details / Open)
+		// needs a taller seat than the plain progress card;
+		// the fixed 196 detent clipped it.
+		.presentationDetents([.height(
+			upcoming.isEmpty && viewModel.failure == nil && !viewModel.isCompleted
+				? 196 : 252
+		)])
 	}
 
 	private var _subtitle: String {

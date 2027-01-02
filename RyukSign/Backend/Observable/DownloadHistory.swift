@@ -14,7 +14,7 @@ struct DownloadRecord: Codable, Identifiable, Hashable {
 
 	var id = UUID().uuidString
 	let downloadID: String
-	let url: URL
+	var url: URL
 	let fileName: String
 	let appDescription: String?
 	let origin: AppOrigin?
@@ -127,6 +127,8 @@ final class DownloadHistory: ObservableObject {
 		return records.map {
 			var record = $0
 			record.iconURL = record.iconURL?.inCurrentContainer
+			// Local-import retry paths move with the container too.
+			record.url = record.url.inCurrentContainer
 			return record
 		}
 	}

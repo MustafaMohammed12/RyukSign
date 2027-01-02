@@ -14,6 +14,10 @@ import SwiftUI
 struct AppPreview<Header: View, Overlay: View>: View {
 
 	@ObservedObject var prefs: TabBarPreferences
+	/// Live slider draft via the root environment, so
+	/// this preview bar tracks the thumb exactly like
+	/// the real bar behind Settings.
+	@Environment(\.glassClarity) private var _clarity
 	var downloads = DownloadStatus.State()
 	/// Home profile button mock (Tab Bar settings); nil hides it.
 	var profileButton: Bool? = nil
@@ -90,7 +94,7 @@ struct AppPreview<Header: View, Overlay: View>: View {
 			}
 		}
 		.padding(.horizontal, 6)
-		.wasmGlassSurface(corner: 26)
+		.modifier(GlassPreviewBarGlass(clarity: _clarity))
 		.frame(maxWidth: _compact ? 220 : .infinity)
 	}
 

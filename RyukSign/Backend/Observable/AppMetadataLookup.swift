@@ -167,6 +167,11 @@ enum AppMetadataLookup {
 				withIntermediateDirectories: true
 			)
 			if let data = try? JSONEncoder().encode(snapshot) {
+				// Recheck after the encode: a newer save
+				// scheduled while this snapshot encoded
+				// must not be overwritten by it landing last.
+				let stillCurrent = await MainActor.run { generation == _saveGeneration }
+				guard stillCurrent else { return }
 				try? data.write(to: fileURL, options: .atomic)
 			}
 		}
@@ -249,7 +254,14 @@ enum AppMetadataLookup {
 			// it, or one offline moment empties the page for a day.
 			return await _loadCache()[bundleID]?.metadata ?? Metadata()
 		}
-		guard let first = results.first else {
+		// The result must be THIS app: caching whatever
+		// came first under the requested bundle ID would
+		// pin another app's rating/reviews to this page
+		// for a week if Apple ever answers differently.
+		guard let first = results.first(where: {
+			$0.bundleId == nil
+				|| $0.bundleId?.lowercased() == bundleID.lowercased()
+		}) else {
 			// Cache the miss too, so scrolling back to this app
 			// doesn't refetch a bundle ID the App Store doesn't know.
 			await _store(Metadata(), for: bundleID)
@@ -266,8 +278,12 @@ enum AppMetadataLookup {
 		return Metadata(
 			languages: first.languageCodesISO2A ?? [],
 			minimumOSVersion: first.minimumOsVersion,
-			rating: first.averageUserRating,
-			ratingCount: first.userRatingCount,
+			// Apple sends 0 / 0 for an unrated listing:
+			// that is "no rating", not a 0.0-star app.
+			rating: (first.averageUserRating ?? 0) > 0
+				? first.averageUserRating : nil,
+			ratingCount: (first.userRatingCount ?? 0) > 0
+				? first.userRatingCount : nil,
 			ageRating: first.contentAdvisoryRating,
 			genre: first.primaryGenreName,
 			developer: first.artistName,
@@ -327,10 +343,15 @@ enum AppMetadataLookup {
 		for start in stride(from: 0, to: toFetch.count, by: 40) {
 			let chunk = Array(toFetch[start..<min(start + 40, toFetch.count)])
 			// Encode each ID on its own; only the separators
-			// stay literal commas.
-			let joined = chunk.compactMap { _encodedQueryValue($0) }
+			// stay literal commas. If any ID fails to
+			// encode, the whole chunk falls back below —
+			// dropping it from the query would cache it
+			// as an App Store miss it never was.
+			let encoded = chunk.map { _encodedQueryValue($0) }
+			let joined = encoded.compactMap { $0 }
 				.joined(separator: ",")
 			guard
+				encoded.allSatisfy({ $0 != nil }),
 				!joined.isEmpty,
 				let url = URL(string: "https://itunes.apple.com/lookup?bundleId=\(joined)&country=\(country)"),
 				let results = await _lookupMetadata(from: url)
@@ -438,6 +459,11 @@ enum AppMetadataLookup {
 				withIntermediateDirectories: true
 			)
 			if let data = try? JSONEncoder().encode(snapshot) {
+				// Recheck after the encode: a newer save
+				// scheduled while this snapshot encoded
+				// must not be overwritten by it landing last.
+				let stillCurrent = await MainActor.run { generation == _reviewSaveGeneration }
+				guard stillCurrent else { return }
 				try? data.write(to: fileURL, options: .atomic)
 			}
 		}
