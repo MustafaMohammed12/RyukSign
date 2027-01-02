@@ -631,8 +631,9 @@ extension SourceAppsDetailView {
 	private var _reviewCards: some View {
 		if !_reviews.isEmpty {
 			HStack(alignment: .top, spacing: 10) {
-				ForEach(_reviews) { review in
+				ForEach(Array(_reviews.prefix(3))) { review in
 					_reviewCard(review)
+						.frame(maxWidth: .infinity)
 				}
 			}
 		}

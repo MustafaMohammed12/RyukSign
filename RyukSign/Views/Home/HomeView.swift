@@ -954,10 +954,13 @@ struct HomeView: View {
 	/// RPG, then every existing source category that is not
 	/// already represented. A named section is fed only by
 	/// real source apps that actually match it (category,
-	/// name or description evidence) and is omitted when
-	/// nothing matches — never a fake/empty tile. Computed
-	/// once in the off-main rebuild (and once on snapshot
-	/// restore), never in body.
+	/// name or description evidence). The named eight are
+	/// a fixed Home section (owner, 2027-01-01): they are
+	/// always present, in this order, even with no sources
+	/// at all or no matches yet — an unmatched tile simply
+	/// carries no apps until sources feed it, it never
+	/// disappears. Computed once in the off-main rebuild
+	/// (and once on snapshot restore), never in body.
 	static func _makeBrowseCategories(
 		byDate: [Entry],
 		categories: [(name: String, count: Int)],
@@ -1052,7 +1055,8 @@ struct HomeView: View {
 				count += 1
 				if entries.count < 30 { entries.append(row.entry) }
 			}
-			guard !entries.isEmpty else { continue }
+			// Fixed section: keep the tile even when no
+			// source app matches yet (count 0, no entries).
 			out.append(BrowseCategory(
 				name: name, count: count, entries: entries,
 				colorA: colorA, colorB: colorB))
@@ -1245,7 +1249,14 @@ struct HomeView: View {
 		var recent: [Entry] = []
 		var topRows: [SourceRow] = []
 		var categories: [(name: String, count: Int)] = []
-		var browseCategories: [BrowseCategory] = []
+		/// Static from birth: the named eight tiles are
+		/// baked in, so Browse Categories renders on the
+		/// first cold-start frame with no source loading,
+		/// catalog decode or snapshot restore behind it.
+		/// A live rebuild / restored snapshot replaces
+		/// them with the same tiles carrying real entries.
+		var browseCategories: [BrowseCategory] =
+			HomeView._defaultBrowseCategories
 		var gamesToTry: [Entry] = []
 		var topByCategory: [String: [Entry]] = [:]
 		var topAll: [Entry] = []
@@ -1313,10 +1324,34 @@ struct HomeView: View {
 	/// Browse Categories is a fixed Home section: it stays
 	/// visible even with no sources at all, showing the
 	/// named category tiles (empty until sources feed them).
+	/// Display-side guarantee as well as rebuild-side: a
+	/// restored snapshot (or any older/partial build) that
+	/// carries only some named tiles can never shrink the
+	/// section — the named eight always lead in order,
+	/// matched tiles keep their real entries/count, the
+	/// rest stand empty, and extra source categories
+	/// follow after them.
 	private var _browseCategories: [BrowseCategory] {
-		_sections.browseCategories.isEmpty
-			? Self._defaultBrowseCategories
-			: _sections.browseCategories
+		let built = _sections.browseCategories
+		// Fast paths, no merge work in body: nothing built
+		// yet (cold start / no sources) serves the static
+		// named eight directly, and a built list already
+		// led by them in order (the normal live/restored
+		// shape) is used exactly as built.
+		if built.isEmpty { return Self._defaultBrowseCategories }
+		if built.count >= Self._defaultBrowseCategories.count,
+		   zip(built, Self._defaultBrowseCategories)
+			.allSatisfy({ $0.name == $1.name }) {
+			return built
+		}
+		let byName = Dictionary(
+			built.map { ($0.name.lowercased(), $0) },
+			uniquingKeysWith: { first, _ in first })
+		let namedNames = Set(
+			Self._defaultBrowseCategories.map { $0.name.lowercased() })
+		return Self._defaultBrowseCategories.map {
+			byName[$0.name.lowercased()] ?? $0
+		} + built.filter { !namedNames.contains($0.name.lowercased()) }
 	}
 
 	private static let _defaultBrowseCategories: [BrowseCategory] = [
@@ -4677,9 +4712,19 @@ struct HomeView: View {
 		// here text-split every entry before first paint.
 		// v1 payloads still derive (one launch, then v2 saves).
 		if let savedBrowse = snap.browseCategories {
+			// Named tiles survive restore even with no
+			// entries yet (count/colours intact): they are
+			// static Home furniture and must paint on the
+			// first frame, never wait for sources. Only
+			// empty extra source categories are dropped.
+			let named = Set(_defaultBrowseCategories
+				.map { $0.name.lowercased() })
 			out.browseCategories = savedBrowse.compactMap { tile in
 				let apps = list(tile.entries)
-				return apps.isEmpty ? nil : BrowseCategory(
+				guard !apps.isEmpty
+					|| named.contains(tile.name.lowercased())
+				else { return nil }
+				return BrowseCategory(
 					name: tile.name, count: tile.count, entries: apps,
 					colorA: tile.colorA, colorB: tile.colorB)
 			}
@@ -6185,7 +6230,14 @@ struct HomeView: View {
 										entries: _top10, ranked: true)) }
 		) {
 			ScrollView(.horizontal, showsIndicators: false) {
-				LazyHStack(alignment: .top, spacing: 14) {
+				// Eager, not Lazy: only 10 fixed-size cards.
+				// LazyHStack recycled off-screen cards,
+				// cancelling their poster walks mid-load
+				// and dropping @State, so scrolling back
+				// repainted the fallback and reloaded the
+				// poster. All 10 stay alive; sideways
+				// scrolling never reloads a poster.
+				HStack(alignment: .top, spacing: 30) {
 					ForEach(Array(_top10.enumerated()), id: \.element.id) { index, entry in
 						_top10Card(entry, rank: index + 1)
 					}
@@ -6212,7 +6264,14 @@ struct HomeView: View {
 				ranked: true)) }
 		) {
 			ScrollView(.horizontal, showsIndicators: false) {
-				LazyHStack(alignment: .top, spacing: 14) {
+				// Eager, not Lazy: only 10 fixed-size cards.
+				// LazyHStack recycled off-screen cards,
+				// cancelling their poster walks mid-load
+				// and dropping @State, so scrolling back
+				// repainted the fallback and reloaded the
+				// poster. All 10 stay alive; sideways
+				// scrolling never reloads a poster.
+				HStack(alignment: .top, spacing: 30) {
 					ForEach(Array(_top10Games.enumerated()), id: \.element.id) { index, entry in
 						_top10Card(entry, rank: index + 1)
 					}
@@ -6378,11 +6437,14 @@ struct HomeView: View {
 						_prefs.setCustomTitle("", for: .categories)
 					}
 				}
-				Button(String.localized("Hide Section"), systemImage: "eye.slash") {
-					_prefs.setSection(.categories, hidden: true)
-				}
+				// No Hide Section here: Browse Categories is
+				// a fixed Home section and never disappears.
 			}
-			_categoryTileGrid(Array(_browseCategories.prefix(8)))
+			// Eager: the eight static tiles instantiate
+			// with the section itself, no lazy-grid
+			// deferral behind scroll position.
+			_categoryTileGrid(Array(_browseCategories.prefix(8)),
+							  eager: true)
 		}
 		.padding(.top, 30)
 	}
@@ -6399,19 +6461,54 @@ struct HomeView: View {
 		.navigationBarTitleDisplayMode(.large)
 	}
 
+	@ViewBuilder
 	private func _categoryTileGrid(
-		_ categories: [BrowseCategory]
+		_ categories: [BrowseCategory],
+		eager: Bool = false
 	) -> some View {
-		LazyVGrid(
-			// Landscape uses the width: 4 tile columns
-			// (the 8 home categories become two rows)
-			// instead of two stretched tiles.
-			columns: Array(repeating: GridItem(.flexible(), spacing: 12),
-						   count: _isLandscape ? 4 : 2),
-			spacing: 12
-		) {
-			ForEach(categories) { category in
-				_categoryTile(category)
+		// Landscape uses the width: 4 tile columns
+		// (the 8 home categories become two rows)
+		// instead of two stretched tiles.
+		let columns = _isLandscape ? 4 : 2
+		if eager {
+			// Home's eight static tiles: plain rows, built
+			// in the same pass as the section so they are
+			// on screen immediately — LazyVGrid deferred
+			// tile creation behind scroll position, which
+			// read as categories loading late on cold
+			// start. See All (unbounded) stays lazy below.
+			VStack(spacing: 12) {
+				ForEach(Array(stride(from: 0,
+									 to: categories.count,
+									 by: columns)), id: \.self) { start in
+					HStack(spacing: 12) {
+						ForEach(categories[start..<min(
+							start + columns, categories.count)]) { category in
+							_categoryTile(category)
+						}
+						// Keep a short last row's tiles at
+						// column width instead of stretching.
+						if categories.count - start < columns {
+							ForEach(0..<(columns
+								- (categories.count - start)),
+									id: \.self) { _ in
+								Color.clear
+									.frame(maxWidth: .infinity)
+									.frame(height: 112)
+							}
+						}
+					}
+				}
+			}
+		} else {
+			LazyVGrid(
+				columns: Array(repeating: GridItem(.flexible(), spacing: 12),
+							   count: columns),
+				spacing: 12
+			) {
+				ForEach(categories) { category in
+					_categoryTile(category)
+				}
 			}
 		}
 	}
@@ -6492,6 +6589,9 @@ struct HomeView: View {
 					.frame(maxWidth: .infinity, maxHeight: .infinity,
 						   alignment: .bottomLeading)
 			}
+			// Full column width in both the eager rows and
+			// the lazy See All grid; height fixed as before.
+			.frame(maxWidth: .infinity)
 			.frame(height: 112)
 			.clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
 			.overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
@@ -6985,6 +7085,9 @@ struct EditHomeView: View {
 								}
 							}
 						}
+						// Browse Categories is fixed: it can be
+						// reordered, never hidden.
+						.disabled(section == .categories)
 					}
 					.onMove { source, destination in
 						_prefs.moveSections(from: source, to: destination)
@@ -9171,10 +9274,13 @@ private struct _OutlinedRank: View {
 						CGAffineTransform(translationX: x,
 										  y: size.height - 8)
 							.scaledBy(x: 1, y: -1))
+					// Clearer rank: faint fill + thick primary
+					// outline, readable light and dark alike.
+					context.fill(path, with: .color(.primary.opacity(0.14)))
 					context.stroke(
 						path,
-						with: .color(.white.opacity(0.92)),
-						lineWidth: 2.2)
+						with: .color(.primary.opacity(0.95)),
+						lineWidth: 3.4)
 				}
 				x += advance.width
 			}
@@ -9203,18 +9309,33 @@ private struct _Top10Poster: View {
 
 	/// Settled-poster cache: the FINAL poster each key's
 	/// load walk settled on, shared by every recreation
-	/// of the card. Without it, LazyHStack recycling
-	/// dropped @State and the re-walk repainted the
-	/// banner -> screenshot -> App Store swaps the user
-	/// saw as posters glitching / changing by themselves.
-	/// Bounded FIFO (Top 10 + Games need 20; 24 covers
-	/// ranking rotation without retaining every poster ever
-	/// shown), lock-guarded: init/_load of one card may
-	/// run while another instance publishes.
+	/// of the card. Without it, card recycling dropped
+	/// @State and the re-walk repainted the banner ->
+	/// screenshot -> App Store swaps the user saw as
+	/// posters glitching / changing by themselves.
+	/// Bounded LRU (Top 10 + Games need 20; 40 covers
+	/// ranking rotation without retaining every poster
+	/// ever shown), lock-guarded: init/_load of one card
+	/// may run while another instance publishes. A hit
+	/// refreshes recency: plain FIFO evicted the first
+	/// posters while the user was still scrolling the
+	/// row, so scrolling back reloaded them.
+	///
+	/// Provisional posters: a walk cancelled mid-way
+	/// (card left the screen before settling) used to
+	/// discard the best poster it had already
+	/// downloaded, so the next appearance restarted
+	/// from the fallback and reloaded everything. The
+	/// best-so-far is now kept provisionally: the card
+	/// paints it instantly on return while the walk
+	/// re-runs seeded with its score, and only a
+	/// genuinely better candidate ever replaces it.
 	private final class _SettledPosterCache {
 		private let _lock = NSLock()
 		private var _images: [String: UIImage] = [:]
 		private var _order: [String] = []
+		private var _provisional: [String: UIImage] = [:]
+		private var _provisionalOrder: [String] = []
 		private var _diskTried: Set<String> = []
 		private let _limit = 40
 		private let _diskQueue = DispatchQueue(
@@ -9225,34 +9346,79 @@ private struct _Top10Poster: View {
 				for: .cachesDirectory, in: .userDomainMask)[0]
 				.appendingPathComponent("WasmioPosters", isDirectory: true)
 		}
-		private func _diskURL(for key: String) -> URL {
+		private func _diskURL(for key: String,
+		                      provisional: Bool = false) -> URL {
 			let digest = SHA256.hash(data: Data(key.utf8))
 				.map { String(format: "%02x", $0) }.joined()
-			return _diskDirectory.appendingPathComponent(digest + ".jpg")
+			return _diskDirectory.appendingPathComponent(
+				digest + (provisional ? "-p.jpg" : ".jpg"))
 		}
 
+		/// LRU touch; caller holds the lock.
+		private func _touch(_ order: inout [String], _ key: String) {
+			if let index = order.firstIndex(of: key) {
+				order.remove(at: index)
+				order.append(key)
+			}
+		}
+		/// Evict past the limit; caller holds the lock.
+		/// Evicted keys may re-read from disk later, so
+		/// their disk-tried mark is cleared with them.
+		private func _evict(_ images: inout [String: UIImage],
+							order: inout [String]) {
+			while order.count > _limit {
+				let evicted = order.removeFirst()
+				images.removeValue(forKey: evicted)
+				_diskTried.remove(evicted)
+			}
+		}
+
+		/// Best poster known for seeding a card: settled
+		/// first, then provisional, then the persisted
+		/// copy (read synchronously once per key, so a
+		/// relaunch paints the poster on the first frame
+		/// instead of fallback-then-swap).
 		func image(for key: String) -> UIImage? {
 			_lock.lock()
 			if let hit = _images[key] {
+				_touch(&_order, key)
 				_lock.unlock()
 				return hit
 			}
-			// Relaunch: memory is empty and the candidate
-			// walk is async, so every poster repainted its
-			// fallback then swapped. The settled poster is
-			// persisted (JPEG, card-size decode) and reads
-			// synchronously once per key on first frame.
+			if let hit = _provisional[key] {
+				_touch(&_provisionalOrder, key)
+				_lock.unlock()
+				return hit
+			}
 			let tried = _diskTried.contains(key)
 			if !tried {
 				if _diskTried.count >= 512 { _diskTried.removeAll() }
 				_diskTried.insert(key)
 			}
 			_lock.unlock()
-			guard !tried,
-			      let data = try? Data(contentsOf: _diskURL(for: key),
-			                           options: .mappedIfSafe),
-			      let hit = UIImage(data: data) else { return nil }
-			store(hit, for: key, persist: false)
+			guard !tried else { return nil }
+			// Settled file first: it stays settled across
+			// relaunch, no re-walk. A provisional file
+			// seeds instantly but _load still tries to
+			// beat it.
+			if let data = try? Data(contentsOf: _diskURL(for: key),
+			                        options: .mappedIfSafe),
+			   let hit = UIImage(data: data) {
+				store(hit, for: key, persist: false)
+				return hit
+			}
+			guard let data = try? Data(
+				contentsOf: _diskURL(for: key, provisional: true),
+				options: .mappedIfSafe),
+				let hit = UIImage(data: data) else { return nil }
+			storeProvisional(hit, for: key, persist: false)
+			return hit
+		}
+
+		func settledImage(for key: String) -> UIImage? {
+			_lock.lock(); defer { _lock.unlock() }
+			guard let hit = _images[key] else { return nil }
+			_touch(&_order, key)
 			return hit
 		}
 
@@ -9265,22 +9431,60 @@ private struct _Top10Poster: View {
 			_lock.lock()
 			if _images[key] == nil {
 				_order.append(key)
+			} else {
+				_touch(&_order, key)
 			}
 			_images[key] = image
-			while _order.count > _limit {
-				_images.removeValue(forKey: _order.removeFirst())
-			}
+			_provisional.removeValue(forKey: key)
+			_provisionalOrder.removeAll { $0 == key }
+			_evict(&_images, order: &_order)
 			_lock.unlock()
 			guard persist else { return }
-			let url = _diskURL(for: key)
+			_persist(image, for: key, provisional: false)
+		}
+
+		func storeProvisional(_ image: UIImage, for key: String) {
+			storeProvisional(image, for: key, persist: true)
+		}
+
+		private func storeProvisional(_ image: UIImage,
+		                              for key: String,
+		                              persist: Bool) {
+			_lock.lock()
+			// A settled poster always wins; never demote.
+			guard _images[key] == nil else {
+				_lock.unlock()
+				return
+			}
+			if _provisional[key] == nil {
+				_provisionalOrder.append(key)
+			} else {
+				_touch(&_provisionalOrder, key)
+			}
+			_provisional[key] = image
+			_evict(&_provisional, order: &_provisionalOrder)
+			_lock.unlock()
+			guard persist else { return }
+			_persist(image, for: key, provisional: true)
+		}
+
+		private func _persist(_ image: UIImage, for key: String,
+		                      provisional: Bool) {
+			let url = _diskURL(for: key, provisional: provisional)
+			let provisionalURL = _diskURL(for: key, provisional: true)
 			let directory = _diskDirectory
 			_diskQueue.async {
-				guard !FileManager.default.fileExists(atPath: url.path),
-				      let data = image.jpegData(compressionQuality: 0.85)
+				// Always write: a settled poster must
+				// replace the provisional file an earlier
+				// cancelled walk persisted for this key.
+				guard let data = image.jpegData(compressionQuality: 0.85)
 				else { return }
 				try? FileManager.default.createDirectory(
 					at: directory, withIntermediateDirectories: true)
 				try? data.write(to: url, options: .atomic)
+				if !provisional {
+					try? FileManager.default.removeItem(at: provisionalURL)
+				}
 				// Bound the directory (~120 posters).
 				guard let files = try? FileManager.default
 					.contentsOfDirectory(
@@ -9532,20 +9736,25 @@ private struct _Top10Poster: View {
 		// way the walk below runs at most once per key
 		// until the cache evicts it.
 		let key = _key
-		if let settled = Self._settledCache.image(for: key) {
+		if let settled = Self._settledCache.settledImage(for: key) {
 			if _imageKey != key || _image !== settled {
 				_image = settled
 				_imageKey = key
 			}
 			return
 		}
+		// Provisional poster (cancelled walk / persisted
+		// copy): paint it now, seed the walk with its
+		// score below, and only a genuinely better
+		// candidate replaces it — never the fallback,
+		// never a reload flash.
+		var provisional: UIImage?
 		if let current = _image, _imageKey == key {
-			// Settled on screen but evicted from the
-			// cache while visible: keep showing it (never
-			// re-walk and swap under the user) and
-			// re-store it for the next recreation.
-			Self._settledCache.store(current, for: key)
-			return
+			provisional = current
+		} else if let cached = Self._settledCache.image(for: key) {
+			provisional = cached
+			_image = cached
+			_imageKey = key
 		}
 		// Display-bounded decode (see _HomeDecode):
 		// aspect-fill the exact 140x252 card box at
@@ -9562,9 +9771,9 @@ private struct _Top10Poster: View {
 		// icon shows meanwhile, then the final poster
 		// replaces it in a single assignment: no banner
 		// -> screenshot -> App Store swapping on screen.
-		var bestImage: UIImage?
-		var bestScore: CGFloat = 0
-		var bestSharp = false
+		var bestImage: UIImage? = provisional
+		var bestScore: CGFloat = provisional.map { _fillScore($0) } ?? 0
+		var bestSharp = provisional.map { _isSharpEnough($0) } ?? false
 		var pendingArtwork: URL?
 		func consider(_ image: UIImage) -> Bool {
 			// Returns true when the walk can stop.
@@ -9580,12 +9789,13 @@ private struct _Top10Poster: View {
 		}
 		/// The single publish point: store the settled
 		/// poster in the cache, then assign it to the
-		/// card once. Never called for a cancelled walk.
+		/// card once. A cancelled walk keeps its best
+		/// provisionally instead (see keepProvisional).
 		func publish() {
 			// Another instance may have settled this key
 			// while this walk ran: adopt its poster so
 			// every copy of the card shows the same image.
-			if let settled = Self._settledCache.image(for: key) {
+			if let settled = Self._settledCache.settledImage(for: key) {
 				if _key == key,
 					(_imageKey != key || _image !== settled) {
 					_image = settled
@@ -9616,6 +9826,14 @@ private struct _Top10Poster: View {
 				_artwork = pendingArtwork
 			}
 		}
+		/// Cancelled walk: keep the best poster already
+		/// downloaded provisionally instead of discarding
+		/// it, so the next appearance paints instantly.
+		func keepProvisional() {
+			if let bestImage {
+				Self._settledCache.storeProvisional(bestImage, for: key)
+			}
+		}
 		var tried = Set<String>()
 		func walk(_ urls: [URL]) async -> _WalkOutcome {
 			// App Store thumbnail URLs are upgraded to
@@ -9644,12 +9862,7 @@ private struct _Top10Poster: View {
 			publish()
 			return
 		case .cancelled:
-			// Discard the unpublished best: it is not
-			// settled, and publishing/caching a partial
-			// walk could lock in a poster a later
-			// candidate would have beaten. The next
-			// appearance re-walks (pipeline-cached) and
-			// publishes once.
+			keepProvisional()
 			return
 		case .finished:
 			break
@@ -9664,21 +9877,32 @@ private struct _Top10Poster: View {
 		// them), then the helper's cached lookup. The
 		// _key guards keep a reused identity's new entry
 		// from contaminating this key's walk.
-		guard !Task.isCancelled, _key == key else { return }
+		guard !Task.isCancelled, _key == key else {
+			keepProvisional()
+			return
+		}
 		guard let bundleID = entry.app.id, !bundleID.isEmpty else {
 			publish()
 			return
 		}
 		let meta = await AppMetadataLookup.metadata(for: bundleID)
-		guard !Task.isCancelled, _key == key else { return }
+		guard !Task.isCancelled, _key == key else {
+			keepProvisional()
+			return
+		}
 		pendingArtwork = meta.artworkURL
 		var shots = meta.screenshotURLs ?? []
 		if shots.isEmpty {
 			shots = await AppStoreHelper.screenshots(for: bundleID)
-			guard !Task.isCancelled, _key == key else { return }
+			guard !Task.isCancelled, _key == key else {
+				keepProvisional()
+				return
+			}
 		}
 		if await walk(Array(shots.prefix(3))) != .cancelled {
 			publish()
+		} else {
+			keepProvisional()
 		}
 	}
 

@@ -450,9 +450,15 @@ enum AppMetadataLookup {
 	/// The user's storefront first, US as fallback when it
 	/// has none — either way the text is Apple's, verbatim.
 	static func reviews(for bundleID: String) async -> [Review] {
-		if let entry = await _loadReviewCache()[bundleID],
-		   Date().timeIntervalSince(entry.date) < 86_400 {
-			return entry.reviews
+		if let entry = await _loadReviewCache()[bundleID] {
+			// An empty result is only trusted briefly: Apple's
+			// feed intermittently answers 200 with no entries
+			// for apps that plainly have reviews, and caching
+			// that for a day hid the cards until tomorrow.
+			let ttl: TimeInterval = entry.reviews.isEmpty ? 1_800 : 86_400
+			if Date().timeIntervalSince(entry.date) < ttl {
+				return entry.reviews
+			}
 		}
 		if let running = _reviewsInFlight[bundleID] {
 			return await running.value
@@ -472,14 +478,42 @@ enum AppMetadataLookup {
 			return []
 		}
 		let storefront = (Locale.current.region?.identifier ?? "US").lowercased()
-		var fetched = await _reviewsFeed(trackId: trackId, storefront: storefront)
-		if fetched?.isEmpty == true, storefront != "us" {
-			fetched = await _reviewsFeed(trackId: trackId, storefront: "us")
+		// Apple's feed is flaky per URL spelling: one spelling
+		// can answer 200-empty while another returns the
+		// reviews. Walk the spellings (user storefront first,
+		// then US) and keep the first non-empty answer.
+		var fetched: [Review]?
+		var sawAnswer = false
+		for store in storefront == "us" ? ["us"] : [storefront, "us"] {
+			for variant in _ReviewFeedVariant.allCases {
+				let result = await _reviewsFeed(
+					trackId: trackId, storefront: store, variant: variant)
+				if let result {
+					sawAnswer = true
+					if !result.isEmpty {
+						fetched = result
+						break
+					}
+				}
+			}
+			if fetched != nil { break }
 		}
 		guard let reviews = fetched else {
-			// Network/parse failure is not "no reviews":
-			// stale cards beat blanking the section.
-			return await _loadReviewCache()[bundleID]?.reviews ?? []
+			// No spelling produced reviews. Stale real cards
+			// beat blanking the section, and an empty answer
+			// must never overwrite them.
+			if let stale = await _loadReviewCache()[bundleID]?.reviews,
+			   !stale.isEmpty {
+				return stale
+			}
+			guard sawAnswer else { return [] }
+			// Apple answered everywhere with no written
+			// reviews: cache that briefly (see reviews()).
+			_ = await _loadReviewCache()
+			if _reviewCache == nil { _reviewCache = [:] }
+			_reviewCache?[bundleID] = _ReviewEntry(date: Date(), reviews: [])
+			_saveReviewCache()
+			return []
 		}
 		_ = await _loadReviewCache()
 		if _reviewCache == nil { _reviewCache = [:] }
@@ -488,13 +522,38 @@ enum AppMetadataLookup {
 		return reviews
 	}
 
+	/// URL spellings of the same feed; Apple caches them
+	/// separately and any one can be empty while another
+	/// has the reviews.
+	private enum _ReviewFeedVariant: CaseIterable, Sendable {
+		case recent
+		case recentAltSpelling
+		case helpful
+
+		func path(trackId: Int) -> String {
+			switch self {
+			case .recent:
+				return "page=1/id=\(trackId)/sortby=mostrecent/json"
+			case .recentAltSpelling:
+				return "id=\(trackId)/sortBy=mostRecent/page=1/json"
+			case .helpful:
+				return "page=1/id=\(trackId)/sortby=mosthelpful/json"
+			}
+		}
+	}
+
 	/// One customer-reviews feed round-trip. `nil` means
 	/// the request failed; `[]` means Apple answered and
 	/// there are no written reviews in this storefront.
-	private nonisolated static func _reviewsFeed(trackId: Int, storefront: String) async -> [Review]? {
+	private nonisolated static func _reviewsFeed(
+		trackId: Int, storefront: String, variant: _ReviewFeedVariant
+	) async -> [Review]? {
+		guard let url = URL(string: "https://itunes.apple.com/\(storefront)/rss/customerreviews/\(variant.path(trackId: trackId))")
+		else { return nil }
+		var request = URLRequest(url: url)
+		request.timeoutInterval = 12
 		guard
-			let url = URL(string: "https://itunes.apple.com/\(storefront)/rss/customerreviews/page=1/id=\(trackId)/sortby=mostrecent/json"),
-			let (data, response) = try? await URLSession.shared.data(from: url),
+			let (data, response) = try? await URLSession.shared.data(for: request),
 			(response as? HTTPURLResponse)?.statusCode == 200,
 			let feed = await Task.detached(priority: .utility, operation: {
 				try? JSONDecoder().decode(_ReviewsFeed.self, from: data)
@@ -503,16 +562,26 @@ enum AppMetadataLookup {
 		let iso = ISO8601DateFormatter()
 		var seen = Set<String>()
 		return feed.entries.compactMap { entry -> Review? in
-			let body = entry.content.label.trimmingCharacters(in: .whitespacesAndNewlines)
-			guard let rating = Int(entry.rating.label),
+			// Entry 0 of page 1 is the app itself (metadata,
+			// no im:rating) — it must be skipped, not fail
+			// the whole decode. That strict decode is why
+			// the cards never appeared: every real feed
+			// threw, entries came back [], and the empty
+			// result was cached.
+			guard let ratingLabel = entry.rating?.label,
+				  let rating = Int(ratingLabel),
 				  (1...5).contains(rating),
-				  !body.isEmpty,
-				  seen.insert(entry.id.label).inserted
+				  let id = entry.id?.label,
+				  let rawBody = entry.content?.label
+			else { return nil }
+			let body = rawBody.trimmingCharacters(in: .whitespacesAndNewlines)
+			guard !body.isEmpty, seen.insert(id).inserted
 			else { return nil }
 			return Review(
-				id: entry.id.label,
-				author: entry.author.name.label,
-				title: entry.title.label.trimmingCharacters(in: .whitespacesAndNewlines),
+				id: id,
+				author: entry.author?.name.label ?? "",
+				title: (entry.title?.label ?? "")
+					.trimmingCharacters(in: .whitespacesAndNewlines),
 				body: body,
 				rating: rating,
 				version: entry.version?.label,
@@ -530,11 +599,14 @@ enum AppMetadataLookup {
 		struct Label: Decodable, Sendable { let label: String }
 		struct Author: Decodable, Sendable { let name: Label }
 		struct Entry: Decodable, Sendable {
-			let id: Label
-			let title: Label
-			let content: Label
-			let author: Author
-			let rating: Label
+			// Every field optional: the app-metadata entry
+			// Apple puts first has no rating/content, and
+			// one such entry must not fail the whole array.
+			let id: Label?
+			let title: Label?
+			let content: Label?
+			let author: Author?
+			let rating: Label?
 			let version: Label?
 			let updated: Label?
 

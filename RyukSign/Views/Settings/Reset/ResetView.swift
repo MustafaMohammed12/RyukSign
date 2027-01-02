@@ -178,6 +178,11 @@ extension ResetView {
 		if let imageCache = ImagePipeline.shared.configuration.imageCache as? Nuke.ImageCache {
 			imageCache.removeAll()
 		}
+
+		// Home icon thumbnails live in Application Support
+		// (iOS purges Caches on its own), outside the caches
+		// cleared above.
+		HomeIconCache.clearDiskCache()
 	}
 	
 	static func resetSources() {

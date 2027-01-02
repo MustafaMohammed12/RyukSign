@@ -59,7 +59,7 @@ enum WasmGlassTone {
         case .adaptiveSurface: Color.primary.opacity(0.05)
         case .onDark: Color.white.opacity(0.16)
         case .onDarkSurface: Color.black.opacity(0.28)
-        case .updateGreen: Color(red: 0.16, green: 0.78, blue: 0.42).opacity(0.82)
+        case .updateGreen: Color(red: 0.015, green: 0.52, blue: 0.26).opacity(0.94)
         case .updateYellow: Color(red: 1.0, green: 0.84, blue: 0.20).opacity(0.85)
         }
     }
@@ -78,7 +78,7 @@ enum WasmGlassTone {
         case .adaptive, .adaptiveSurface: Color.primary.opacity(0.16)
         case .onDark: Color.white.opacity(0.35)
         case .onDarkSurface: Color.white.opacity(0.25)
-        case .updateGreen: Color.green.opacity(0.45)
+        case .updateGreen: Color(red: 0.0, green: 0.42, blue: 0.20).opacity(0.65)
         case .updateYellow: Color.orange.opacity(0.55)
         }
     }
@@ -95,7 +95,7 @@ enum WasmGlassTone {
     /// fully clear, stronger towards frosted.
     func wash(clarity: Double) -> Color {
         let scale = GlassTransparency.washScale(clarity)
-        return wash.opacity(isSignal ? max(scale, 0.45) : scale)
+        return wash.opacity(isSignal ? max(scale, 0.78) : scale)
     }
 
     func edge(clarity: Double) -> Color {
@@ -588,14 +588,29 @@ enum HomeIconCache {
 		// and appeared to reload. A tiny persistent thumbnail
 		// (186px JPEG) reads synchronously on first frame.
 		_diskLock.lock(); let tried = _diskTried.contains(key); if !tried { if _diskTried.count >= 1024 { _diskTried.removeAll() }; _diskTried.insert(key) }; _diskLock.unlock()
-		guard !tried, let data = try? Data(contentsOf: _diskURL(forKey: key), options: .mappedIfSafe),
-		      let hit = UIImage(data: data) else { return nil }
+		guard !tried else { return nil }
+		_scheduleLegacyMigration()
+		guard let hit = _diskImage(forKey: key) else { return nil }
 		_decoded.setObject(hit, forKey: key as NSString,
 						   cost: max(1, (hit.cgImage?.width ?? 186) * (hit.cgImage?.height ?? 186) * 4))
 		return hit
 	}
 
+	/// Application Support, NOT Caches: iOS purges
+	/// Library/Caches under storage pressure (and the
+	/// app's own Clear Cache wipes that whole directory),
+	/// which silently deleted every thumbnail and made
+	/// Home icons reload from the network on the next
+	/// open — the exact bug reported. Same move the hero
+	/// snapshot already made for the same reason.
+	/// Excluded from backup: re-downloadable artwork.
 	private static var _diskDirectory: URL {
+		URL.applicationSupportDirectory
+			.appendingPathComponent("Wasmio", isDirectory: true)
+			.appendingPathComponent("HomeIcons", isDirectory: true)
+	}
+	/// Pre-fix location, read once and migrated.
+	private static var _legacyDiskDirectory: URL {
 		FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
 			.appendingPathComponent("WasmSignHomeIcons", isDirectory: true)
 	}
@@ -603,9 +618,92 @@ enum HomeIconCache {
 		let digest = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
 		return _diskDirectory.appendingPathComponent(digest + ".jpg")
 	}
+	private static func _legacyDiskURL(forKey key: String) -> URL {
+		_legacyDiskDirectory.appendingPathComponent(
+			_diskURL(forKey: key).lastPathComponent)
+	}
 	private static let _diskLock = NSLock()
 	private static var _diskTried: Set<String> = []
 	private static let _diskQueue = DispatchQueue(label: "wasmsign.home-icons.disk", qos: .utility)
+
+	/// Persisted thumbnail for a key, new location first,
+	/// legacy Caches location second (first launch after
+	/// the move still paints first-frame). A file that
+	/// exists but does not decode is deleted: the old
+	/// store() skipped existing files forever, so one
+	/// corrupt/zero-byte thumbnail reloaded that icon on
+	/// every open for good.
+	private static func _diskImage(forKey key: String) -> UIImage? {
+		for url in [_diskURL(forKey: key), _legacyDiskURL(forKey: key)] {
+			guard let data = try? Data(contentsOf: url, options: .mappedIfSafe)
+			else { continue }
+			if let image = UIImage(data: data), !data.isEmpty {
+				return image
+			}
+			_diskQueue.async { try? FileManager.default.removeItem(at: url) }
+		}
+		return nil
+	}
+
+	/// Create the directory (backup-excluded) and move any
+	/// legacy Caches thumbnails over, once per launch, on
+	/// the disk queue — listing up to ~1200 files must
+	/// never block a Home frame. Reads above already fall
+	/// back to the legacy path, so migration timing can
+	/// never blank an icon.
+	private static var _migrationScheduled = false
+	private static func _scheduleLegacyMigration() {
+		_diskLock.lock()
+		let already = _migrationScheduled
+		_migrationScheduled = true
+		_diskLock.unlock()
+		guard !already else { return }
+		_diskQueue.async {
+			let fm = FileManager.default
+			_prepareDiskDirectory()
+			guard let files = try? fm.contentsOfDirectory(
+				at: _legacyDiskDirectory, includingPropertiesForKeys: nil)
+			else { return }
+			for file in files {
+				let destination = _diskDirectory
+					.appendingPathComponent(file.lastPathComponent)
+				if fm.fileExists(atPath: destination.path) {
+					try? fm.removeItem(at: file)
+				} else {
+					try? fm.moveItem(at: file, to: destination)
+				}
+			}
+			try? fm.removeItem(at: _legacyDiskDirectory)
+		}
+	}
+
+	/// Disk-queue only.
+	private static func _prepareDiskDirectory() {
+		let fm = FileManager.default
+		try? fm.createDirectory(at: _diskDirectory,
+								withIntermediateDirectories: true)
+		var values = URLResourceValues()
+		values.isExcludedFromBackup = true
+		var directory = _diskDirectory
+		try? directory.setResourceValues(values)
+	}
+
+	/// Explicit Clear Cache / Reset Network Cache only.
+	/// Moving out of Caches must not make the thumbnails
+	/// un-clearable, so the clear paths call this instead
+	/// of relying on the Caches wipe. Serial disk queue:
+	/// writes queued before the clear are removed by it,
+	/// writes after it survive.
+	static func clearDiskCache() {
+		_decoded.removeAllObjects()
+		_diskLock.lock()
+		_diskTried.removeAll()
+		_diskLock.unlock()
+		_diskQueue.async {
+			try? FileManager.default.removeItem(at: _diskDirectory)
+			try? FileManager.default.removeItem(at: _legacyDiskDirectory)
+		}
+	}
 
 	/// Disk-cache bound (~1200 thumbnails): the directory
 	/// grew forever — every icon ever shown, ~10-30 KB
@@ -660,35 +758,41 @@ enum HomeIconCache {
 				var next = 0
 				while next < min(12, jobs.count) {
 					let job = jobs[next]; next += 1
-					group.addTask {
-						let request = request(for: job.0, key: job.1,
-						                      priority: .low)
-						if let image = try? await ImagePipeline.shared
-							.image(for: request) {
-							store(image, forKey: job.1)
-						}
-						_diskLock.lock()
-						_prefetching.remove(job.1)
-						_diskLock.unlock()
-					}
+					group.addTask { await _prefetchOne(job) }
 				}
 				for await _ in group {
 					guard next < jobs.count else { continue }
 					let job = jobs[next]; next += 1
-					group.addTask {
-						let request = request(for: job.0, key: job.1,
-						                      priority: .low)
-						if let image = try? await ImagePipeline.shared
-							.image(for: request) {
-							store(image, forKey: job.1)
-						}
-						_diskLock.lock()
-						_prefetching.remove(job.1)
-						_diskLock.unlock()
-					}
+					group.addTask { await _prefetchOne(job) }
 				}
 			}
 		}
+	}
+
+	/// One prefetch job: persisted thumbnail first.
+	/// Prefetch used to go straight to the pipeline for
+	/// every icon not in MEMORY, so each Home rebuild
+	/// re-fetched up to 240 icons that were already on
+	/// disk — network churn competing with visible loads,
+	/// and the reason a warm cache still looked busy.
+	private static func _prefetchOne(_ job: (URL, String)) async {
+		_scheduleLegacyMigration()
+		if let image = _diskImage(forKey: job.1) {
+			_decoded.setObject(
+				image, forKey: job.1 as NSString,
+				cost: max(1, (image.cgImage?.width ?? 186)
+					* (image.cgImage?.height ?? 186) * 4))
+		} else {
+			let request = request(for: job.0, key: job.1,
+								  priority: .low)
+			if let image = try? await ImagePipeline.shared
+				.image(for: request) {
+				store(image, forKey: job.1)
+			}
+		}
+		_diskLock.lock()
+		_prefetching.remove(job.1)
+		_diskLock.unlock()
 	}
 
 	static func store(_ image: UIImage, forKey key: String) {
@@ -696,12 +800,32 @@ enum HomeIconCache {
 		let height = image.cgImage?.height ?? Int(image.size.height * image.scale)
 		_decoded.setObject(image, forKey: key as NSString,
 						   cost: max(1, width * height * 4))
+		// A disk miss earlier this session must not block
+		// re-reading the file this store is about to write
+		// once the memory copy is evicted.
+		_diskLock.lock()
+		_diskTried.remove(key)
+		_diskLock.unlock()
+		_scheduleLegacyMigration()
 		let url = _diskURL(forKey: key)
 		_diskQueue.async {
 			_pruneDiskCacheIfNeeded()
-			guard !FileManager.default.fileExists(atPath: url.path),
-			      let data = image.jpegData(compressionQuality: 0.82) else { return }
-			try? FileManager.default.createDirectory(at: _diskDirectory, withIntermediateDirectories: true)
+			let fm = FileManager.default
+			if let size = (try? fm.attributesOfItem(atPath: url.path))?[.size]
+				as? NSNumber, size.intValue > 0 {
+				// Already persisted: refresh its age so the
+				// oldest-first prune cannot evict a working-
+				// set icon just because it was stored long ago.
+				try? fm.setAttributes(
+					[.modificationDate: Date()], ofItemAtPath: url.path)
+				return
+			}
+			// JPEG first, PNG fallback: a nil jpegData used
+			// to silently skip persistence for that icon,
+			// reloading it on every open.
+			guard let data = image.jpegData(compressionQuality: 0.82)
+				?? image.pngData(), !data.isEmpty else { return }
+			_prepareDiskDirectory()
 			try? data.write(to: url, options: .atomic)
 		}
 	}

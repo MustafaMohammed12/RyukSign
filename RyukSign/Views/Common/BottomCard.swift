@@ -129,6 +129,14 @@ private final class BottomCardController: UIPresentationController, UIGestureRec
 
 	var didDismiss: () -> Void = {}
 	private let _dim = UIView()
+	/// Where the owner dragged the card, relative to its
+	/// default bottom seat. The card stays where it is
+	/// dropped (owner order 2027-01-02: drag by finger
+	/// anywhere), clamped fully on screen; relayouts
+	/// (height changes, rotation) preserve the offset
+	/// instead of snapping the card back to the bottom.
+	private var _dragOffset: CGSize = .zero
+	private var _dragStartCenter: CGPoint?
 
 	override var frameOfPresentedViewInContainerView: CGRect {
 		guard let container = containerView else { return .zero }
@@ -142,17 +150,28 @@ private final class BottomCardController: UIPresentationController, UIGestureRec
 		return CGRect(x: (container.bounds.width - width) / 2, y: container.bounds.height - height - bottomGap, width: width, height: height)
 	}
 
-	/// Move the card to its current frame, preserving any
-	/// in-flight presentation/drag translation. Setting
-	/// `frame` under a transform is undefined, so go
-	/// through center + bounds.
+	/// Move the card to its current frame, preserving the
+	/// owner's dragged offset. Setting `frame` under a
+	/// transform is undefined, so go through center +
+	/// bounds; the presentation transform stays separate.
 	func relayout(animated: Bool = true) {
 		guard let card = presentedView, containerView != nil, !presentedViewController.isBeingDismissed else { return }
 		let target = frameOfPresentedViewInContainerView
 		guard target.height > 0 else { return }
 		let apply = {
 			card.bounds.size = target.size
-			card.center = CGPoint(x: target.midX, y: target.midY + card.transform.ty)
+			// Mid-drag the finger owns the centre; a height
+			// change must not yank the card out from under it.
+			guard self._dragStartCenter == nil else { return }
+			card.center = self._clampedCenter(
+				CGPoint(x: target.midX + self._dragOffset.width,
+				        y: target.midY + self._dragOffset.height),
+				size: target.size)
+			// Keep the stored offset honest after clamping
+			// (rotation, taller card) so the next drag
+			// starts from where the card actually is.
+			self._dragOffset = CGSize(width: card.center.x - target.midX,
+			                          height: card.center.y - target.midY)
 		}
 		if animated, card.window != nil, !presentedViewController.isBeingPresented {
 			_spring(apply)
@@ -203,10 +222,17 @@ private final class BottomCardController: UIPresentationController, UIGestureRec
 
 	override func containerViewDidLayoutSubviews() {
 		super.containerViewDidLayoutSubviews()
-		guard !presentedViewController.isBeingDismissed, let card = presentedView else { return }
+		guard !presentedViewController.isBeingDismissed, _dragStartCenter == nil,
+		      let card = presentedView else { return }
 		let target = frameOfPresentedViewInContainerView
-		guard target.height > 0,
-			abs(card.bounds.height - target.height) > 0.5 || abs(card.bounds.width - target.width) > 0.5
+		guard target.height > 0 else { return }
+		// Size change, or the dragged card no longer fits
+		// the (rotated/resized) container: re-clamp it.
+		let clamped = _clampedCenter(card.center, size: target.size)
+		guard abs(card.bounds.height - target.height) > 0.5
+			|| abs(card.bounds.width - target.width) > 0.5
+			|| abs(clamped.x - card.center.x) > 0.5
+			|| abs(clamped.y - card.center.y) > 0.5
 		else { return }
 		relayout(animated: false)
 	}
@@ -222,46 +248,91 @@ private final class BottomCardController: UIPresentationController, UIGestureRec
 
 	@objc private func _close() { presentedViewController.dismiss(animated: true) }
 
-	// MARK: Dragging
+	// MARK: Dragging anywhere
+
+	/// The card's list, if it currently has more rows
+	/// than fit. Only then do touches inside the list
+	/// belong to scrolling/swipe actions; when the list
+	/// fits (the common one-download card) a drag
+	/// starting anywhere — rows and buttons included —
+	/// moves the card. Header and footer always drag.
+	private func _scrollableList(in card: UIView) -> UIScrollView? {
+		func find(_ view: UIView) -> UIScrollView? {
+			if let scroll = view as? UIScrollView, scroll.isScrollEnabled,
+			   scroll.contentSize.height > scroll.bounds.height + 1 {
+				return scroll
+			}
+			for subview in view.subviews {
+				if let found = find(subview) { return found }
+			}
+			return nil
+		}
+		return find(card)
+	}
 
 	func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
 		guard let pan = gesture as? UIPanGestureRecognizer, let card = presentedView else { return true }
-		let velocity = pan.velocity(in: card)
-		guard abs(velocity.y) > abs(velocity.x) else { return false }
-
-		var view = card.hitTest(pan.location(in: card), with: nil)
-		while let current = view, current !== card {
-			if let scroll = current as? UIScrollView, scroll.isScrollEnabled {
-				return velocity.y > 0 && scroll.contentOffset.y <= -scroll.adjustedContentInset.top
-			}
-			view = current.superview
-		}
-		return true
+		guard let list = _scrollableList(in: card) else { return true }
+		// Long list: drags starting on the rows scroll
+		// (or swipe) them; the card still drags from
+		// its header, footer and grabber.
+		let point = pan.location(in: card)
+		let listFrame = list.convert(list.bounds, to: card)
+		return !listFrame.contains(point)
 	}
 
 	func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
-		other is UIPanGestureRecognizer && other.view is UIScrollView
+		// Only wait for a list that can actually scroll;
+		// a fitted list must not swallow the card drag.
+		guard other is UIPanGestureRecognizer,
+		      let scroll = other.view as? UIScrollView else { return false }
+		return scroll.contentSize.height > scroll.bounds.height + 1
+	}
+
+	/// Centre clamped so the whole card stays on screen,
+	/// inside the safe area with a small margin — the
+	/// close button can never be dragged out of reach.
+	private func _clampedCenter(_ center: CGPoint, size: CGSize) -> CGPoint {
+		guard let container = containerView else { return center }
+		let margin: CGFloat = 8
+		let insets = container.safeAreaInsets
+		func clamp(_ value: CGFloat, _ low: CGFloat, _ high: CGFloat) -> CGFloat {
+			low <= high ? min(max(value, low), high) : (low + high) / 2
+		}
+		return CGPoint(
+			x: clamp(center.x,
+			         insets.left + margin + size.width / 2,
+			         container.bounds.width - insets.right - margin - size.width / 2),
+			y: clamp(center.y,
+			         insets.top + margin + size.height / 2,
+			         container.bounds.height - insets.bottom - margin - size.height / 2))
 	}
 
 	@objc private func _panned(_ pan: UIPanGestureRecognizer) {
 		guard let card = presentedView else { return }
-		let height = card.bounds.height
-		let distance = pan.translation(in: containerView).y
 
 		switch pan.state {
+		case .began:
+			_dragStartCenter = card.center
 		case .changed:
-			card.transform = CGAffineTransform(translationX: 0, y: distance > 0 ? distance : max(distance * 0.15, -24))
-			_dim.alpha = 1 - max(distance, 0) / height
-		case .ended, .cancelled:
-			let velocity = pan.velocity(in: containerView).y
-			if distance + velocity * 0.15 > height * 0.45 {
-				_close()
-			} else {
-				_spring(velocity: abs(velocity / max(abs(distance), 1))) {
-					card.transform = .identity
-					self._dim.alpha = 1
-				}
-			}
+			guard let start = _dragStartCenter else { return }
+			let translation = pan.translation(in: containerView)
+			let wanted = CGPoint(x: start.x + translation.x, y: start.y + translation.y)
+			let clamped = _clampedCenter(wanted, size: card.bounds.size)
+			// Follow the finger 1:1 on screen, rubber-band
+			// a little past the edges so the limit is felt.
+			card.center = CGPoint(
+				x: clamped.x + (wanted.x - clamped.x) * 0.18,
+				y: clamped.y + (wanted.y - clamped.y) * 0.18)
+		case .ended, .cancelled, .failed:
+			_dragStartCenter = nil
+			// Stay where dropped, springing only the
+			// rubber-band overshoot back inside.
+			let target = frameOfPresentedViewInContainerView
+			let settled = _clampedCenter(card.center, size: card.bounds.size)
+			_dragOffset = CGSize(width: settled.x - target.midX,
+			                     height: settled.y - target.midY)
+			_spring { card.center = settled }
 		default: break
 		}
 	}
