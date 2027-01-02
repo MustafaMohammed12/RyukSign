@@ -43,9 +43,9 @@ public class NBFetchService {
 	/// with validators, a second copy only wastes disk.
 	private static let session: URLSession = {
 		let config = URLSessionConfiguration.default
-		config.httpMaximumConnectionsPerHost = 12
-		config.timeoutIntervalForRequest = 30
-		config.timeoutIntervalForResource = 90
+		config.httpMaximumConnectionsPerHost = 16
+		config.timeoutIntervalForRequest = 15
+		config.timeoutIntervalForResource = 60
 		config.waitsForConnectivity = false
 		config.requestCachePolicy = .reloadIgnoringLocalCacheData
 		config.urlCache = nil
@@ -91,7 +91,7 @@ extension NBFetchService {
 			request.setValue("gzip, deflate, br", forHTTPHeaderField: "Accept-Encoding")
 			request.setValue("application/json", forHTTPHeaderField: "Accept")
 			request.cachePolicy = .reloadIgnoringLocalCacheData
-			request.timeoutInterval = 30
+			request.timeoutInterval = 15
 
 			// Apply custom headers
 			for (key, value) in headers {
