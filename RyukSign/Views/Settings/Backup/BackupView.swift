@@ -5,7 +5,7 @@
 //  Backups, Watusi-style: Sign In with Google, Storage breakdown,
 //  What to Back Up, Google Drive Back Up All / Restore All, and
 //  Files Export / Import. The backup itself covers everything in
-//  WasmSign; Drive is just where the file lives.
+//  Wasmio; Drive is just where the file lives.
 //
 
 import SwiftUI
@@ -74,7 +74,7 @@ final class BackupJobCenter: ObservableObject {
 		// Grace period if he leaves the app mid-backup;
 		// iOS still decides how long that lasts.
 		_backgroundTask = UIApplication.shared.beginBackgroundTask(
-			withName: "WasmSign backup"
+			withName: "Wasmio backup"
 		) { [weak self] in
 			Task { @MainActor in self?._endBackgroundTask() }
 		}
@@ -543,7 +543,7 @@ struct BackupView: View {
 				available: archive.contents,
 				counts: _archiveCounts(archive),
 				detail: .localized(
-					"Created %@ · WasmSign %@",
+					"Created %@ · Wasmio %@",
 					arguments: archive.manifest.createdAt.formatted(date: .abbreviated, time: .shortened),
 					archive.manifest.appVersion
 				),
@@ -808,7 +808,7 @@ struct BackupView: View {
 				Label(String.localized("Cellular Data"), systemImage: "antenna.radiowaves.left.and.right")
 			}
 		} footer: {
-			Text(verbatim: .localized("Backups go to the WasmSign Backups folder in your Drive. WasmSign can only see files it created there, never the rest of your Drive."))
+			Text(verbatim: .localized("Backups go to the Wasmio Backups folder in your Drive. Wasmio can only see files it created there, never the rest of your Drive."))
 		}
 	}
 
@@ -882,7 +882,7 @@ struct BackupView: View {
 		NBNavigationView(String.localized("Sign In with Google"), displayMode: .inline) {
 			Form {
 				Section {
-					Text(verbatim: .localized("Google needs your own OAuth client ID for WasmSign — it takes two minutes, once, and the backup then goes to your Drive only."))
+					Text(verbatim: .localized("Google needs your own OAuth client ID for Wasmio — it takes two minutes, once, and the backup then goes to your Drive only."))
 						.font(.wasm(.subheadline))
 						.fixedSize(horizontal: false, vertical: true)
 					Button {
@@ -902,7 +902,7 @@ struct BackupView: View {
 						.textInputAutocapitalization(.never)
 						.keyboardType(.asciiCapable)
 				} footer: {
-					Text(verbatim: .localized("The client ID is not a secret. Your password goes to Google's own page, never to WasmSign, and the sign-in token stays in the Keychain."))
+					Text(verbatim: .localized("The client ID is not a secret. Your password goes to Google's own page, never to Wasmio, and the sign-in token stays in the Keychain."))
 				}
 			}
 			.dismissableKeyboard()
@@ -1249,7 +1249,7 @@ struct BackupView: View {
 
 		let needsRestart = !summary.restored.intersection([.settings, .certificates, .library, .files, .accounts]).isEmpty
 		let message = needsRestart
-			? summary.lines.joined(separator: "\n") + "\n\n" + .localized("WasmSign will restart to apply the backup.")
+			? summary.lines.joined(separator: "\n") + "\n\n" + .localized("Wasmio will restart to apply the backup.")
 			: summary.lines.joined(separator: "\n")
 
 		UIAlertController.showAlert(
