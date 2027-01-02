@@ -1126,7 +1126,7 @@ private final class _DriveDownloadDelegate: NSObject, URLSessionDownloadDelegate
 		// without it, Cancel on the capsule was ignored
 		// until the whole multi-gigabyte download landed.
 		try await withTaskCancellationHandler {
-			try await withCheckedThrowingContinuation { continuation in
+			try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
 				guard !Task.isCancelled else {
 					continuation.resume(throwing: CancellationError())
 					return
