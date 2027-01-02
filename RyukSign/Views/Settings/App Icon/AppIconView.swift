@@ -206,13 +206,13 @@ struct AppIconView: View {
 			AltIcon(displayName: "WasmSign Violet Light", author: "Mustafa", key: "WasmVioletLight"),
 			AltIcon(displayName: "WasmSign Mint Light", author: "Mustafa", key: "WasmMintLight")
 		]),
-		("RyukSign", [
-			AltIcon(displayName: "RyukSign", author: "Ryuk", key: "RyukSign"),
-			AltIcon(displayName: "RyukSign White", author: "Ryuk", key: "RyukSignWhite"),
-			AltIcon(displayName: "RyukSign Black", author: "Ryuk", key: "RyukSignBlack"),
-			AltIcon(displayName: "RyukSign V2", author: "Ryuk", key: "RyukSignV2"),
-			AltIcon(displayName: "RyukSign Classic", author: "Ryuk", key: "RyukSignClassic"),
-			AltIcon(displayName: "RyukSign OG", author: "Ryuk", key: "RyukSignOG")
+		("WasmSign Classics", [
+			AltIcon(displayName: "WasmSign Classic", author: "Ryuk", key: "RyukSign"),
+			AltIcon(displayName: "WasmSign White", author: "Ryuk", key: "RyukSignWhite"),
+			AltIcon(displayName: "WasmSign Black", author: "Ryuk", key: "RyukSignBlack"),
+			AltIcon(displayName: "WasmSign V2", author: "Ryuk", key: "RyukSignV2"),
+			AltIcon(displayName: "WasmSign Classic", author: "Ryuk", key: "RyukSignClassic"),
+			AltIcon(displayName: "WasmSign OG", author: "Ryuk", key: "RyukSignOG")
 		]),
 		("Feather", [
 			AltIcon(displayName: "Feather", author: "claration", key: "Feather"),
