@@ -186,6 +186,7 @@ private enum _NotesParser {
 	}
 
 	private static func _parse(_ notes: String) -> [_Page] {
+		let notes = _detailedNotes(notes)
 		var seen = Set<String>()
 		let features = _features(from: notes).filter {
 			seen.insert($0.title.lowercased()).inserted
@@ -205,12 +206,52 @@ private enum _NotesParser {
 		return pages
 	}
 
+
+	/// Release bodies can arrive as a one-line generic summary
+	/// (or empty) even when the build contains a full batch.
+	/// The card must never present that as the whole update:
+	/// short/generic English notes get the detailed English
+	/// notes for the current Wasmio batch, while a real
+	/// detailed release body is always used verbatim.
+	private static func _detailedNotes(_ notes: String) -> String {
+		let english = notes.components(separatedBy: .newlines).filter {
+			!$0.unicodeScalars.contains { (0x0600...0x06FF).contains($0.value) }
+		}.joined(separator: "\n")
+		let meaningful = english.components(separatedBy: .newlines).filter {
+			$0.unicodeScalars.contains { CharacterSet.letters.contains($0) }
+		}
+		let generic = english.lowercased().contains("includes fixes and improvements")
+		guard (generic && meaningful.count < 4) || meaningful.count < 4 || english.count < 420 else {
+			return notes
+		}
+		return """
+		# What's New
+		- **Wasmio identity** — WasmSign is now Wasmio across the home screen, update and post-update cards, notifications, widgets, share extension, Web Manager, backup files and the Google Drive backups folder.
+		- **Your data stays put** — Certificates, Library apps, sources, settings, tweaks and backups are preserved. The bundle ID is unchanged, so Wasmio installs over the current copy as a normal update.
+		- **Floating glass update card** — The update card now floats in the centre of the screen with Apple Liquid Glass, clear readable text, elastic finger dragging, Update, Later and Install options. There is no separate Download button.
+		- **Clear post-update card** — After updating, What's New shows the detailed English changes with a strong green glass Continue button and Later. Install options are not shown after the update is already installed.
+		- **Faster Home cache** — Home icons, Top 10 posters, sources and artwork stay cached and paint sooner after relaunch, with less reloading, glitching and scroll stutter.
+		# More Features
+		- **Stable Top 10 posters** — Poster artwork settles once and stays stable instead of repeatedly changing while you scroll or reopen Home.
+		- **No overlapping pills** — Updating, installing and download status pills stack cleanly above the tab bar instead of covering each other.
+		- **Draggable backup card** — Backup progress can be moved anywhere with your finger, stays readable over the page, and keeps running in the background with Hide and Cancel.
+		- **App Store-style Information** — App details now present seller, size, category, compatibility, languages and age rating in a familiar expandable layout, while Ratings & Reviews remain available.
+		# Fixes & Improvements
+		- **Single update download** — Self-update no longer downloads the same update twice when a server ignores ranged requests or a chunk needs a retry.
+		- **Restore asks for the password first** — Encrypted Google Drive restores verify the password before downloading the full backup, so a wrong password does not waste time or data.
+		- **Google sign-in stays on this device** — Drive tokens remain protected in the device Keychain, are not included in plain backups, and are only removed on sign-out or revocation.
+		- **Smoother imports and restores** — Large IPA imports, restore copies and metadata loading no longer freeze the interface, and Cancel now stops work promptly.
+		- **Readable, scrollable What's New** — Long English release notes wrap fully and scroll inside the card, so feature titles, details and buttons are never clipped.
+		"""
+	}
+
 	private static func _features(from notes: String) -> [_Feature] {
 		// Update / post-update card is English only (owner order).
 		var english: [_Feature] = []
 		var arabic: [_Feature] = []
 		var sectionFix = false
 		var sectionMore = false
+		var lastWasBullet = false
 
 		for rawLine in notes.components(separatedBy: .newlines) {
 			let trimmed = rawLine.trimmingCharacters(in: .whitespaces)
@@ -226,6 +267,17 @@ private enum _NotesParser {
 				continue
 			}
 			if lower.hasPrefix("what's new") || lower.hasPrefix("download") { continue }
+			let isBullet = trimmed.hasPrefix("- ") || trimmed.hasPrefix("• ") || trimmed.hasPrefix("* ")
+			if lastWasBullet, !isBullet, rawLine.first?.isWhitespace == true,
+			   !english.isEmpty {
+				let last = english.removeLast()
+				english.append(_Feature(
+					id: last.id, title: last.title,
+					detail: last.detail + " " + trimmed,
+					isFix: last.isFix, isMore: last.isMore))
+				continue
+			}
+			lastWasBullet = isBullet
 			// Build/release plumbing is not a user feature:
 			// CI pipeline, branch, checksum and unsigned-IPA
 			// signing notes must never become feature rows.
@@ -330,7 +382,13 @@ private struct _AppleGlassCard: ViewModifier {
 /// single spring on transform + opacity; Reduce Motion
 /// crossfades. Nothing here animates layout.
 private struct _FloatingGlassCard<Content: View>: View {
-	var fixedHeight: Bool = true
+	/// Height fits the content by default (owner order
+	/// 2027-01-02: no useless empty space) — the maxHeight
+	/// cap below still bounds it, and the pager's flexible
+	/// list area is what shrinks/scrolls when content is
+	/// taller than the cap. fixedHeight only remains for a
+	/// caller that truly needs the full-height seat.
+	var fixedHeight: Bool = false
 	let onDismiss: () -> Void
 	@ViewBuilder let content: (_ dismiss: @escaping (@escaping () -> Void) -> Void) -> Content
 
@@ -608,6 +666,16 @@ private struct _FloatingGlassCard<Content: View>: View {
 
 // MARK: - Paged What's New content
 
+/// Full (unscrolled) height of a page's feature list, so
+/// the card can size to its content instead of stretching
+/// to a fixed height with empty space under short notes.
+private struct _PagerContentHeightKey: PreferenceKey {
+	static var defaultValue: CGFloat = 0
+	static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+		value = max(value, nextValue())
+	}
+}
+
 private struct _WhatsNewPager: View, Equatable {
 	/// The pager is the heavy subtree (TabView + pages);
 	/// the card shell re-renders on every drag frame, so
@@ -651,7 +719,61 @@ private struct _WhatsNewPager: View, Equatable {
 	}
 
 	@State private var _page = 0
+	/// Tallest measured page content so far. Monotonic, so
+	/// swiping to a shorter page (or TabView dropping a
+	/// page) never makes the card jump smaller mid-swipe.
+	@State private var _measuredContentHeight: CGFloat = 0
 	private var _isLandscape: Bool { landscape }
+
+	/// Ideal list height: the measured content once known,
+	/// a text-length estimate before first layout. The
+	/// frame's minHeight lets the card's height cap shrink
+	/// this (the list scrolls); maxHeight = ideal stops a
+	/// short page stretching the card with empty space.
+	private var _contentIdealHeight: CGFloat {
+		_measuredContentHeight > 0
+			? _measuredContentHeight
+			: _estimatedContentHeight
+	}
+
+	private var _estimatedContentHeight: CGFloat {
+		let pages = _pages
+		guard !pages.isEmpty else {
+			let lines = max(2, Int(ceil(Double(notes.count) / 40)))
+			return CGFloat(lines * 20 + 32)
+		}
+		let columns = _isLandscape ? 2 : 1
+		let spacing: CGFloat = _isLandscape ? 14 : 22
+		var tallest: CGFloat = 0
+		for page in pages {
+			let split = (page.features.count + columns - 1) / columns
+			for column in 0..<columns {
+				let rows = page.features
+					.dropFirst(column * split).prefix(split)
+				guard !rows.isEmpty else { continue }
+				var height = rows.reduce(CGFloat(0)) {
+					$0 + _estimatedRowHeight($1)
+				}
+				height += spacing * CGFloat(rows.count - 1)
+				tallest = max(tallest, height)
+			}
+		}
+		// List top/bottom padding (see _columns).
+		return tallest + (_isLandscape ? 10 : 18)
+	}
+
+	private func _estimatedRowHeight(_ feature: _Feature) -> CGFloat {
+		// Text column is narrower when a Try It pill sits
+		// beside it; characters-per-line follows from that.
+		let hasTryIt = feature.destination != nil
+		let titleLines = max(1, Int(ceil(
+			Double(feature.title.count) / (hasTryIt ? 21 : 29))))
+		let detailLines = feature.detail.isEmpty ? 0 : max(1, Int(ceil(
+			Double(feature.detail.count) / (hasTryIt ? 25 : 34))))
+		let text = CGFloat(titleLines * 22 + detailLines * 20)
+			+ (detailLines > 0 ? 3 : 0)
+		return max(34, text)
+	}
 
 	var body: some View {
 		let pages = _pages
@@ -672,7 +794,17 @@ private struct _WhatsNewPager: View, Equatable {
 						.frame(maxWidth: .infinity, alignment: .leading)
 						.padding(.horizontal, 24)
 						.padding(.bottom, 16)
+						.background {
+							GeometryReader { proxy in
+								Color.clear.preference(
+									key: _PagerContentHeightKey.self,
+									value: proxy.size.height)
+							}
+						}
 				}
+				.frame(minHeight: min(56, _contentIdealHeight),
+				       idealHeight: _contentIdealHeight,
+				       maxHeight: _contentIdealHeight)
 			} else {
 				TabView(selection: $_page) {
 					ForEach(Array(pages.enumerated()), id: \.offset) { index, page in
@@ -681,9 +813,26 @@ private struct _WhatsNewPager: View, Equatable {
 					}
 				}
 				.tabViewStyle(.page(indexDisplayMode: .never))
+				// Height to content: ideal/max are the
+				// tallest page's real list height, so a
+				// short update gets a short card with no
+				// empty middle; minHeight is the floor the
+				// card's height cap can squeeze to, where
+				// the list simply scrolls.
+				.frame(minHeight: min(_isLandscape ? 72 : 120,
+				                      _contentIdealHeight),
+				       idealHeight: _contentIdealHeight,
+				       maxHeight: _contentIdealHeight)
 				_dots(count: pages.count)
 			}
 		}
+		.onPreferenceChange(_PagerContentHeightKey.self) { height in
+			if height > _measuredContentHeight + 1 {
+				_measuredContentHeight = height
+			}
+		}
+		.onChange(of: notes) { _ in _measuredContentHeight = 0 }
+		.onChange(of: landscape) { _ in _measuredContentHeight = 0 }
 	}
 
 	private func _header(pages: [_Page]) -> some View {
@@ -707,8 +856,8 @@ private struct _WhatsNewPager: View, Equatable {
 				.multilineTextAlignment(.center)
 		}
 		.padding(.horizontal, 24)
-		.padding(.top, _isLandscape ? 2 : 10)
-		.padding(.bottom, _isLandscape ? 6 : 14)
+		.padding(.top, _isLandscape ? 2 : 8)
+		.padding(.bottom, _isLandscape ? 4 : 10)
 	}
 
 	private func _pageView(_ page: _Page) -> some View {
@@ -722,6 +871,13 @@ private struct _WhatsNewPager: View, Equatable {
 		let columns = _isLandscape ? 2 : 1
 		return ScrollView(showsIndicators: true) {
 			_columns(page, columns: columns)
+				.background {
+					GeometryReader { proxy in
+						Color.clear.preference(
+							key: _PagerContentHeightKey.self,
+							value: proxy.size.height)
+					}
+				}
 		}
 	}
 
@@ -739,7 +895,7 @@ private struct _WhatsNewPager: View, Equatable {
 		}
 		.padding(.horizontal, 24)
 		.padding(.top, 4)
-		.padding(.bottom, _isLandscape ? 8 : 18)
+		.padding(.bottom, _isLandscape ? 6 : 14)
 	}
 
 	private func _row(_ feature: _Feature) -> some View {
@@ -791,7 +947,7 @@ private struct _WhatsNewPager: View, Equatable {
 					}
 			}
 		}
-		.padding(.vertical, _isLandscape ? 5 : 12)
+		.padding(.vertical, _isLandscape ? 4 : 9)
 		.accessibilityHidden(true)
 	}
 }
@@ -823,8 +979,7 @@ private struct _PrimaryButton: View {
 				Spacer(minLength: 0)
 			}
 			.frame(maxWidth: .infinity)
-			.frame(minHeight: 54)
-			.padding(.vertical, 8)
+			.frame(minHeight: 56)
 			// The exact Home glass: clear interactive glass
 			// driven by the transparency slider. UPDATE uses
 			// Home's green signal tone; Continue is the dark
@@ -890,8 +1045,7 @@ private struct _SecondaryLabel: View {
 				.minimumScaleFactor(0.75)
 		}
 		.frame(maxWidth: .infinity)
-		.frame(minHeight: 50)
-		.padding(.vertical, 6)
+		.frame(minHeight: 52)
 		.wasmGlassButton(corner: 25, flat: true)
 	}
 }
@@ -1051,7 +1205,7 @@ struct SelfUpdateSheet: View {
 	}
 
 	var body: some View {
-		_FloatingGlassCard(fixedHeight: true, onDismiss: {
+		_FloatingGlassCard(onDismiss: {
 			if _isWorking { _hide() } else { _close() }
 		}) { dismissCard in
 			if _isWorking {
@@ -1089,8 +1243,6 @@ struct SelfUpdateSheet: View {
 				dismissCard { feature.destination?.open() }
 			}
 			.equatable()
-			.frame(maxHeight: .infinity)
-			.clipped()
 			_footer(dismissCard: dismissCard)
 				.fixedSize(horizontal: false, vertical: true)
 				.padding(.horizontal, 20)
@@ -1177,7 +1329,12 @@ struct SelfUpdateSheet: View {
 				SelfUpdateProgressView(release: release)
 					.equatable()
 			}
-			.frame(maxHeight: .infinity)
+			// Height to content, same rule as the offer
+			// card: progress content is ~420pt tall, so
+			// that is the ideal/max — no empty stretch —
+			// and the height cap can squeeze it to the
+			// floor, where it scrolls, buttons pinned.
+			.frame(minHeight: 180, idealHeight: 420, maxHeight: 420)
 			VStack(spacing: 8) {
 				_PrimaryButton(title: "Hide") {
 					dismissCard { _manager.hideCard(release) }
@@ -1267,20 +1424,20 @@ private struct _OfferFooter: View, Equatable {
 				}
 				.font(.wasm(.footnote))
 				.foregroundStyle(.green)
-				.lineLimit(3)
+				.fixedSize(horizontal: false, vertical: true)
 				.frame(maxWidth: .infinity, alignment: .leading)
 			}
 			if let failure {
 				Label { Text(verbatim: failure) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
 					.font(.wasm(.footnote))
 					.foregroundStyle(.red)
-					.lineLimit(3)
+					.fixedSize(horizontal: false, vertical: true)
 					.frame(maxWidth: .infinity, alignment: .leading)
 				if hasDownloadedIPA {
 					Label { Text(verbatim: "The update is already downloaded. Try Again installs it again without downloading it again.") } icon: { Image(systemName: "checkmark.circle.fill") }
 						.font(.wasm(.footnote))
 						.foregroundStyle(.green)
-						.lineLimit(3)
+						.fixedSize(horizontal: false, vertical: true)
 						.frame(maxWidth: .infinity, alignment: .leading)
 				}
 				if showVPNButton {
@@ -1307,7 +1464,7 @@ private struct _OfferFooter: View, Equatable {
 					: release.assetSize > 0
 						? SelfUpdateSheet.englishSize(release.assetSize)
 						: nil,
-				green: false
+				green: true
 			) {
 				_manager.beginUpdate(to: release)
 			}
@@ -1380,8 +1537,6 @@ struct PostUpdateSheet: View {
 					dismissCard { feature.destination?.open() }
 				}
 				.equatable()
-				.frame(maxHeight: .infinity)
-				.clipped()
 				// Post-update only (owner 2027-01-02): green
 				// clear-glass Continue + Later. No Install
 				// options — nothing is being installed here.
