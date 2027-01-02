@@ -967,8 +967,8 @@ class AppDelegate: NSObject, UIApplicationDelegate, DownloadManager.ErrorDelegat
 				// URLCache would only duplicate bytes.
 				config.urlCache = nil
 				config.requestCachePolicy = .reloadIgnoringLocalCacheData
-				config.httpMaximumConnectionsPerHost = 10
-				config.timeoutIntervalForRequest = 20
+				config.httpMaximumConnectionsPerHost = 16
+				config.timeoutIntervalForRequest = 12
 				config.waitsForConnectivity = false
 				return DataLoader(configuration: config)
 			}()
@@ -978,9 +978,11 @@ class AppDelegate: NSObject, UIApplicationDelegate, DownloadManager.ErrorDelegat
 			// storage and a 100 MB decoded-image cache invites
 			// the memory-pressure purge that blanks every icon
 			// at once. Smaller, LRU-evicted caches stay warm.
-			dataCache?.sizeLimit = 300 * 1024 * 1024
-			imageCache.costLimit = 64 * 1024 * 1024
-			imageCache.countLimit = 400
+			dataCache?.sizeLimit = 400 * 1024 * 1024
+			// Icons live in their own 32 MB cache; this one
+			// is hero/poster artwork, fewer but larger.
+			imageCache.costLimit = 80 * 1024 * 1024
+			imageCache.countLimit = 600
 			$0.dataCache = dataCache
 			$0.imageCache = imageCache
 			$0.dataLoader = dataLoader
