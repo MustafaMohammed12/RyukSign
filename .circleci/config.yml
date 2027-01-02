@@ -49,8 +49,8 @@ jobs:
           paths:
             - ~/Library/Caches/org.swift.swiftpm
       - store_artifacts:
-          path: packages/WasmSign.ipa
-          destination: WasmSign-unsigned-ipa
+          path: packages/Wasmio.ipa
+          destination: Wasmio-unsigned-ipa
 
 workflows:
   build:
@@ -60,4 +60,4 @@ workflows:
             branches:
               only:
                 - main
-    
+                - staging-v6.38-20270102
