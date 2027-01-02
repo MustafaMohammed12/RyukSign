@@ -29,6 +29,7 @@ struct LibraryView: View {
 
     @State private var _pullRefresh = HomePullRefreshModel()
     @State private var _searchText = ""
+    @FocusState private var _searchFocused: Bool
     @State private var _selectedScope: Scope = .all
     @AppStorage("RyukSign.librarySort") private var _sortRaw = ""
     @State private var _sizes: [String: Int64] = [:]
@@ -211,7 +212,13 @@ struct LibraryView: View {
                 WasmPullMarker(model: _pullRefresh, space: "wasmLibraryScroll")
                 appsListContent
             }
-            .searchable(text: $_searchText, placement: .platform())
+            // Segmented-scope / expiring switches spring the
+            // section swap instead of snapping.
+            .wasmAnimated(_selectedScope)
+            .wasmAnimated(_expiringOnly)
+            // Compact custom search field: the system
+            // .searchable pill rendered oversized here.
+            .safeAreaInset(edge: .top, spacing: 0) { _searchBar }
             .scrollDismissesKeyboard(.interactively)
             .wasmPullRefresh(model: _pullRefresh, space: "wasmLibraryScroll") { await _refresh() }
             .onAppear {
@@ -227,6 +234,39 @@ struct LibraryView: View {
         }
     }
     
+    /// Compact glass search field (40pt), pinned above the
+    /// list — a little smaller than the system search pill.
+    private var _searchBar: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.wasm(size: 15, weight: .semibold))
+                .foregroundStyle(.secondary)
+            TextField(String.localized("Search"), text: $_searchText)
+                .font(.wasm(size: 16))
+                .focused($_searchFocused)
+                .submitLabel(.search)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+            if !_searchText.isEmpty {
+                Button {
+                    _searchText = ""
+                    _searchFocused = true
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(String.localized("Clear"))
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 40)
+        .wasmGlassButton(corner: 20)
+        .padding(.horizontal, 16)
+        .padding(.top, 2)
+        .padding(.bottom, 6)
+    }
+
     // MARK: Apps List Content
     @ViewBuilder
     private var appsListContent: some View {
@@ -338,9 +378,10 @@ struct LibraryView: View {
             secondary: sectionTitle,
             systemName: "signature"
         ) {
-            ForEach(apps, id: \.uuid) { app in
+            ForEach(Array(apps.enumerated()), id: \.element.uuid) { index, app in
                 _cell(for: app)
                     .compatMatchedTransitionSource(id: app.uuid ?? "", ns: _namespace)
+                    .wasmRowAppear(index: index)
                     .id(app.uuid)
             }
             .onMove(perform: _canReorder ? _moveSignedApps : nil)
@@ -356,9 +397,10 @@ struct LibraryView: View {
     private func _appsSection(title: String, secondary: String, systemName: String,
                               apps: [AppInfoPresentable]) -> some View {
         NBSection(title, secondary: secondary, systemName: systemName) {
-            ForEach(apps, id: \.uuid) { app in
+            ForEach(Array(apps.enumerated()), id: \.element.uuid) { index, app in
                 _cell(for: app)
                     .compatMatchedTransitionSource(id: app.uuid ?? "", ns: _namespace)
+                    .wasmRowAppear(index: index)
                     .id(app.uuid)
             }
         }
@@ -382,9 +424,10 @@ struct LibraryView: View {
             secondary: sectionTitle,
             systemName: "square.and.arrow.down"
         ) {
-            ForEach(apps, id: \.uuid) { app in
+            ForEach(Array(apps.enumerated()), id: \.element.uuid) { index, app in
                 _cell(for: app)
                     .compatMatchedTransitionSource(id: app.uuid ?? "", ns: _namespace)
+                    .wasmRowAppear(index: index)
                     .id(app.uuid)
             }
             .onMove(perform: _canReorder ? _moveImportedApps : nil)
@@ -501,7 +544,7 @@ struct LibraryView: View {
                     .allowsHitTesting(false)
             }
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(.wasmPress(scale: 0.98))
         .accessibilityLabel(Text(verbatim: .localized("Certificate") + ", " + title + ", " + subtitle
             + ((cert != nil && cert?.revoked == false && (days ?? -1) >= 0)
                ? ", " + String(format: .localized("Expires in %d days"), days ?? 0) : "")))
@@ -515,7 +558,7 @@ struct LibraryView: View {
     /// page-matching certificate card above it.
     private var _updatesCapsule: some View {
         Button {
-            withAnimation { _expiringOnly = false; _selectedScope = .updates }
+            withAnimation(WasmMotion.state) { _expiringOnly = false; _selectedScope = .updates }
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: "arrow.down.circle.fill")
@@ -543,7 +586,7 @@ struct LibraryView: View {
             // the one strong signal colour in the header.
             .wasmGlassButton(corner: 16, tone: .updateYellow)
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(.wasmPress(scale: 0.98))
     }
 
     /// Native segmented scope picker instead of the big glass
@@ -552,7 +595,7 @@ struct LibraryView: View {
         Picker(String.localized("Library"), selection: Binding(
             get: { _selectedScope },
             set: { scope in
-                withAnimation { _expiringOnly = false; _selectedScope = scope }
+                withAnimation(WasmMotion.state) { _expiringOnly = false; _selectedScope = scope }
             }
         )) {
             ForEach(Scope.allCases, id: \.self) { scope in
@@ -613,7 +656,7 @@ struct LibraryView: View {
 
     private var _showAllButton: some View {
         Button {
-            withAnimation {
+            withAnimation(WasmMotion.state) {
                 _searchText = ""
                 _expiringOnly = false
                 _selectedScope = .all
@@ -626,7 +669,7 @@ struct LibraryView: View {
                 .padding(.vertical, 12)
                 .wasmGlassButton(corner: 16)
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(.wasmPress(scale: 0.98))
     }
 
     private var _noAppsView: some View {
@@ -684,7 +727,7 @@ struct LibraryView: View {
                     .wasmGlassButton(corner: 14)
                     .opacity(_selectedAppUUIDs.isEmpty ? 0.35 : 1)
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.wasmPress(scale: 0.98))
             .disabled(_selectedAppUUIDs.isEmpty)
         }
         .padding(12)
@@ -717,7 +760,7 @@ struct LibraryView: View {
                 // old borderedProminent style dimmed automatically.
                 .opacity(disabled ? 0.35 : 1)
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(.wasmPress(scale: 0.98))
         .disabled(disabled)
     }
 
