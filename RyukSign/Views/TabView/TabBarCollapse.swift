@@ -46,7 +46,14 @@ final class TabBarCollapse: ObservableObject {
 
 struct TabBarFinder: UIViewRepresentable {
 	func makeUIView(context: Context) -> FinderView { FinderView { TabBarCollapse.shared.watch($0.tabBar) } }
-	func updateUIView(_ view: FinderView, context: Context) {}
+	// Re-find on every SwiftUI update: the tab controller can
+	// be rebuilt under the same window (tab set / separate
+	// role changes), and a finder that only ran on
+	// didMoveToWindow kept pointing at the dead controller —
+	// the long-press and retap gestures then silently died
+	// until relaunch. Install/watch are identity-guarded, so
+	// re-finding the same controller costs a responder walk.
+	func updateUIView(_ view: FinderView, context: Context) { view.refresh() }
 
 	final class FinderView: UIView {
 		private let _found: (UITabBarController) -> Void
@@ -61,7 +68,26 @@ struct TabBarFinder: UIViewRepresentable {
 		override func didMoveToWindow() {
 			super.didMoveToWindow()
 			isUserInteractionEnabled = false
-			DispatchQueue.main.async { [weak self] in self?._find() }
+			refresh()
+		}
+
+		override func didMoveToSuperview() {
+			super.didMoveToSuperview()
+			// Reparented into a rebuilt tab hierarchy without
+			// leaving the window: didMoveToWindow never fires.
+			if window != nil { refresh() }
+		}
+
+		private var _refreshQueued = false
+
+		func refresh() {
+			// Coalesce: updateUIView can fire per scroll frame.
+			guard !_refreshQueued else { return }
+			_refreshQueued = true
+			DispatchQueue.main.async { [weak self] in
+				self?._refreshQueued = false
+				self?._find()
+			}
 		}
 
 		private func _find() {

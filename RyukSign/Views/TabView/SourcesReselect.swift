@@ -83,7 +83,7 @@ struct SourcesReselectSetup: UIViewRepresentable {
 		TabBarFinder.FinderView { SourcesReselect.shared.install(on: $0) }
 	}
 
-	func updateUIView(_ view: TabBarFinder.FinderView, context: Context) {}
+	func updateUIView(_ view: TabBarFinder.FinderView, context: Context) { view.refresh() }
 }
 
 // MARK: - Long-press tabs open their settings
@@ -108,6 +108,10 @@ private final class HomeTabLongPress: NSObject, UIGestureRecognizerDelegate {
 	private lazy var _press: UILongPressGestureRecognizer = {
 		let press = UILongPressGestureRecognizer(target: self, action: #selector(_openSettings(_:)))
 		press.minimumPressDuration = 0.45
+		// A finger resting on glass drifts more than the
+		// 10pt default; that drift was failing presses that
+		// never left the tab.
+		press.allowableMovement = 24
 		// Swallow the touch so releasing doesn't also select Home
 		// over the Settings page we just opened.
 		press.cancelsTouchesInView = true
@@ -123,6 +127,9 @@ private final class HomeTabLongPress: NSObject, UIGestureRecognizerDelegate {
 	}
 
 	func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+		// A second finger landing mid-press must not
+		// overwrite the tab the first finger is holding.
+		guard gestureRecognizer.state == .possible else { return false }
 		// Identify the pressed tab once, then claim only
 		// Home (when enabled), Library and Sources. Every
 		// other tab — Tweaks included — keeps its normal
@@ -139,6 +146,22 @@ private final class HomeTabLongPress: NSObject, UIGestureRecognizerDelegate {
 
 	@objc private func _openSettings(_ gesture: UILongPressGestureRecognizer) {
 		guard gesture.state == .began else { return }
+		// Re-identify where the finger actually is now: if
+		// it slid onto another tab, that tab decides — and
+		// sliding onto Tweaks/Search cancels the shortcut
+		// instead of opening the first tab's sheet.
+		if let bar = _controller?.tabBar,
+		   let now = _tab(atPoint: gesture.location(in: bar), in: bar) {
+			_pressedTab = now
+		}
+		switch _pressedTab {
+		case .home where !Self.isEnabled:
+			return
+		case .home, .library, .sources:
+			break
+		default:
+			return
+		}
 		UIImpactFeedbackGenerator(style: .medium).impactOccurred()
 		switch _pressedTab {
 		case .library:
@@ -181,17 +204,31 @@ private final class HomeTabLongPress: NSObject, UIGestureRecognizerDelegate {
 			let bar = _controller?.tabBar, !bar.isHidden,
 			let view = touch.view, view.isDescendant(of: bar)
 		else { return nil }
+		return _tab(from: view, at: touch.location(in: bar), in: bar)
+	}
+
+	private func _tab(atPoint point: CGPoint, in bar: UITabBar) -> TabEnum? {
+		guard !bar.isHidden, let view = bar.hitTest(point, with: nil) else { return nil }
+		return _tab(from: view, at: point, in: bar)
+	}
+
+	private func _tab(from view: UIView, at point: CGPoint, in bar: UITabBar) -> TabEnum? {
 		let prefs = TabBarPreferences.shared
 		if let tab = _tabByTitle(from: view, in: bar, tabs: prefs.barTabs) {
 			return tab
 		}
+		// Only a tab-sized control may speak for the
+		// selection: a pill-wide container marked selected
+		// would otherwise turn a Tweaks press into the
+		// selected tab's sheet.
 		if let control = sequence(first: view, next: \.superview)
 			.first(where: { $0 is UIControl }) as? UIControl,
 		   control.isSelected,
+		   control.bounds.width <= bar.bounds.width * 0.6,
 		   prefs.barTabs.contains(TabSelectionObserver.shared.selectedTab) {
 			return TabSelectionObserver.shared.selectedTab
 		}
-		return _tabByGeometry(at: touch, in: bar, prefs: prefs)
+		return _tabByGeometry(at: point, in: bar, prefs: prefs)
 	}
 
 	/// Match a rendered tab by the pressed button's own
@@ -248,11 +285,15 @@ private final class HomeTabLongPress: NSObject, UIGestureRecognizerDelegate {
 	/// title is a prefix of another's.
 	private func _tab(named name: String?, in tabs: [TabEnum]) -> TabEnum? {
 		guard let name, !name.isEmpty else { return nil }
-		return tabs.first {
-			name == $0.title
-				|| name.hasPrefix($0.title + ",")
-				|| name.hasPrefix($0.title + " ")
+		// iOS phrases the button variously: the title alone,
+		// "Home, 18 notifications", "Selected, Home". The
+		// title must be a whole comma component, so a
+		// longer word merely starting with a title (or a
+		// container naming several tabs) matches nothing.
+		let components = name.split(separator: ",").map {
+			$0.trimmingCharacters(in: .whitespaces)
 		}
+		return tabs.first { components.contains($0.title) }
 	}
 
 	/// Geometry fallback: visible controls clustered by
@@ -262,7 +303,7 @@ private final class HomeTabLongPress: NSObject, UIGestureRecognizerDelegate {
 	/// detached round button across its gap). Trusted
 	/// only on an exact cluster-count match, and only
 	/// when the touch lands inside a cluster.
-	private func _tabByGeometry(at touch: UITouch, in bar: UITabBar, prefs: TabBarPreferences) -> TabEnum? {
+	private func _tabByGeometry(at point: CGPoint, in bar: UITabBar, prefs: TabBarPreferences) -> TabEnum? {
 		let clusters = _controlClusters(in: bar)
 		let tabs: [TabEnum]
 		if clusters.count == prefs.barTabs.count {
@@ -277,7 +318,6 @@ private final class HomeTabLongPress: NSObject, UIGestureRecognizerDelegate {
 		// RTL the first tab sits rightmost.
 		let ordered = bar.effectiveUserInterfaceLayoutDirection == .rightToLeft
 			? Array(tabs.reversed()) : tabs
-		let point = touch.location(in: bar)
 		guard let index = clusters.firstIndex(where: {
 			point.x >= $0.minX - 4 && point.x <= $0.maxX + 4
 		}) else { return nil }
@@ -304,25 +344,30 @@ private final class HomeTabLongPress: NSObject, UIGestureRecognizerDelegate {
 			}
 			clusters.append(rect)
 		}
-		return clusters
+		// Badge-sized leftovers that didn't merge into their
+		// button are not tabs; dropping them keeps the exact
+		// count check below honest instead of failing it.
+		return clusters.filter { $0.width >= 34 && $0.height >= 28 }
 	}
 
-	/// Outermost controls in the bar that are actually on
+	/// Every control in the bar that is actually on
 	/// screen: the control and every ancestor up to the
 	/// bar shown (a minimized bar hides the unselected
-	/// items, possibly via their container).
+	/// items, possibly via their container). Recurses into
+	/// controls too — the glass pill itself can be a
+	/// container control, and stopping at it hid every
+	/// real tab button inside from the geometry fallback.
+	/// Nested pieces merge back into one cluster by overlap.
 	private func _visibleControls(in bar: UITabBar) -> [UIControl] {
 		var found: [UIControl] = []
 		func walk(_ current: UIView) {
 			for subview in current.subviews {
-				if let control = subview as? UIControl {
-					if control.bounds.width > 10, control.bounds.height > 10,
-					   _isVisible(control, in: bar) {
-						found.append(control)
-					}
-				} else {
-					walk(subview)
+				if let control = subview as? UIControl,
+				   control.bounds.width > 10, control.bounds.height > 10,
+				   _isVisible(control, in: bar) {
+					found.append(control)
 				}
+				walk(subview)
 			}
 		}
 		walk(bar)
@@ -343,5 +388,5 @@ struct HomeTabLongPressSetup: UIViewRepresentable {
 	func makeUIView(context: Context) -> TabBarFinder.FinderView {
 		TabBarFinder.FinderView { HomeTabLongPress.shared.install(on: $0) }
 	}
-	func updateUIView(_ view: TabBarFinder.FinderView, context: Context) {}
+	func updateUIView(_ view: TabBarFinder.FinderView, context: Context) { view.refresh() }
 }
