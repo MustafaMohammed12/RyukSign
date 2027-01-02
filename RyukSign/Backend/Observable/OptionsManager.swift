@@ -263,7 +263,7 @@ struct Options: Codable, Equatable {
 			switch self {
 			case .disabled: .localized("Disabled")
 			case .default: "Feather"
-			case .ryuk: "Ryuk"
+			case .ryuk: "WasmSign"
 			}
 		}
 	}

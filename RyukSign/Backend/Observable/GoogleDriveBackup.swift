@@ -59,6 +59,12 @@ final class GoogleDriveBackup: ObservableObject {
 	private var _accessTokenExpiry = Date.distantPast
 	private var _authSession: ASWebAuthenticationSession?
 	private var _folderID: String?
+	/// Bumped whenever the signed-in account changes, so
+	/// a token refresh, folder lookup or account fetch
+	/// that started under the old account cannot land
+	/// afterwards and resurrect its tokens, folder or
+	/// identity over the new sign-in (or over sign-out).
+	private var _accountGeneration = 0
 
 	private init() {
 		allowsCellular = UserDefaults.standard.object(forKey: Self._cellularKey) as? Bool ?? true
@@ -82,9 +88,22 @@ final class GoogleDriveBackup: ObservableObject {
 			return Self._clientIDsByBundle[Bundle.main.bundleIdentifier ?? ""] ?? ""
 		}
 		set {
+			let previous = clientID
 			let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
 			UserDefaults.standard.set(trimmed.isEmpty ? nil : trimmed, forKey: Self._clientIDKey)
 			objectWillChange.send()
+			// A refresh token is bound to the client that
+			// issued it. Keeping the old sign-in under a
+			// new client ID only fails later as
+			// invalid_grant (which then clears it anyway),
+			// with the previous account's access token and
+			// folder used in between. Drop it now; the
+			// setup flow signs in fresh right after, and
+			// restoreAccount writes its token after this.
+			if clientID != previous, isSignedIn {
+				Self._keychainSet("refreshToken", nil)
+				_clearAccountState()
+			}
 		}
 	}
 
@@ -121,6 +140,14 @@ final class GoogleDriveBackup: ObservableObject {
 		case cellularBlocked
 		case google(String)
 		case badResponse
+		/// Google rejected the refresh token itself
+		/// (invalid_grant): revoked, expired, or the account
+		/// was removed. The only failure besides explicit
+		/// sign-out that clears the saved sign-in.
+		case revoked
+		/// Internal: a Drive call answered 401, so the caller
+		/// retries once with a forced token refresh.
+		case unauthorized
 
 		var errorDescription: String? {
 			switch self {
@@ -128,6 +155,10 @@ final class GoogleDriveBackup: ObservableObject {
 				String.localized("Add your Google OAuth client ID first, then sign in.")
 			case .notSignedIn:
 				String.localized("Sign in with Google first.")
+			case .revoked:
+				String.localized("Google sign-in expired or was revoked. Sign in again.")
+			case .unauthorized:
+				String.localized("Google Drive returned an unexpected response. Try again.")
 			case .cancelled:
 				String.localized("Google sign-in was cancelled.")
 			case .cellularBlocked:
@@ -184,16 +215,43 @@ final class GoogleDriveBackup: ObservableObject {
 		guard let refresh = tokens.refreshToken, !refresh.isEmpty else {
 			throw Failure.google(String.localized("Google did not return a refresh token. Sign in again and approve access."))
 		}
-		Self._keychainSet("refreshToken", refresh)
+		// Never claim a persistent sign-in the Keychain did
+		// not actually store: a failed save used to leave
+		// isSignedIn true until the next launch quietly
+		// signed him out.
+		guard Self._keychainSet("refreshToken", refresh) else {
+			throw Failure.google(String.localized("Could not save the Google sign-in on this device. Try again."))
+		}
+		_accountGeneration += 1
 		_accessToken = tokens.accessToken
 		_accessTokenExpiry = Date().addingTimeInterval(TimeInterval(tokens.expiresIn ?? 3600))
+		_folderID = nil
+		// The account may have changed: never keep showing
+		// the previous account's name/email if the lookup
+		// below fails.
+		accountEmail = nil
+		accountName = nil
+		UserDefaults.standard.removeObject(forKey: Self._emailKey)
+		UserDefaults.standard.removeObject(forKey: Self._nameKey)
+		backups = []
 		isSignedIn = true
-		try await _fetchAccount()
-		try await refreshBackups()
+		// The sign-in is saved; a failed account lookup or
+		// backup listing must not report it as failed.
+		try? await _fetchAccount()
+		try? await refreshBackups()
 	}
 
 	func signOut() {
 		Self._keychainSet("refreshToken", nil)
+		_clearAccountState()
+	}
+
+	/// Drops every trace of the signed-in account. Used by
+	/// explicit sign-out and by a revoked refresh token —
+	/// never by a transient network or server failure, so a
+	/// flaky connection can never sign him out.
+	private func _clearAccountState() {
+		_accountGeneration += 1
 		_accessToken = nil
 		_accessTokenExpiry = .distantPast
 		_folderID = nil
@@ -211,52 +269,140 @@ final class GoogleDriveBackup: ObservableObject {
 
 	func restoreAccount(clientID: String?, refreshToken: String?, email: String?) {
 		if let clientID, Self.isValidClientID(clientID) { self.clientID = clientID }
-		if let refreshToken, !refreshToken.isEmpty {
-			Self._keychainSet("refreshToken", refreshToken)
-			isSignedIn = true
-		}
-		if let email, !email.isEmpty {
-			accountEmail = email
-			UserDefaults.standard.set(email, forKey: Self._emailKey)
-		}
+		// Only a token paired with a usable client ID can
+		// ever refresh. Restoring one without it left
+		// isSignedIn true with every Drive call failing
+		// notConfigured, and overwrote a working sign-in.
+		guard isConfigured, let refreshToken, !refreshToken.isEmpty,
+		      Self._keychainSet("refreshToken", refreshToken)
+		else { return }
+		// The restored token may belong to a different
+		// account: never keep using the previous
+		// account's access token, Drive folder, or
+		// name/email. The email only travels with a
+		// token that actually stored.
+		_accountGeneration += 1
+		_accessToken = nil
+		_accessTokenExpiry = .distantPast
+		_folderID = nil
+		backups = []
+		accountName = nil
+		UserDefaults.standard.removeObject(forKey: Self._nameKey)
+		accountEmail = email?.isEmpty == false ? email : nil
+		UserDefaults.standard.set(accountEmail, forKey: Self._emailKey)
+		isSignedIn = true
 	}
 
 	private func _authenticate(url: URL) async throws -> URL {
-		try await withCheckedThrowingContinuation { continuation in
-			let session = ASWebAuthenticationSession(
-				url: url,
-				callbackURLScheme: Self.reversedClientID(clientID)
-			) { [weak self] callback, error in
-				Task { @MainActor in self?._authSession = nil }
-				if let error {
-					if (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin {
-						continuation.resume(throwing: Failure.cancelled)
-					} else {
-						continuation.resume(throwing: error)
+		// Resume-once box: the completion, a failed start
+		// and task cancellation can race, and a checked
+		// continuation resumed twice traps. Cancellation
+		// also has to dismiss the sheet — without it,
+		// Cancel on the progress capsule left the job
+		// (and isRunning) hanging until he finished or
+		// dismissed Google's page himself.
+		final class Box: @unchecked Sendable {
+			private let _lock = NSLock()
+			private var _continuation: CheckedContinuation<URL, Error>?
+			private var _session: ASWebAuthenticationSession?
+			private var _finished = false
+
+			var sessionIdentity: ASWebAuthenticationSession? {
+				_lock.lock()
+				defer { _lock.unlock() }
+				return _session
+			}
+
+			func store(_ continuation: CheckedContinuation<URL, Error>,
+					   session: ASWebAuthenticationSession) {
+				_lock.lock()
+				_session = session
+				if _finished {
+					// Cancelled before the session was
+					// even stored: resume here, or the
+					// continuation hangs forever.
+					_lock.unlock()
+					session.cancel()
+					continuation.resume(throwing: CancellationError())
+					return
+				}
+				_continuation = continuation
+				_lock.unlock()
+			}
+
+			func finish(_ result: Result<URL, Error>) {
+				_lock.lock()
+				guard !_finished else { _lock.unlock(); return }
+				_finished = true
+				let continuation = _continuation
+				_continuation = nil
+				_lock.unlock()
+				continuation?.resume(with: result)
+			}
+
+			func cancel() {
+				_lock.lock()
+				let session = _session
+				_lock.unlock()
+				session?.cancel()
+				finish(.failure(CancellationError()))
+			}
+		}
+		let box = Box()
+		return try await withTaskCancellationHandler {
+			try await withCheckedThrowingContinuation { continuation in
+				let session = ASWebAuthenticationSession(
+					url: url,
+					callbackURLScheme: Self.reversedClientID(clientID)
+				) { [weak self] callback, error in
+					Task { @MainActor in
+						// Only clear our own session: a
+						// late completion must not drop a
+						// newer sign-in's session.
+						if self?._authSession === box.sessionIdentity {
+							self?._authSession = nil
+						}
 					}
-				} else if let callback {
-					continuation.resume(returning: callback)
-				} else {
-					continuation.resume(throwing: Failure.badResponse)
+					if let error {
+						if (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin {
+							box.finish(.failure(Failure.cancelled))
+						} else {
+							box.finish(.failure(error))
+						}
+					} else if let callback {
+						box.finish(.success(callback))
+					} else {
+						box.finish(.failure(Failure.badResponse))
+					}
+				}
+				session.presentationContextProvider = _GoogleAuthContext.shared
+				session.prefersEphemeralWebBrowserSession = false
+				box.store(continuation, session: session)
+				_authSession = session
+				if !session.start() {
+					if _authSession === session { _authSession = nil }
+					box.finish(.failure(Failure.google(
+						String.localized("Could not open the Google sign-in page."))))
 				}
 			}
-			session.presentationContextProvider = _GoogleAuthContext.shared
-			session.prefersEphemeralWebBrowserSession = false
-			_authSession = session
-			if !session.start() {
-				_authSession = nil
-				continuation.resume(throwing: Failure.google(
-					String.localized("Could not open the Google sign-in page.")))
+		} onCancel: {
+			box.cancel()
+			Task { @MainActor [weak self] in
+				if self?._authSession === box.sessionIdentity {
+					self?._authSession = nil
+				}
 			}
 		}
 	}
 
 	private func _fetchAccount() async throws {
+		let generation = _accountGeneration
 		let token = try await _validAccessToken()
 		var request = URLRequest(url: URL(string: "https://openidconnect.googleapis.com/v1/userinfo")!)
 		request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
 		let (data, response) = try await _session().data(for: request)
-		guard (response as? HTTPURLResponse)?.statusCode == 200,
+		guard generation == _accountGeneration,
+			  (response as? HTTPURLResponse)?.statusCode == 200,
 			  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
 		else { return }
 		accountEmail = json["email"] as? String
@@ -286,7 +432,15 @@ final class GoogleDriveBackup: ObservableObject {
 		request.httpBody = Data(Self._formEncode(fields).utf8)
 		let (data, response) = try await _session().data(for: request)
 		guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-			throw Failure.google(Self._googleError(data) ?? String.localized("Google sign-in failed. Check the client ID and try again."))
+			// Only the error code is read, never echoed:
+			// invalid_grant means the grant itself is dead
+			// (revoked/expired); anything else — wrong
+			// client ID, server hiccup — must keep the
+			// saved sign-in untouched.
+			if Self._tokenErrorCode(data) == "invalid_grant" {
+				throw Failure.revoked
+			}
+			throw Failure.google(String.localized("Google sign-in failed. Check the client ID and try again."))
 		}
 		guard let tokens = try? JSONDecoder().decode(_Tokens.self, from: data) else {
 			throw Failure.badResponse
@@ -294,23 +448,82 @@ final class GoogleDriveBackup: ObservableObject {
 		return tokens
 	}
 
+	static func _tokenErrorCode(_ data: Data) -> String? {
+		guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+		else { return nil }
+		return json["error"] as? String
+	}
+
+	/// One refresh at a time: parallel Drive calls hitting an
+	/// expired access token used to each fire their own
+	/// refresh, and a rotated refresh token from one could
+	/// be overwritten by a stale answer from another.
+	private var _refreshTask: Task<String, Error>?
+
 	private func _validAccessToken(forceRefresh: Bool = false) async throws -> String {
 		if !forceRefresh, let _accessToken, Date() < _accessTokenExpiry.addingTimeInterval(-60) {
 			return _accessToken
 		}
-		guard isConfigured else { throw Failure.notConfigured }
-		guard let refresh = Self._keychainGet("refreshToken") else { throw Failure.notSignedIn }
-		let tokens = try await _tokenRequest([
-			"client_id": clientID,
-			"grant_type": "refresh_token",
-			"refresh_token": refresh,
-		])
-		_accessToken = tokens.accessToken
-		_accessTokenExpiry = Date().addingTimeInterval(TimeInterval(tokens.expiresIn ?? 3600))
-		if let rotated = tokens.refreshToken, !rotated.isEmpty {
-			Self._keychainSet("refreshToken", rotated)
+		if let _refreshTask { return try await _refreshTask.value }
+		let task = Task<String, Error> { @MainActor in
+			do {
+				let token = try await self._refreshAccessToken()
+				self._refreshTask = nil
+				return token
+			} catch {
+				self._refreshTask = nil
+				throw error
+			}
 		}
-		return tokens.accessToken
+		_refreshTask = task
+		return try await task.value
+	}
+
+	private func _refreshAccessToken() async throws -> String {
+		guard isConfigured else { throw Failure.notConfigured }
+		guard let refresh = Self._keychainGet("refreshToken") else {
+			// The saved sign-in is gone (signed out, or the
+			// Keychain item was removed): stop claiming one.
+			if isSignedIn { _clearAccountState() }
+			throw Failure.notSignedIn
+		}
+		let generation = _accountGeneration
+		do {
+			let tokens = try await _tokenRequest([
+				"client_id": clientID,
+				"grant_type": "refresh_token",
+				"refresh_token": refresh,
+			])
+			// Signed out or switched account mid-refresh:
+			// this token (and any rotation) belongs to the
+			// old account and must not be stored over it.
+			guard generation == _accountGeneration else {
+				throw Failure.notSignedIn
+			}
+			_accessToken = tokens.accessToken
+			_accessTokenExpiry = Date().addingTimeInterval(TimeInterval(tokens.expiresIn ?? 3600))
+			if let rotated = tokens.refreshToken, !rotated.isEmpty, rotated != refresh {
+				// If the rotated token cannot be stored, the
+				// old one stays (update-first Keychain write
+				// never deletes first); the fresh access
+				// token still serves this session.
+				Self._keychainSet("refreshToken", rotated)
+			}
+			return tokens.accessToken
+		} catch Failure.revoked {
+			// Revoked/expired grant: the one failure that
+			// clears the saved sign-in, so the UI offers
+			// Sign In instead of failing forever. Only if
+			// it is still the same account: a late revoked
+			// answer for the old account must not delete
+			// the new account's saved token.
+			guard generation == _accountGeneration else {
+				throw Failure.notSignedIn
+			}
+			Self._keychainSet("refreshToken", nil)
+			_clearAccountState()
+			throw Failure.revoked
+		}
 	}
 
 	// MARK: - Drive requests
@@ -374,8 +587,33 @@ final class GoogleDriveBackup: ObservableObject {
 		throw Failure.badResponse
 	}
 
+	/// Single-flight like the token refresh: the Backups
+	/// page refresh, sign-in and an upload can all ask at
+	/// once, and two uncached lookups both missing the
+	/// folder created two "WasmSign Backups" folders,
+	/// splitting backups between them.
+	private var _folderTask: Task<String, Error>?
+
 	private func _ensureFolder() async throws -> String {
 		if let _folderID { return _folderID }
+		if let _folderTask { return try await _folderTask.value }
+		let task = Task<String, Error> { @MainActor in
+			do {
+				let id = try await self._ensureFolderUncached()
+				self._folderTask = nil
+				return id
+			} catch {
+				self._folderTask = nil
+				throw error
+			}
+		}
+		_folderTask = task
+		return try await task.value
+	}
+
+	private func _ensureFolderUncached() async throws -> String {
+		if let _folderID { return _folderID }
+		let generation = _accountGeneration
 		var components = URLComponents(string: "https://www.googleapis.com/drive/v3/files")!
 		components.queryItems = [
 			URLQueryItem(name: "q", value: "name = '\(Self._folderName)' and mimeType = 'application/vnd.google-apps.folder' and trashed = false"),
@@ -389,6 +627,9 @@ final class GoogleDriveBackup: ObservableObject {
 		if http.statusCode == 200,
 		   let list = try? JSONDecoder().decode(_FileList.self, from: data),
 		   let folder = list.files.first {
+			guard generation == _accountGeneration else {
+				throw Failure.notSignedIn
+			}
 			_folderID = folder.id
 			return folder.id
 		}
@@ -405,6 +646,9 @@ final class GoogleDriveBackup: ObservableObject {
 			  let file = try? JSONDecoder().decode(_DriveFile.self, from: created)
 		else {
 			throw Failure.google(Self._googleError(created) ?? String.localized("Could not create the WasmSign Backups folder in Google Drive."))
+		}
+		guard generation == _accountGeneration else {
+			throw Failure.notSignedIn
 		}
 		_folderID = file.id
 		return file.id
@@ -525,8 +769,23 @@ final class GoogleDriveBackup: ObservableObject {
 					try? await refreshBackups()
 					return result
 				case 308:
-					failures = 0
-					offset = Self._resumeOffset(from: http) ?? (offset + length)
+					let resumed = Self._resumeOffset(from: http) ?? (offset + length)
+					// A 308 that does not advance the
+					// offset used to reset the failure
+					// count and loop forever re-PUTting
+					// the same chunk. Count stalls like
+					// network drops and give up bounded.
+					if resumed > offset {
+						failures = 0
+						offset = min(resumed, size)
+					} else {
+						failures += 1
+						guard failures <= 5 else {
+							throw Failure.google(String.localized("Google Drive upload stalled. Start the backup again."))
+						}
+						try await Task.sleep(nanoseconds: UInt64(failures) * 1_000_000_000)
+						offset = try await _uploadOffset(sessionURL: sessionURL, total: size) ?? offset
+					}
 					progress = Double(offset) / Double(size)
 				case 404:
 					throw Failure.google(String.localized("The Google Drive upload session expired. Start the backup again."))
@@ -569,6 +828,89 @@ final class GoogleDriveBackup: ObservableObject {
 
 	// MARK: - Download / delete
 
+	/// What the first bytes of a Drive backup say, checked
+	/// with a tiny Range request so Restore can ask for the
+	/// password immediately — before the multi-gigabyte
+	/// download, not after it. `prefix` carries the header
+	/// plus the first encrypted frame when it could be
+	/// fetched, letting the password be verified up front;
+	/// nil means "encrypted, but verify after download".
+	enum BackupHeader {
+		case plain
+		case encrypted(prefix: Data?)
+		/// The peek itself failed (network, no Range
+		/// support): ask for a password anyway — empty
+		/// still restores a plain backup — then download.
+		case unknown
+	}
+
+	func backupHeader(_ file: DriveBackupFile) async throws -> BackupHeader {
+		try await _checkCellular()
+		phaseText = String.localized("Checking backup…")
+		defer { phaseText = nil }
+		let head: Data
+		do {
+			head = try await _fetchRange(file, byteCount: 28)
+		} catch is CancellationError {
+			throw CancellationError()
+		} catch Failure.cellularBlocked {
+			throw Failure.cellularBlocked
+		} catch Failure.revoked {
+			throw Failure.revoked
+		} catch {
+			return .unknown
+		}
+		switch BackupCrypto.headerCheck(head) {
+		case .plain:
+			return .plain
+		case .invalid:
+			// Not a WasmSign backup at all: say so now
+			// instead of after downloading gigabytes.
+			throw BackupCrypto.Failure.badFormat
+		case .encrypted:
+			guard let total = BackupCrypto.firstFrameByteCount(head),
+				  total > head.count
+			else { return .encrypted(prefix: nil) }
+			do {
+				let prefix = try await _fetchRange(file, byteCount: total)
+				return .encrypted(prefix: prefix.count == total ? prefix : nil)
+			} catch is CancellationError {
+				throw CancellationError()
+			} catch Failure.revoked {
+				throw Failure.revoked
+			} catch {
+				// Prompt now, verify after download.
+				return .encrypted(prefix: nil)
+			}
+		}
+	}
+
+	/// First `byteCount` bytes of a Drive file. The delegate
+	/// cancels the moment the server answers anything but
+	/// 206, so a Range-ignoring answer can never turn this
+	/// peek into a whole-backup download into memory.
+	private func _fetchRange(_ file: DriveBackupFile, byteCount: Int) async throws -> Data {
+		guard let url = URL(string:
+			"https://www.googleapis.com/drive/v3/files/\(Self._pathEscaped(file.id))?alt=media")
+		else { throw Failure.badResponse }
+		for attempt in 0..<2 {
+			var request = URLRequest(url: url)
+			request.setValue("Bearer \(try await _validAccessToken(forceRefresh: attempt > 0))",
+							 forHTTPHeaderField: "Authorization")
+			request.setValue("bytes=0-\(byteCount - 1)", forHTTPHeaderField: "Range")
+			let delegate = _RangeFetchDelegate(maxBytes: byteCount)
+			let session = URLSession(configuration: _session().configuration,
+									 delegate: delegate, delegateQueue: nil)
+			defer { session.invalidateAndCancel() }
+			do {
+				return try await delegate.fetch(request: request, session: session)
+			} catch Failure.unauthorized where attempt == 0 {
+				continue
+			}
+		}
+		throw Failure.badResponse
+	}
+
 	/// Streams the backup to a temp file (backups can be gigabytes,
 	/// so nothing is held in memory) and returns its URL.
 	func downloadBackup(_ file: DriveBackupFile) async throws -> URL {
@@ -577,27 +919,46 @@ final class GoogleDriveBackup: ObservableObject {
 		progress = 0
 		defer { phaseText = nil; progress = nil }
 
-		let token = try await _validAccessToken()
 		guard let downloadURL = URL(string:
 			"https://www.googleapis.com/drive/v3/files/\(Self._pathEscaped(file.id))?alt=media")
 		else { throw Failure.badResponse }
-		var request = URLRequest(url: downloadURL)
-		request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
 
+		// Drive names may contain "/": appending one raw
+		// would let a crafted name escape the unique temp
+		// directory (and the cleanup that deletes it).
+		let safeName = (file.name as NSString).lastPathComponent
+		let baseName = safeName.isEmpty || safeName == "." || safeName == ".."
+			? "backup" : safeName
 		let destination = FileManager.default.uniqueTemporaryDirectory("WasmDriveRestore")
-			.appendingPathComponent(file.name.hasSuffix(".ryukbackup") ? file.name : "\(file.name).ryukbackup")
+			.appendingPathComponent(baseName.hasSuffix(".ryukbackup") ? baseName : "\(baseName).ryukbackup")
 		try FileManager.default.createDirectory(
-			at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+			at: destination.deletingLastPathComponent(), withIntermediateDirectories: true,
+			attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
 
-		let delegate = _DriveDownloadDelegate(destination: destination) { [weak self] fraction in
-			Task { @MainActor in self?.progress = fraction }
+		// One forced token refresh on 401, like every other
+		// Drive call: an access token expiring between the
+		// header peek and the download must not fail it.
+		for attempt in 0..<2 {
+			var request = URLRequest(url: downloadURL)
+			request.setValue("Bearer \(try await _validAccessToken(forceRefresh: attempt > 0))",
+							 forHTTPHeaderField: "Authorization")
+			let delegate = _DriveDownloadDelegate(destination: destination) { [weak self] fraction in
+				Task { @MainActor in self?.progress = fraction }
+			}
+			let session = URLSession(configuration: _session().configuration,
+									 delegate: delegate, delegateQueue: nil)
+			defer { session.invalidateAndCancel() }
+			do {
+				try await delegate.download(request: request, session: session)
+				progress = 1
+				return destination
+			} catch Failure.unauthorized where attempt == 0 {
+				continue
+			} catch Failure.unauthorized {
+				throw Failure.google(String.localized("Google Drive download failed (error %lld).", arguments: 401))
+			}
 		}
-		let session = URLSession(configuration: _session().configuration,
-								 delegate: delegate, delegateQueue: nil)
-		defer { session.invalidateAndCancel() }
-		try await delegate.download(request: request, session: session)
-		progress = 1
-		return destination
+		throw Failure.badResponse
 	}
 
 	func deleteBackup(_ file: DriveBackupFile) async throws {
@@ -682,12 +1043,23 @@ final class GoogleDriveBackup: ObservableObject {
 
 	private static let _keychainService = "RyukSign.GoogleDrive"
 
-	static func _keychainGet(_ account: String) -> String? {
-		var query: [String: Any] = [
+	/// Device-only, always: ThisDeviceOnly accessibility
+	/// keeps the refresh token out of iCloud Keychain sync
+	/// and out of encrypted device backups, and
+	/// kSecAttrSynchronizable false says so explicitly on
+	/// every read and write. The token is never in
+	/// UserDefaults, a file, or a log.
+	private static func _keychainQuery(_ account: String) -> [String: Any] {
+		[
 			kSecClass as String: kSecClassGenericPassword,
 			kSecAttrService as String: _keychainService,
 			kSecAttrAccount as String: account,
+			kSecAttrSynchronizable as String: kCFBooleanFalse as Any,
 		]
+	}
+
+	static func _keychainGet(_ account: String) -> String? {
+		var query = _keychainQuery(account)
 		query[kSecReturnData as String] = true
 		query[kSecMatchLimit as String] = kSecMatchLimitOne
 		var out: CFTypeRef?
@@ -698,18 +1070,29 @@ final class GoogleDriveBackup: ObservableObject {
 		return value
 	}
 
-	static func _keychainSet(_ account: String, _ value: String?) {
-		let query: [String: Any] = [
-			kSecClass as String: kSecClassGenericPassword,
-			kSecAttrService as String: _keychainService,
-			kSecAttrAccount as String: account,
+	/// Update-first, never delete-then-add: the old order
+	/// lost the saved sign-in if the add failed (or the app
+	/// died between the two), and its ignored status let
+	/// the UI claim a sign-in that was never stored.
+	/// Returns whether the value is actually stored;
+	/// a failed update leaves the previous token intact.
+	@discardableResult
+	static func _keychainSet(_ account: String, _ value: String?) -> Bool {
+		let query = _keychainQuery(account)
+		guard let value, !value.isEmpty, let data = value.data(using: .utf8) else {
+			let status = SecItemDelete(query as CFDictionary)
+			return status == errSecSuccess || status == errSecItemNotFound
+		}
+		let attributes: [String: Any] = [
+			kSecValueData as String: data,
+			kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
 		]
-		SecItemDelete(query as CFDictionary)
-		guard let value, !value.isEmpty, let data = value.data(using: .utf8) else { return }
+		let updated = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+		if updated == errSecSuccess { return true }
+		guard updated == errSecItemNotFound else { return false }
 		var item = query
-		item[kSecValueData as String] = data
-		item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-		SecItemAdd(item as CFDictionary, nil)
+		for (key, attribute) in attributes { item[key] = attribute }
+		return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
 	}
 }
 
@@ -729,6 +1112,9 @@ private final class _DriveDownloadDelegate: NSObject, URLSessionDownloadDelegate
 	private let _destination: URL
 	private let _onProgress: (Double) -> Void
 	private var _continuation: CheckedContinuation<Void, Error>?
+	private var _task: URLSessionDownloadTask?
+	private var _finished = false
+	private var _lastFraction = -1.0
 
 	init(destination: URL, onProgress: @escaping (Double) -> Void) {
 		_destination = destination
@@ -736,41 +1122,155 @@ private final class _DriveDownloadDelegate: NSObject, URLSessionDownloadDelegate
 	}
 
 	func download(request: URLRequest, session: URLSession) async throws {
-		try await withCheckedThrowingContinuation { continuation in
-			_continuation = continuation
-			session.downloadTask(with: request).resume()
+		// Forward cancellation to the URLSession task:
+		// without it, Cancel on the capsule was ignored
+		// until the whole multi-gigabyte download landed.
+		try await withTaskCancellationHandler {
+			try await withCheckedThrowingContinuation { continuation in
+				guard !Task.isCancelled else {
+					continuation.resume(throwing: CancellationError())
+					return
+				}
+				_continuation = continuation
+				let task = session.downloadTask(with: request)
+				_task = task
+				task.resume()
+			}
+		} onCancel: {
+			_task?.cancel()
 		}
+	}
+
+	private func _finish(_ result: Result<Void, Error>) {
+		guard !_finished else { return }
+		_finished = true
+		_continuation?.resume(with: result)
+		_continuation = nil
+		_task = nil
 	}
 
 	func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
 					didWriteData bytesWritten: Int64, totalBytesWritten: Int64,
 					totalBytesExpectedToWrite: Int64) {
 		guard totalBytesExpectedToWrite > 0 else { return }
-		_onProgress(Double(totalBytesWritten) / Double(totalBytesExpectedToWrite))
+		// didWriteData fires per network chunk; forwarding
+		// every one flooded the main actor with progress
+		// tasks and re-rendered the page behind the capsule.
+		let fraction = Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)
+		guard fraction - _lastFraction >= 0.002 || fraction >= 1 else { return }
+		_lastFraction = fraction
+		_onProgress(fraction)
 	}
 
 	func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
 					didFinishDownloadingTo location: URL) {
 		if let http = downloadTask.response as? HTTPURLResponse, http.statusCode != 200 {
-			_continuation?.resume(throwing: GoogleDriveBackup.Failure.google(
-				String.localized("Google Drive download failed (error %lld).", arguments: http.statusCode)))
-			_continuation = nil
+			_finish(.failure(http.statusCode == 401
+				? GoogleDriveBackup.Failure.unauthorized
+				: GoogleDriveBackup.Failure.google(
+					String.localized("Google Drive download failed (error %lld).", arguments: http.statusCode))))
 			return
 		}
 		do {
 			try? FileManager.default.removeItem(at: _destination)
 			try FileManager.default.moveItem(at: location, to: _destination)
-			_continuation?.resume()
+			_finish(.success(()))
 		} catch {
-			_continuation?.resume(throwing: error)
+			_finish(.failure(error))
 		}
-		_continuation = nil
 	}
 
 	func urlSession(_ session: URLSession, task: URLSessionTask,
 					didCompleteWithError error: Error?) {
 		guard let error else { return }
-		_continuation?.resume(throwing: error)
+		if (error as? URLError)?.code == .cancelled {
+			_finish(.failure(CancellationError()))
+		} else {
+			_finish(.failure(error))
+		}
+	}
+}
+
+/// Fetches at most `maxBytes` from the start of a Drive file
+/// (the restore header peek). Anything but a 206 partial
+/// answer is cancelled in didReceive response — before the
+/// body arrives — so a server ignoring Range can never turn
+/// the peek into a whole-backup download into memory.
+private final class _RangeFetchDelegate: NSObject, URLSessionDataDelegate {
+	private let _maxBytes: Int
+	private var _data = Data()
+	private var _continuation: CheckedContinuation<Data, Error>?
+	private var _task: URLSessionDataTask?
+	private var _finished = false
+
+	init(maxBytes: Int) {
+		_maxBytes = maxBytes
+	}
+
+	func fetch(request: URLRequest, session: URLSession) async throws -> Data {
+		try await withTaskCancellationHandler {
+			try await withCheckedThrowingContinuation { continuation in
+				guard !Task.isCancelled else {
+					continuation.resume(throwing: CancellationError())
+					return
+				}
+				_continuation = continuation
+				let task = session.dataTask(with: request)
+				_task = task
+				task.resume()
+			}
+		} onCancel: {
+			_task?.cancel()
+		}
+	}
+
+	private func _finish(_ result: Result<Data, Error>) {
+		guard !_finished else { return }
+		_finished = true
+		_continuation?.resume(with: result)
 		_continuation = nil
+	}
+
+	func urlSession(_ session: URLSession, dataTask: URLSessionDataTask,
+					didReceive response: URLResponse,
+					completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+		guard let http = response as? HTTPURLResponse else {
+			_finish(.failure(GoogleDriveBackup.Failure.badResponse))
+			completionHandler(.cancel)
+			return
+		}
+		if http.statusCode == 401 {
+			_finish(.failure(GoogleDriveBackup.Failure.unauthorized))
+			completionHandler(.cancel)
+			return
+		}
+		// Must be the partial answer asked for, from byte 0.
+		let contentRange = http.value(forHTTPHeaderField: "Content-Range") ?? ""
+		guard http.statusCode == 206, contentRange.hasPrefix("bytes 0-") else {
+			_finish(.failure(GoogleDriveBackup.Failure.badResponse))
+			completionHandler(.cancel)
+			return
+		}
+		completionHandler(.allow)
+	}
+
+	func urlSession(_ session: URLSession, dataTask: URLSessionDataTask,
+					didReceive data: Data) {
+		guard !_finished else { return }
+		_data.append(data.prefix(_maxBytes - _data.count))
+		if _data.count >= _maxBytes {
+			_finish(.success(_data))
+			dataTask.cancel()
+		}
+	}
+
+	func urlSession(_ session: URLSession, task: URLSessionTask,
+					didCompleteWithError error: Error?) {
+		if let error {
+			_finish(.failure((error as? URLError)?.code == .cancelled
+				? CancellationError() : error))
+		} else {
+			_finish(.success(_data))
+		}
 	}
 }
