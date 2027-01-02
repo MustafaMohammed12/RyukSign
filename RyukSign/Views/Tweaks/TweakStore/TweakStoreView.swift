@@ -977,8 +977,9 @@ private struct _TweakOfDayShelf: View, Equatable {
 					}
 				}
 				.padding(.horizontal, 16).padding(.vertical, 16)
+			}
 			// Bleed to the page edges like Home shelves.
-			.padding(.horizontal, -16)
+				.padding(.horizontal, -16)
 		}
 	}
 
