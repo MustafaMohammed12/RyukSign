@@ -176,9 +176,13 @@ struct RyukSignApp: App {
                     DownloadBubbleOverlay()
                 }
             }
+            // Single bottom stack (held apps, install queue,
+            // hidden update card): the pills stack vertically
+            // inside StatusPills, never overlapping each other.
             .overlay(alignment: .bottom) {
                 StatusPills()
             }
+            .animation(.spring(response: 0.42, dampingFraction: 0.84), value: selfUpdate.hiddenRelease?.id)
             // Floating backup capsule, centred on screen:
             // backup/restore jobs keep running behind it
             // while the app stays usable; Hide shrinks it
@@ -187,13 +191,6 @@ struct RyukSignApp: App {
                 BackupJobCapsule(atRoot: true)
                     .wasmRootEnvironment()
             }
-            // Hidden update card: browse normally while the
-            // update runs behind this pill; tap to reopen.
-            .overlay(alignment: .bottomLeading) {
-                SelfUpdateHiddenPill()
-                    .wasmRootEnvironment()
-            }
-            .animation(.spring(response: 0.42, dampingFraction: 0.84), value: selfUpdate.hiddenRelease?.id)
             .onReceive(NotificationCenter.default.publisher(for: .heartbeatInvalidHost)) { _ in
                 DispatchQueue.main.async {
                     UIAlertController.showAlertWithOk(
