@@ -241,6 +241,7 @@ final class AppInstaller: ObservableObject {
 			_openInstall(_installLink)
 		case .sendingManifest where _progressTask == nil:
 			_armDeclineWatch()
+			if _installationMethod == 0 { _startProgressPolling() }
 		case .sendingPayload:
 			fallbackPage = nil
 			_disarmDeclineWatch()
@@ -304,9 +305,17 @@ final class AppInstaller: ObservableObject {
 
 		let work = DispatchWorkItem { [weak self] in
 			// Coming back checks again, until then the prompt can still be answered
-			guard let self, self.fallbackPage == nil, UIApplication.shared.applicationState != .background else { return }
+			guard let self, self.fallbackPage == nil else { return }
+			// In the background the prompt may still be answered;
+			// keep checking instead of letting the watch die here,
+			// which left the card stuck forever (e.g. SpringBoard
+			// tweaks from jinsb hanging the install prompt).
+			if UIApplication.shared.applicationState == .background {
+				self._scheduleDeclineCheck(after: 60)
+				return
+			}
 			switch self.viewModel.status {
-			case .ready, .sendingManifest: Task { await self._cancelIfIdle() }
+			case .ready: Task { await self._cancelIfIdle() }
 			default: break
 			}
 		}
@@ -323,7 +332,7 @@ final class AppInstaller: ObservableObject {
 			// It's easy to miss while the app is closed, so ask once more
 			_scheduleDeclineCheck(after: 60)
 			_openInstall(_installLink)
-		case .ready, .sendingManifest: _finish(.success(.cancelled))
+		case .ready: _finish(.success(.cancelled))
 		default: break
 		}
 	}
@@ -376,9 +385,9 @@ final class AppInstaller: ObservableObject {
 
 	private func _startProgressPolling() {
 		guard _progressTask == nil, let bundleID = app.identifier else { return }
-		let before = _installedBefore
+		var before = _installedBefore
 		// installd can sit on one value for minutes while it unpacks and verifies a big app.
-		let stallLimit = 60 + 60 * Double(_packageSize) / 1_000_000_000
+		var stallLimit = 60 + 60 * Double(_packageSize) / 1_000_000_000
 
 		_progressTask = Task.detached(priority: .utility) { [weak self, viewModel] in
 			var startedAt: Date?
@@ -389,17 +398,31 @@ final class AppInstaller: ObservableObject {
 			var nextStateCheck = Date()
 			var lastUpload = -1.0
 			var lastUploadChange = Date()
+			var deliveredSince: Date?
+			var awaitingSince: Date?
 			let pollingStarted = Date()
 
 			while !Task.isCancelled {
 				let raw = UIApplication.installProgress(for: bundleID) ?? 0.0
 				let now = Date()
 				let payloadSentAt = await self?._payloadSentAt
-				let (delivered, upload) = await MainActor.run {
+				if before == nil { before = await self?._installedBefore }
+				if let size = await self?._packageSize, size > 0 { stallLimit = 60 + 60 * Double(size) / 1_000_000_000 }
+				let (delivered, upload, awaitingPayload) = await MainActor.run {
 					let value = min(1.0, max(viewModel.uploadProgress * 0.6, raw) / 0.9)
 					if value > viewModel.installProgress { viewModel.installProgress = value }
-					return (viewModel.uploadProgress >= 1, viewModel.uploadProgress)
+					let awaiting: Bool
+					switch viewModel.status {
+					case .sendingManifest, .sendingPayload: awaiting = true
+					default: awaiting = false
+					}
+					return (viewModel.uploadProgress >= 1, viewModel.uploadProgress, awaiting)
 				}
+				if delivered, deliveredSince == nil { deliveredSince = now }
+				// Clock runs only while actually awaiting the
+				// payload, so a slow tap on the install prompt
+				// (status .ready) never trips it.
+				awaitingSince = awaitingPayload && upload == 0 ? awaitingSince ?? now : nil
 				if upload != lastUpload {
 					lastUpload = upload
 					lastUploadChange = now
@@ -419,7 +442,19 @@ final class AppInstaller: ObservableObject {
 				zeroSince = raw == 0 ? zeroSince ?? now : nil
 
 				var endReason: String?
-				if !delivered, payloadSentAt == nil, now.timeIntervalSince(lastUploadChange) > 45 {
+				if let awaitingSince, now.timeIntervalSince(awaitingSince) > 120 {
+					// installd took the manifest but never asked for
+					// the payload (hung SpringBoard/installd, e.g.
+					// jinsb tweaks): previously nothing watched
+					// this gap and the card sat at 50% forever.
+					endReason = "payload never requested"
+				} else if delivered, payloadSentAt == nil, let deliveredSince, now.timeIntervalSince(deliveredSince) > 30 {
+					// Payload fully sent but the .installing status
+					// never arrived (stream died after the last
+					// chunk): every old branch required
+					// payloadSentAt or !delivered, so this hung.
+					endReason = "payload delivered, install never confirmed"
+				} else if !delivered, payloadSentAt == nil, upload > 0, now.timeIntervalSince(lastUploadChange) > 45 {
 					// installd stopped reading the payload (or never
 					// started): without this the card sat on
 					// "Sending Payload" forever.
@@ -434,10 +469,15 @@ final class AppInstaller: ObservableObject {
 					endReason = "never started"
 				} else if hasStarted, now.timeIntervalSince(lastChange) > stallLimit {
 					endReason = "progress stuck at \(raw) for \(Int(stallLimit))s"
+				} else if (delivered || upload > 0), now.timeIntervalSince(lastChange) > stallLimit, now.timeIntervalSince(lastUploadChange) > stallLimit {
+					// Belt and braces: no raw or upload movement at
+					// all, whatever phase we think we are in.
+					endReason = "progress stuck at \(raw) for \(Int(stallLimit))s"
 				} else if now >= nextStateCheck {
 					// Tiny apps can finish between samples, and iOS doesn't always reset progress afterwards.
 					nextStateCheck = now.addingTimeInterval(1)
-					if let current = InstalledAppState.current(for: bundleID), current != before {
+					if delivered || upload > 0 || payloadSentAt != nil,
+						let current = InstalledAppState.current(for: bundleID), current != before {
 						endReason = "installed app changed"
 					}
 				}
@@ -466,8 +506,8 @@ final class AppInstaller: ObservableObject {
 			// generic delete-and-retry.
 			let signedTeam = (app as? Signed).flatMap { CertTransfer.teamID(for: $0.certificate) }
 			let teamMismatch = before?.teamID != nil && signedTeam != nil && before?.teamID != signedTeam
-			let message: String = reason.hasPrefix("payload")
-				? String.localized("Sending the app stalled and was stopped. Keep Wasmio open, check your Wi-Fi or VPN connection, then tap Retry.")
+			let message: String = reason.hasPrefix("payload") || reason.hasPrefix("progress stuck")
+				? String.localized("The installation stalled and was stopped. If SpringBoard tweaks are injected (for example with jinsb), turn them off or respring, keep Wasmio open, then tap Retry.")
 				: teamMismatch
 				? String.localized("iOS refused: this app is installed under a different team, so it can't be replaced by this certificate. Use Re-sign Apps and install it as a copy, or delete the old app first (its data will be lost).")
 				: started || after != nil
