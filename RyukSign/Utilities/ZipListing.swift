@@ -75,9 +75,14 @@ enum ZipListing {
 
 	/// Zip.unzipFile follows `..` in entry names
 	static func requireSafe(_ url: URL) throws {
-		let isUnsafe = _contains(url) { _, name in
-			name.hasPrefix("/") || name.hasPrefix("\\")
+		let isUnsafe = _contains(url) { info, name in
+			// Unix symlink entries (mode type 0o120000 in the
+			// high half of external attributes) can point
+			// outside the extraction folder.
+			let unixMode = info.external_fa >> 16
+			return name.hasPrefix("/") || name.hasPrefix("\\")
 				|| name.split(whereSeparator: { "/\\".contains($0) }).contains("..")
+				|| (unixMode & 0o170000) == 0o120000
 		}
 		if isUnsafe { throw Unsafe() }
 	}
