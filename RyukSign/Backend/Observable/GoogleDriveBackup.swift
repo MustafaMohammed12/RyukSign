@@ -6,10 +6,10 @@
 //  Google, back up to Drive, restore from Drive. No server side —
 //  the app talks straight to Google with OAuth 2.0 + PKCE in
 //  ASWebAuthenticationSession (the password goes to Google, never
-//  to WasmSign), tokens live in the Keychain, and backups land in
-//  a visible "WasmSign Backups" folder in the user's own Drive.
+//  to Wasmio), tokens live in the Keychain, and backups land in
+//  a visible "Wasmio Backups" folder in the user's own Drive.
 //
-//  Scope is drive.file: WasmSign can only see files it created
+//  Scope is drive.file: Wasmio can only see files it created
 //  itself, never the rest of the user's Drive.
 //
 //  The OAuth client ID is the user's own iOS client (Google Cloud
@@ -52,7 +52,11 @@ final class GoogleDriveBackup: ObservableObject {
 	private static let _nameKey = "WasmSign.googleDrive.name"
 	private static let _cellularKey = "WasmSign.googleDrive.allowsCellular"
 	private static let _lastBackupKey = "WasmSign.googleDrive.lastBackup"
-	private static let _folderName = "WasmSign Backups"
+	private static let _folderName = "Wasmio Backups"
+	/// Pre-rebrand folder name. Existing backups live in a
+	/// folder with this name; it is found and renamed in
+	/// place (contents untouched), never abandoned.
+	private static let _legacyFolderName = "WasmSign Backups"
 	private static let _scope = "openid email https://www.googleapis.com/auth/drive.file"
 
 	private var _accessToken: String?
@@ -590,7 +594,7 @@ final class GoogleDriveBackup: ObservableObject {
 	/// Single-flight like the token refresh: the Backups
 	/// page refresh, sign-in and an upload can all ask at
 	/// once, and two uncached lookups both missing the
-	/// folder created two "WasmSign Backups" folders,
+	/// folder created two "Wasmio Backups" folders,
 	/// splitting backups between them.
 	private var _folderTask: Task<String, Error>?
 
@@ -616,7 +620,7 @@ final class GoogleDriveBackup: ObservableObject {
 		let generation = _accountGeneration
 		var components = URLComponents(string: "https://www.googleapis.com/drive/v3/files")!
 		components.queryItems = [
-			URLQueryItem(name: "q", value: "name = '\(Self._folderName)' and mimeType = 'application/vnd.google-apps.folder' and trashed = false"),
+			URLQueryItem(name: "q", value: "(name = '\(Self._folderName)' or name = '\(Self._legacyFolderName)') and mimeType = 'application/vnd.google-apps.folder' and trashed = false"),
 			URLQueryItem(name: "fields", value: "files(id,name)"),
 			URLQueryItem(name: "spaces", value: "drive"),
 		]
@@ -626,9 +630,24 @@ final class GoogleDriveBackup: ObservableObject {
 		let (data, http) = try await _api(request)
 		if http.statusCode == 200,
 		   let list = try? JSONDecoder().decode(_FileList.self, from: data),
-		   let folder = list.files.first {
+		   let folder = list.files.first(where: { $0.name == Self._folderName }) ?? list.files.first {
 			guard generation == _accountGeneration else {
 				throw Failure.notSignedIn
+			}
+			if folder.name == Self._legacyFolderName {
+				// Rename the pre-rebrand folder in place so
+				// existing backups stay in the one folder.
+				// Best effort: if the rename is refused, the
+				// legacy folder is still used as-is and no
+				// backup is lost or split.
+				var rename = URLRequest(url: URL(string: "https://www.googleapis.com/drive/v3/files/\(folder.id)")!)
+				rename.httpMethod = "PATCH"
+				rename.setValue("application/json", forHTTPHeaderField: "Content-Type")
+				rename.httpBody = try? JSONSerialization.data(withJSONObject: ["name": Self._folderName])
+				_ = try? await _api(rename)
+				guard generation == _accountGeneration else {
+					throw Failure.notSignedIn
+				}
 			}
 			_folderID = folder.id
 			return folder.id
@@ -645,7 +664,7 @@ final class GoogleDriveBackup: ObservableObject {
 		guard createHTTP.statusCode == 200 || createHTTP.statusCode == 201,
 			  let file = try? JSONDecoder().decode(_DriveFile.self, from: created)
 		else {
-			throw Failure.google(Self._googleError(created) ?? String.localized("Could not create the WasmSign Backups folder in Google Drive."))
+			throw Failure.google(Self._googleError(created) ?? String.localized("Could not create the Wasmio Backups folder in Google Drive."))
 		}
 		guard generation == _accountGeneration else {
 			throw Failure.notSignedIn
@@ -864,7 +883,7 @@ final class GoogleDriveBackup: ObservableObject {
 		case .plain:
 			return .plain
 		case .invalid:
-			// Not a WasmSign backup at all: say so now
+			// Not a Wasmio backup at all: say so now
 			// instead of after downloading gigabytes.
 			throw BackupCrypto.Failure.badFormat
 		case .encrypted:

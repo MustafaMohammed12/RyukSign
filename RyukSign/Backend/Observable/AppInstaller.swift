@@ -467,7 +467,7 @@ final class AppInstaller: ObservableObject {
 			let signedTeam = (app as? Signed).flatMap { CertTransfer.teamID(for: $0.certificate) }
 			let teamMismatch = before?.teamID != nil && signedTeam != nil && before?.teamID != signedTeam
 			let message: String = reason.hasPrefix("payload")
-				? String.localized("Sending the app stalled and was stopped. Keep WasmSign open, check your Wi-Fi or VPN connection, then tap Retry.")
+				? String.localized("Sending the app stalled and was stopped. Keep Wasmio open, check your Wi-Fi or VPN connection, then tap Retry.")
 				: teamMismatch
 				? String.localized("iOS refused: this app is installed under a different team, so it can't be replaced by this certificate. Use Re-sign Apps and install it as a copy, or delete the old app first (its data will be lost).")
 				: started || after != nil

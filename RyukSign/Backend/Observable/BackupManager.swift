@@ -758,7 +758,7 @@ final class BackupManager: ObservableObject {
 		let outDir = _fm.uniqueTemporaryDirectory("RyukBackupOut")
 		try _fm.createDirectory(at: outDir, withIntermediateDirectories: true,
 			attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
-		let file = outDir.appendingPathComponent("WasmSign-Backup-\(Self._stamp()).ryukbackup")
+		let file = outDir.appendingPathComponent("Wasmio-Backup-\(Self._stamp()).ryukbackup")
 
 		// One copy only: the zip is written straight to the final
 		// file and sealed in place. The old pack.zip + sealed copy

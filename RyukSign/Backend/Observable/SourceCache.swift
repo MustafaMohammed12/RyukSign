@@ -112,7 +112,7 @@ enum SourceCache {
 	}
 
 	static let directory = URL.applicationSupportDirectory
-		.appendingPathComponent("WasmSign", isDirectory: true)
+		.appendingPathComponent("Wasmio", isDirectory: true)
 		.appendingPathComponent("SourceCatalogs", isDirectory: true)
 
 	private static let _legacyDirectory = URL.cachesDirectory

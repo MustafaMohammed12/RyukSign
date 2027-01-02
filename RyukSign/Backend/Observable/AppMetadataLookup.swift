@@ -110,7 +110,7 @@ enum AppMetadataLookup {
 
 	private static var _fileURL: URL {
 		URL.applicationSupportDirectory
-			.appendingPathComponent("WasmSign", isDirectory: true)
+			.appendingPathComponent("Wasmio", isDirectory: true)
 			.appendingPathComponent("AppStoreMetadata.json")
 	}
 
@@ -389,7 +389,7 @@ enum AppMetadataLookup {
 
 	private static var _reviewFileURL: URL {
 		URL.applicationSupportDirectory
-			.appendingPathComponent("WasmSign", isDirectory: true)
+			.appendingPathComponent("Wasmio", isDirectory: true)
 			.appendingPathComponent("AppStoreReviews.json")
 	}
 

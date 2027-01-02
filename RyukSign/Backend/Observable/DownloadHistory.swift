@@ -61,7 +61,7 @@ final class DownloadHistory: ObservableObject {
 		records = Self._read(_file)
 		interrupted = Self._read(_unfinishedFile).map {
 			var record = $0
-			record.error = .localized("Interrupted when WasmSign closed")
+			record.error = .localized("Interrupted when Wasmio closed")
 			return record
 		}
 		guard !interrupted.isEmpty else { return }
