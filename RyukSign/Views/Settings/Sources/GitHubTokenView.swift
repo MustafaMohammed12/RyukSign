@@ -73,7 +73,7 @@ struct GitHubTokenView: View {
 						  systemImage: "arrow.up.right.square")
 				}
 			} footer: {
-				Text(verbatim: String.localized("Choose a fine-grained token, select the repositories you want as sources, and grant read-only Contents access. That is all WasmSign needs."))
+				Text(verbatim: String.localized("Choose a fine-grained token, select the repositories you want as sources, and grant read-only Contents access. That is all Wasmio needs."))
 			}
 		}
 	}

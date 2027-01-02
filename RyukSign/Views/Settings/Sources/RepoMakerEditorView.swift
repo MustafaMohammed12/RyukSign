@@ -137,7 +137,7 @@ struct RepoMakerEditorView: View {
 			Button(String.localized("Cancel"), role: .cancel) {}
 			Button(String.localized("Add Source")) { _addToMySources(draft) }
 		} message: {
-			Text(String.localized("WasmSign will add %@ as a source. Make sure the exported JSON is already hosted at that address.", arguments: draft.sourceURL))
+			Text(String.localized("Wasmio will add %@ as a source. Make sure the exported JSON is already hosted at that address.", arguments: draft.sourceURL))
 		}
 	}
 
@@ -599,8 +599,8 @@ struct RepoMakerEditorView: View {
 		NBSection(String.localized("Health")) {
 			if issues.isEmpty {
 				Label(draft.kind == .jailbreak
-					? String.localized("No problems found. This repo should load in Sileo, Cydia and the WasmSign Tweak Store.")
-					: String.localized("No problems found. This repo should load in AltStore, SideStore and WasmSign."),
+					? String.localized("No problems found. This repo should load in Sileo, Cydia and the Wasmio Tweak Store.")
+					: String.localized("No problems found. This repo should load in AltStore, SideStore and Wasmio."),
 					  systemImage: "checkmark.seal.fill")
 					.foregroundStyle(.green)
 					.font(.wasm(.caption))
