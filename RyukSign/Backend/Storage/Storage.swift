@@ -137,13 +137,15 @@ final class Storage: ObservableObject {
 			base.appendingPathExtension("sqlite-shm")
 		]
 
-		for file in files {
-			try? fm.removeItem(at: file)
+		// Quarantine the corrupt index only. Signed/Unsigned/
+		// Certificates hold intact user files (incl. signing
+		// identities) that a corrupt database must never wipe.
+		let stamp = Int(Date().timeIntervalSince1970)
+		for file in files where fm.fileExists(atPath: file.path) {
+			let quarantine = file.appendingPathExtension("corrupt-\(stamp)")
+			if (try? fm.moveItem(at: file, to: quarantine)) == nil {
+				try? fm.removeItem(at: file)
+			}
 		}
-
-		try? FileManager.default.removeFileIfNeeded(at: FileManager.default.signed)
-		try? FileManager.default.removeFileIfNeeded(at: FileManager.default.unsigned)
-		try? FileManager.default.removeFileIfNeeded(at: FileManager.default.certificates)
-		UserDefaults.standard.removeObject(forKey: Self.selectedCertificateKey)
 	}
 }
