@@ -16,6 +16,13 @@ struct TabBarSettingsView: View {
 		NBList(String.localized("Tab Bar"), type: .list) {
 			AppPreview(prefs: _prefs, profileButton: _profileButtonEnabled)
 
+			NBSection(String.localized("Liquid Glass")) {
+				GlassTransparencySlider()
+					.settingsAnchor(String.localized("Glass Transparency"))
+			} footer: {
+				Text(verbatim: .localized("The same Glass Transparency slider as in Appearance: it changes the tab bar and every glass button and card live while you drag. Clear is fully transparent Liquid Glass."))
+			}
+
 			Section {
 				Picker(selection: Binding(get: { _prefs.resolvedLaunchTab }, set: { _prefs.defaultLaunch = $0 })) {
 					ForEach(_prefs.barTabs, id: \.self) { tab in
