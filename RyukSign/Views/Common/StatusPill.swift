@@ -39,8 +39,8 @@ struct StatusPill: View {
 .wasmGlassButton(corner: 24)
 			.shadow(color: .black.opacity(0.22), radius: 16, y: 6)
 		}
-		.buttonStyle(.plain)
-		.transition(.move(edge: .bottom).combined(with: .opacity))
+		.buttonStyle(.wasmPress(scale: 0.97))
+		.wasmCardTransition()
 	}
 }
 
@@ -48,9 +48,13 @@ struct StatusPills: View {
 	@ObservedObject private var _bottomBar = BottomBarMetrics.shared
 
 	var body: some View {
+		// One bottom stack for every status pill: they pile up
+		// vertically with spacing, so no pill ever covers another.
 		VStack(spacing: 10) {
 			HeldAppsPill()
 			InstallQueuePill()
+			SelfUpdateHiddenPill()
+				.wasmRootEnvironment()
 		}
 		.padding(.bottom, 60 + _bottomBar.height)
 		.animation(.spring(response: 0.35, dampingFraction: 0.9), value: _bottomBar.height)
